@@ -50,6 +50,9 @@ def test_missing_file_is_empty_and_unlabeled(client, hermes_root):
     "{not json", "[]", '{"version": 2, "snoozes": [], "archived": []}',
     '{"version": 1, "snoozes": [{"key": "bogus", "until": 1}], "archived": []}',
     '{"version": 1, "snoozes": [], "archived": [], "extra": 1}',
+    '{"version": 1, "snoozes": [{"key": "card:t_1", "until": 1e400}], "archived": []}',
+    '{"version": 1, "snoozes": [], "archived": [], "last_visit_at": 1e400}',
+    '{"version": 1, "snoozes": [], "archived": [], "last_visit_at": NaN}',
 ])
 def test_corrupt_file_is_labeled_and_replaced_by_a_write(client, hermes_root, content):
     path = _path(hermes_root)
