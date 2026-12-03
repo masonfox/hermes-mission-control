@@ -115,6 +115,12 @@ def test_invalid_file_is_unreadable(tmp_path, raw):
     assert result["state"] == "unreadable" and result["jobs"] == [] and result["error"]
 
 
+def test_a_file_in_place_of_the_cron_directory_is_unreadable(tmp_path):
+    (tmp_path / "cron").write_text("not a directory")
+    result = cron.read_profile("ops", tmp_path, NOW)
+    assert result["state"] == "unreadable" and result["jobs"] == [] and result["error"]
+
+
 def test_jobs_json_that_is_a_directory_is_unreadable(tmp_path):
     (tmp_path / "cron" / "jobs.json").mkdir(parents=True)
     result = cron.read_profile("ops", tmp_path, NOW)

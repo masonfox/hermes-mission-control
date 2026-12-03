@@ -162,11 +162,15 @@ def _job_list(data) -> list | None:
 def read_profile(profile: str, home: Path, now: int) -> dict:
     path = Path(home) / "cron" / "jobs.json"
     # Only a file that is truly absent is "no scheduled jobs" (healthy). Any other failure to reach it (permission
-    # denied on the file or its directory, a directory in its place) is "unreadable": Path.exists() would report
-    # those as absent on newer Pythons and hide the gap.
+    # denied on the file or its directory, a directory in its place, a file where the cron directory should be) is
+    # "unreadable": Path.exists() would report some of those as absent and hide the gap.
     try:
         size = path.stat().st_size
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError:
+        cron_dir = path.parent
+        if cron_dir.exists() and not cron_dir.is_dir():  # Windows reports a file in its place as "not found"
+            return {"profile": profile, "state": "unreadable", "error": "jobs.json unreadable: cron is not a directory",
+                    "jobs": []}
         return {"profile": profile, "state": "no_jobs", "error": None, "jobs": []}
     except OSError as exc:
         return {"profile": profile, "state": "unreadable", "error": f"jobs.json unreadable: {exc}"[:200],
