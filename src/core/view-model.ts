@@ -106,7 +106,12 @@ export interface NoteGating {
 export function noteGating(text: string, t: Translate = enT): NoteGating {
   const note = text.trim()
   const has = note !== ''
-  return { approveWithNote: has, helper: has ? null : t('needsYou.replyHelper'), showSend: has, note: has ? note : null }
+  return {
+    approveWithNote: has,
+    helper: has ? null : t('needsYou.replyHelper'),
+    showSend: has,
+    note: has ? note : null
+  }
 }
 
 export interface RowTreatment {
