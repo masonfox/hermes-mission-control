@@ -411,19 +411,45 @@ test('on a card with decision buttons both send actions are outlined', async () 
   assert.equal(p.button('Keep both, link as related').props.variant, 'default')
 })
 
-test('a decision whose unblock step fails says the comment was saved and leaves the box empty', async () => {
+test('a decision whose unblock step fails says the comment was saved and choosing again re-sends the same body', async () => {
+  let fail = true
   const p = await mountPage({
     write: async () => {
-      throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+      if (fail) throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+      return { ok: true, card: { id: 't_3b3fb006', status: 'ready' } }
     }
   })
   p.expand('t_3b3fb006')
   p.type('link them')
   clickNode(p.button('Keep both, link as related'))
   await p.run.advance(10_000)
+  await p.run.flush()
   assert.ok(p.run.toasts.includes('Comment saved, but the card did not move. Choose again to finish.'))
   assert.ok(!p.run.toasts.includes('Could not send. Nothing was changed.'))
-  assert.equal(p.box()?.props.value, '')
+  // The note is back, so the same choice rebuilds the identical body and the backend skips the saved comment.
+  assert.equal(p.box()?.props.value, 'link them')
+  fail = false
+  clickNode(p.button('Keep both, link as related'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  const writes = p.cardWrites()
+  assert.equal(writes.length, 2)
+  assert.equal(writes[1]?.name, writes[0]?.name)
+  assert.deepEqual(writes[1]?.params, writes[0]?.params)
+  assert.equal((writes[0]?.params as { note?: string } | undefined)?.note, 'link them')
+})
+
+test('Undo never overwrites text typed after the write was queued', async () => {
+  const p = await mountPage()
+  p.expand(FALLBACK)
+  p.type('first')
+  clickNode(p.button('Send & resume'))
+  assert.equal(p.box()?.props.value ?? '', '')
+  p.type('newer')
+  clickNode(p.button('Undo'))
+  await p.run.advance(10_000)
+  assert.equal(p.cardWrites().length, 0)
+  assert.equal(p.box()?.props.value, 'newer')
 })
 
 test('a review whose complete step fails says the comment was saved; a comment-step failure changed nothing', async () => {
@@ -439,9 +465,8 @@ test('a review whose complete step fails says the comment was saved; a comment-s
   await p.run.advance(10_000)
   await p.run.flush()
   assert.deepEqual(p.run.toasts, ['Comment saved, but the card did not move. Choose again to finish.'])
-  assert.equal(p.box()?.props.value, '')
+  assert.equal(p.box()?.props.value, 'ship it')
   step = 'comment'
-  p.type('ship it')
   clickNode(p.button('Accept'))
   await p.run.advance(10_000)
   await p.run.flush()

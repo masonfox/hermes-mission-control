@@ -171,7 +171,8 @@ export function MissionControlPage() {
       return next
     })
   }, [])
-  // The typed text a held write consumed: put back on Undo, or when the write changed nothing.
+  // The typed text a held write consumed: put back (into an empty box only) on Undo, when the write changed
+  // nothing, or when only the move after the saved comment failed.
   const restoreDraft = useRef<(key: string, text: string | undefined) => void>(() => undefined)
   const sendCardWrite = useCallback(
     (action: HeldAction, id: string) => {
@@ -195,9 +196,11 @@ export function MissionControlPage() {
             host.notify({ kind: 'error', message: t('needsYou.resumeFailed') })
             setFailure(id, { message: t('needsYou.resumeFailed'), retry: action })
           } else {
-            // The step that moves the card (unblock, complete, reopen-review) failed. The text is not put back:
-            // choosing again finishes the move without a second comment.
+            // The step that moves the card (unblock, complete, reopen-review) failed. The same text goes back in an
+            // empty box, so choosing again rebuilds the identical body: the backend skips the comment it already
+            // has and only moves the card.
             host.notify({ kind: 'error', message: t('needsYou.partialFailed') })
+            restoreDraft.current(id, action.draft)
           }
         } else if (isConflict(e)) {
           host.notify({ kind: 'error', message: t('needsYou.staleChanged') })
@@ -335,8 +338,15 @@ export function MissionControlPage() {
     })
   }, [])
 
+  // Never overwrites text typed since the write was queued: only an empty box gets the consumed text back.
   restoreDraft.current = (key, text) => {
-    if (text !== undefined && text !== '') setDraft(key, text)
+    if (text === undefined || text === '') return
+    setDrafts(prev => {
+      if ((prev.get(key) ?? '') !== '') return prev
+      const next = new Map(prev)
+      next.set(key, text)
+      return next
+    })
   }
 
   const hold = useCallback(

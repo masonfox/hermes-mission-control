@@ -194,7 +194,8 @@ request or already there), its error says so: 409 `{ "error": "stale", "status",
 "comment_saved": true }`, or 503 `{ "error": "kanban_unavailable", "step": "unblock", "comment_saved": true, "detail" }`
 when the board cannot be opened or read for it. A resume without text has no comment and keeps the plain bodies.
 The page treats any `step` other than `comment` as "the comment is saved": a 409 refreshes the card without putting
-the text back in the box; any other error offers to finish the move (Retry resume, or choose again).
+the text back in the box; any other error offers to finish the move (Retry resume; or choose again, with the text put back in an
+empty box so the same choice re-sends the identical body and the saved comment is skipped).
 The decision key must be lowercase kebab-case (≤ 64), the label one line ≤ 60 chars, notes/text ≤ 4000 chars.
 Retry safety: the answer, resume and review routes skip a comment when an identical comment by `mason` already
 exists at or after the current block/review event (so a retry after a failed `unblock`/`complete` does not repeat
