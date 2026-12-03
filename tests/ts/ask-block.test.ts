@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { AskBlock } from '../../src/core/ask-block.ts'
 import {
   ASK_LIMITS,
   capText,
   decisionComment,
+  decisionNote,
   firstSentence,
   hasDecisionButtons,
   parseAskBlock,
+  parseLettered,
   parseReviewSummary
 } from '../../src/core/ask-block.ts'
 
@@ -213,9 +216,9 @@ for (const row of rows) {
   })
 }
 
-test('caps: question 200, option label 60, why 240; result never exceeds the cap', () => {
+test('caps: question 200, option label 60, why 2000; result never exceeds the cap', () => {
   const long = 'x'.repeat(500)
-  const a = parseAskBlock(`ASK: ${long}\nOPTIONS: a=${long} | b=B\nWHY: ${long}`)
+  const a = parseAskBlock(`ASK: ${long}\nOPTIONS: a=${long} | b=B\nWHY: ${'x'.repeat(2500)}`)
   assert.equal(a.question.length, ASK_LIMITS.question)
   assert.ok(a.question.endsWith('…'))
   assert.equal(a.options[0]?.label.length, ASK_LIMITS.optionLabel)
@@ -270,4 +273,191 @@ test('review summary RECOMMEND line', () => {
   assert.deepEqual(parseReviewSummary('RECOMMEND: maybe\nx'), { recommendation: null, text: 'x' })
   assert.deepEqual(parseReviewSummary('Just a summary.'), { recommendation: null, text: 'Just a summary.' })
   assert.deepEqual(parseReviewSummary(null), { recommendation: null, text: '' })
+})
+
+// --- Lettered form (specs/ask-block-convention, design D6) ---
+
+const LIVE = readFileSync(new URL('./fixtures/ask-block/t_4853ea09.reason.txt', import.meta.url), 'utf8')
+const LIVE_LABELS = [
+  'Upload the EPUB as a new Dock file, finalize it, then disca…',
+  'Fallback: drop the EPUB in a fresh /Volumes/book-ingest fol…',
+  'Do nothing; leave mobi 244 in the Dock'
+]
+
+test('lettered: live card t_4853ea09 (block event 3061)', () => {
+  const a = parseAskBlock(LIVE)
+  assert.equal(a.kind, 'either-or')
+  assert.equal(a.lettered, true)
+  assert.equal(a.fallback, null)
+  assert.deepEqual(
+    a.options.map(o => o.key),
+    ['a', 'b', 'c']
+  )
+  assert.deepEqual(
+    a.options.map(o => o.label),
+    LIVE_LABELS
+  )
+  assert.equal(
+    a.options[0]?.text,
+    'Upload the EPUB as a new Dock file, finalize it, then discard 244 and dismiss request 143.'
+  )
+  assert.equal(
+    a.options[1]?.text,
+    'Fallback: drop the EPUB in a fresh /Volumes/book-ingest folder, discard 244, rescan, then dismiss request 143.'
+  )
+  assert.equal(a.options[2]?.text, 'Do nothing; leave mobi 244 in the Dock.')
+  assert.equal(a.recommendation, 'a')
+  assert.equal(a.recommendationUnclear, false)
+  assert.ok(a.recommendationNote?.startsWith('Upload leaves 244'))
+  assert.ok(a.recommendationNote?.endsWith('B is the fallback if upload fails.'))
+  const whyLine = LIVE.split('\n').find(l => l.startsWith('WHY: ')) ?? ''
+  assert.ok((a.why?.length ?? 0) > 240)
+  assert.equal(a.why, whyLine.slice('WHY: '.length).trim())
+  assert.equal(hasDecisionButtons(a), true)
+})
+
+test('lettered: live decision comment, with the full option text as the note', () => {
+  const a = parseAskBlock(LIVE)
+  const opt = a.options[0]
+  assert.ok(opt !== undefined)
+  assert.equal(
+    decisionComment('a', LIVE_LABELS[0]),
+    'DECISION: a (Upload the EPUB as a new Dock file, finalize it, then disca…)'
+  )
+  assert.equal(decisionComment(opt.key, opt.label), decisionComment('a', LIVE_LABELS[0]))
+  assert.equal(
+    decisionComment(opt.key, opt.label, decisionNote(opt, ' ship it ')),
+    'DECISION: a (Upload the EPUB as a new Dock file, finalize it, then disca…)\n\n' +
+      'Upload the EPUB as a new Dock file, finalize it, then discard 244 and dismiss request 143.\n\nship it'
+  )
+  // An option whose label already says everything adds nothing; key=label options pass the note through.
+  const c = a.options[2]
+  assert.ok(c !== undefined)
+  assert.equal(decisionNote(c, null), '')
+  assert.equal(decisionNote({ key: 'merge', label: 'Merge editions' }, '  ok '), 'ok')
+})
+
+const ask = (options: string, recommend?: string) =>
+  parseAskBlock(`ASK: Keep it?\nOPTIONS: ${options}${recommend === undefined ? '' : `\nRECOMMEND: ${recommend}`}`)
+
+test('lettered: out-of-sequence marker belongs to the current option', () => {
+  const a = ask('(A) Keep it (see (C) below) (B) Drop it')
+  assert.equal(a.kind, 'either-or')
+  assert.deepEqual(a.options, [
+    { key: 'a', label: 'Keep it (see (C) below)', text: 'Keep it (see (C) below)' },
+    { key: 'b', label: 'Drop it', text: 'Drop it' }
+  ])
+})
+
+test('lettered: a gap in the letters gives one option, invalid', () => {
+  const a = ask('(A) Keep (C) Drop', 'A')
+  assert.equal(a.kind, 'question')
+  assert.equal(a.fallback, 'invalid-options')
+  assert.equal(a.lettered, true)
+  assert.deepEqual(a.options, [])
+  assert.equal(hasDecisionButtons(a), false)
+  const p = parseLettered('(A) Keep (C) Drop')
+  assert.deepEqual(p, { ok: false, reason: 'invalid-options' })
+})
+
+test('lettered: empty option text is invalid', () => {
+  const a = ask('(A) (B) Drop')
+  assert.equal(a.fallback, 'invalid-options')
+  assert.equal(hasDecisionButtons(a), false)
+  assert.equal(ask('(A) Keep (B)').fallback, 'invalid-options')
+})
+
+test('lettered: five letters are too many', () => {
+  const a = ask('(A) One (B) Two (C) Three (D) Four (E) Five')
+  assert.equal(a.kind, 'question')
+  assert.equal(a.fallback, 'too-many-options')
+  assert.equal(hasDecisionButtons(a), false)
+  assert.equal(ask('(a) One (b) Two (c) Three (d) Four').options.length, 4)
+})
+
+test('lettered: other list styles are not guessed', () => {
+  for (const v of ['A) Keep  B) Drop', '1. Keep 2. Drop', 'a/b']) {
+    const a = ask(v)
+    assert.equal(a.kind, 'question', v)
+    assert.equal(a.fallback, 'invalid-options', v)
+    assert.equal(a.lettered, false, v)
+    assert.deepEqual(a.options, [], v)
+  }
+})
+
+test('lettered: key=label is tried first and unchanged', () => {
+  const a = ask('keep=Keep it (A) | drop=Drop')
+  assert.equal(a.lettered, false)
+  assert.deepEqual(a.options, [
+    { key: 'keep', label: 'Keep it (A)' },
+    { key: 'drop', label: 'Drop' }
+  ])
+})
+
+test('lettered: markers need whitespace before them, any case, label is the first sentence', () => {
+  const a = ask('(a) Keep it. Then relink!(b) no (B) Drop? Yes really')
+  assert.deepEqual(a.options, [
+    { key: 'a', label: 'Keep it', text: 'Keep it. Then relink!(b) no' },
+    { key: 'b', label: 'Drop?', text: 'Drop? Yes really' }
+  ])
+})
+
+test('lettered: option text capped at 240, label at 60', () => {
+  const a = ask(`(A) ${'x'.repeat(300)} (B) Drop`)
+  assert.equal(a.options[0]?.text?.length, ASK_LIMITS.optionText)
+  assert.ok(a.options[0]?.text?.endsWith('…'))
+  assert.equal(a.options[0]?.label.length, ASK_LIMITS.optionLabel)
+})
+
+test('lettered RECOMMEND: letter with rationale', () => {
+  const a = ask(
+    '(A) Upload (B) Fallback',
+    'A. Upload leaves 244 and request 143 untouched until the new copy is verified in the library, and B is the fallback if upload fails.'
+  )
+  assert.equal(a.recommendation, 'a')
+  assert.ok(a.recommendationNote?.startsWith('Upload leaves 244'))
+  assert.equal(a.recommendationUnclear, false)
+  assert.equal(ask('(A) x (B) y', '(b): because').recommendationNote, 'because')
+  assert.equal(ask('(A) x (B) y', `a ${'r'.repeat(300)}`).recommendationNote?.length, ASK_LIMITS.recommendationNote)
+})
+
+test('lettered RECOMMEND: bare letter and (B)', () => {
+  for (const v of ['b', '(B)', 'B.']) {
+    const a = ask('(A) Keep (B) Drop', v)
+    assert.equal(a.recommendation, 'b', v)
+    assert.equal(a.recommendationUnclear, false, v)
+    assert.equal(a.recommendationNote, undefined, v)
+    assert.equal('recommendationNote' in a, false, v)
+  }
+})
+
+test('lettered RECOMMEND: letter with no option is unclear', () => {
+  const a = ask('(A) One (B) Two (C) Three', 'D')
+  assert.equal(a.kind, 'either-or')
+  assert.equal(a.recommendation, null)
+  assert.equal(a.recommendationUnclear, true)
+  assert.equal(a.recommendationNote, undefined)
+})
+
+test('lettered RECOMMEND: a word starting with a letter, yes/no, are unclear', () => {
+  for (const v of ['Approve it', 'yes', 'no', 'ab']) {
+    const a = ask('(A) Keep (B) Drop', v)
+    assert.equal(a.recommendation, null, v)
+    assert.equal(a.recommendationUnclear, true, v)
+  }
+  const none = ask('(A) Keep (B) Drop')
+  assert.equal(none.recommendation, null)
+  assert.equal(none.recommendationUnclear, false)
+})
+
+test('non-lettered asks report lettered: false', () => {
+  assert.equal(parseAskBlock(KIERKEGAARD).lettered, false)
+  assert.equal(parseAskBlock('ASK: x?\nRECOMMEND: yes').lettered, false)
+  assert.equal(parseAskBlock('plain prose').lettered, false)
+  assert.equal(parseAskBlock(KIERKEGAARD).options[0]?.text, undefined)
+})
+
+test('long WHY kept: 650 characters', () => {
+  const why = 'w'.repeat(650)
+  assert.equal(parseAskBlock(`ASK: x?\nWHY: ${why}`).why, why)
 })

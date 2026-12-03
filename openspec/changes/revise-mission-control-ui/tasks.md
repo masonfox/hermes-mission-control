@@ -2,9 +2,9 @@
 
 ## 1. Ask-block parser: lettered form
 
-- [ ] 1.1 Add the live fixture `tests/ts/fixtures/ask-block/t_4853ea09.reason.txt`: the block-event-3061 reason, verbatim except `/Users/<name>/` → `/Users/example/`. Add a sibling `t_4853ea09.md` recording the source (board, card, event id, read-only query, date). Verify: the file's labeled lines are byte-identical to the source apart from the home directory.
-- [ ] 1.2 Implement `parseLettered` and the lettered RECOMMEND rule in `src/core/ask-block.ts` (design D6): `AskOption.text`, `recommendationNote`, `lettered`, and the why cap at 2,000. Update the header comment to state the exact rule. Verify: `npm test` passes, with all existing ask-block tests unchanged.
-- [ ] 1.3 Add tests to `tests/ts/ask-block.test.ts`, verified by `npm test`:
+- [x] 1.1 Add the live fixture `tests/ts/fixtures/ask-block/t_4853ea09.reason.txt`: the block-event-3061 reason, verbatim except `/Users/<name>/` → `/Users/example/`. Add a sibling `t_4853ea09.md` recording the source (board, card, event id, read-only query, date). Verify: the file's labeled lines are byte-identical to the source apart from the home directory.
+- [x] 1.2 Implement `parseLettered` and the lettered RECOMMEND rule in `src/core/ask-block.ts` (design D6): `AskOption.text`, `recommendationNote`, `lettered`, and the why cap at 2,000. Update the header comment to state the exact rule. Verify: `npm test` passes, with all existing ask-block tests unchanged.
+- [x] 1.3 Add tests to `tests/ts/ask-block.test.ts`, verified by `npm test`:
   - the live fixture: keys a/b/c, the exact three labels from the spec, a recommended, rationale "Upload leaves 244…", why longer than 240 characters kept
   - every scenario in `specs/ask-block-convention`: out-of-sequence marker, gap, empty option, five letters, `A)` and `1.` styles, bare letter, `(B)`, letter with no option, "Approve it"
   - `decisionComment('a', label)` equal to the spec's live DECISION line
