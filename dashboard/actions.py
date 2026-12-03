@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 ALLOWED_VERBS = frozenset({"comment", "unblock", "complete", "reopen-review"})
@@ -175,6 +176,37 @@ def _result(task_id: str) -> dict:
     return {"ok": True, "card": {"id": task_id, "status": status}}
 
 
+# --- per-card serialization ---------------------------------------------------------------------------------
+
+# One lock per card id, held across the check, the comment and the unblock of an answer or a resume, so two
+# requests for the same card in this backend process never both comment or both unblock. Locks are created under
+# a guard lock and kept for the life of the process (one small object per card ever answered). A second backend
+# process does not share them: across processes the pre-unblock re-check below bounds the race (docs/contract.md).
+_CARD_LOCKS: dict[str, threading.Lock] = {}
+_CARD_LOCKS_GUARD = threading.Lock()
+
+
+def _card_lock(task_id: str) -> threading.Lock:
+    with _CARD_LOCKS_GUARD:
+        lock = _CARD_LOCKS.get(task_id)
+        if lock is None:
+            lock = _CARD_LOCKS[task_id] = threading.Lock()
+        return lock
+
+
+def _comment_then_unblock(task_id: str, event_id: int, text: str) -> dict:
+    """Under the card's lock: the conflict check, the comment unless an identical one since the block event is
+    already there (a retry), a read-only re-check that the card still shows the same block event, then unblock.
+    A changed event after the comment is a 409 with the comment kept and no unblock."""
+    with _card_lock(task_id):
+        check = _check(task_id, "blocked", event_id, (text,) if text else ())
+        if text and not check["existing"][text]:
+            _comment(task_id, text)
+        _check(task_id, "blocked", event_id)
+        _step("unblock", "unblock", task_id)
+    return _result(task_id)
+
+
 # --- routes' bodies ------------------------------------------------------------------------------------------
 
 def answer(task_id: str, body) -> dict:
@@ -186,11 +218,8 @@ def answer(task_id: str, body) -> dict:
     if len(label) > MAX_LABEL or "\n" in label:
         raise _invalid(f"label must be one line of at most {MAX_LABEL} characters")
     text = decision_text(decision, label or None, _text(body.get("note"), "note"))
-    check = _check(task_id, "blocked", body["event_id"], (text,))
-    if not check["existing"][text]:  # retry after a failed unblock: the decision is already on the card
-        _comment(task_id, text)
-    _step("unblock", "unblock", task_id)
-    return _result(task_id)
+    # A retry after a failed unblock finds the decision already on the card and only unblocks.
+    return _comment_then_unblock(task_id, body["event_id"], text)
 
 
 def reply(task_id: str, body) -> dict:
@@ -206,11 +235,7 @@ def resume(task_id: str, body) -> dict:
     ``unblock``. A retry after a failed unblock finds the identical comment since the block event and skips it."""
     body = _check_body(body, {"event_id", "text"}, {"event_id"})
     text = _text(body.get("text"), "text")
-    check = _check(task_id, "blocked", body["event_id"], (text,) if text else ())
-    if text and not check["existing"][text]:
-        _comment(task_id, text)
-    _step("unblock", "unblock", task_id)
-    return _result(task_id)
+    return _comment_then_unblock(task_id, body["event_id"], text)
 
 
 def review(task_id: str, body) -> dict:

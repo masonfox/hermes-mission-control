@@ -374,3 +374,70 @@ def test_resume_reads_status_after_the_write(hermes_root, fake_cli, monkeypatch)
     monkeypatch.setattr(actions, "_step", fake_unblock)
     assert actions.resume("t_7a9e0b11", {"event_id": event_id}) == {
         "ok": True, "card": {"id": "t_7a9e0b11", "status": "todo"}}
+
+
+def _acting_cli(root, monkeypatch, on_comment=None, delay=0.0):
+    """Wrap the fake CLI so its verbs act on the board like the real one: a comment is stored (after ``delay``,
+    widening any race) and unblock moves the card to ready. ``on_comment`` runs after the comment is stored."""
+    real = actions._kanban
+
+    def acting(verb, *args):
+        proc = real(verb, *args)
+        conn = sqlite3.connect(root / "kanban.db")
+        try:
+            if verb == "comment":
+                time.sleep(delay)
+                conn.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES (?,?,?,?)",
+                             (args[0], "mason", args[-1], int(time.time()) + 10**6))
+                conn.commit()
+                if on_comment is not None:
+                    on_comment(conn, args[0])
+                    conn.commit()
+            elif verb == "unblock":
+                conn.execute("UPDATE tasks SET status='ready' WHERE id=?", (args[0],))
+                conn.commit()
+        finally:
+            conn.close()
+        return proc
+
+    monkeypatch.setattr(actions, "_kanban", acting)
+
+
+def test_concurrent_resumes_comment_once_and_unblock_once(hermes_root, fake_cli, monkeypatch):
+    import threading
+
+    _acting_cli(hermes_root, monkeypatch, delay=0.3)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    outcomes = []
+
+    def go():
+        try:
+            outcomes.append(actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go ahead"})["ok"])
+        except actions.ActionError as exc:
+            outcomes.append(exc.status)
+
+    threads = [threading.Thread(target=go) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(outcomes, key=str) == sorted([True, 409], key=str)
+    assert [a[3] for a in fake_cli.argvs()] == ["comment", "unblock"]
+
+
+def test_resume_rechecks_the_event_before_unblocking(hermes_root, fake_cli, monkeypatch):
+    def new_block(conn, task_id):
+        conn.execute("INSERT INTO task_events (task_id, run_id, kind, payload, created_at) VALUES (?,?,?,?,?)",
+                     (task_id, None, "blocked", None, int(time.time()) + 2 * 10**6))
+
+    _acting_cli(hermes_root, monkeypatch, on_comment=new_block)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go ahead"}))
+    assert status == 409 and body["error"] == "stale"
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+    conn = sqlite3.connect(hermes_root / "kanban.db")
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM task_comments WHERE task_id=? AND body=?",
+                            ("t_7a9e0b11", "go ahead")).fetchone()[0] == 1
+    finally:
+        conn.close()

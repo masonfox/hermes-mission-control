@@ -194,6 +194,14 @@ Retry safety: the answer, resume and review routes skip a comment when an identi
 exists at or after the current block/review event (so a retry after a failed `unblock`/`complete` does not repeat
 it); a reply is never deduplicated.
 
+Concurrency (answer and resume): each card has a lock (`threading.Lock` per task id, created under a guard lock)
+held across the conflict check, the comment-or-skip step and `unblock`, so two requests for the same card in one
+backend process run one after the other: the second sees the first's comment (and skips it) or the card no longer
+blocked (409). The lock is per backend process. Across processes (two hosts serving the same board) the race is
+bounded by a read-only re-check of the block event immediately before `unblock`, after the comment: if the card is
+no longer blocked or its latest block event id changed, the route returns 409 stale and does not unblock (the
+comment stays on the card). The window left is the time between that re-check and the `unblock` call.
+
 ### Verified CLI argv (Hermes v0.23.6, Windows, temp board via `HERMES_KANBAN_HOME`; 2026-12-03)
 
 The plugin host runs `[sys.executable, "-m", "hermes_cli.main", "kanban", "--board", "default", …]` with
