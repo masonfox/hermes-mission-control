@@ -105,12 +105,14 @@ function setup(ctx: PluginContext): void {
         publish(KEYS.state, ds.loadState),
         publish(KEYS.gateway, ds.loadGateway)
       ])
+      // The badge comes from the shared cache as it is now: a write that settled after the page closed may have
+      // replaced a source this batch read (its value was then not published), and that newer value wins.
       const now = Math.floor(Date.now() / 1000)
       const m = buildPage({
         now,
-        summary,
-        state,
-        gateway,
+        summary: queryClient.getQueryData<typeof summary>(KEYS.summary) ?? summary,
+        state: queryClient.getQueryData<typeof state>(KEYS.state) ?? state,
+        gateway: queryClient.getQueryData<typeof gateway>(KEYS.gateway) ?? gateway,
         lastVisitAt: null,
         filter: { bot: null, query: '' },
         t: ctx.i18n.t

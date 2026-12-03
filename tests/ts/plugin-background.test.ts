@@ -77,3 +77,43 @@ test('a background batch that straddles a page visit does not overwrite the badg
   await run.flush()
   assert.equal(run.navLabel(), foreground, 'a superseded batch replaced the foreground badge')
 })
+
+test('a closed-page badge is built from the newest cached data, not a summary a write superseded mid-batch', async () => {
+  const start = async (summaryPath: string, noCards = false) => {
+    const gate = deferred<void>()
+    const run = await runPlugin({
+      requestProfile: async (_route, method) => {
+        await gate.promise
+        return method === 'inbox.list' ? { items: [] } : { sessions: [] }
+      },
+      rest: async path => {
+        if (path !== '/summary') return readJson('tests/fixtures/state.sample.json')
+        const raw = readJson(summaryPath) as { kanban: { cards: unknown[] } }
+        if (noCards) raw.kanban.cards = []
+        return raw
+      }
+    })
+    await run.advance(2_000) // the batch has read summary and state; the gateway read is still out
+    await run.flush()
+    return { run, gate }
+  }
+  const settle = async (r: { run: Awaited<ReturnType<typeof runPlugin>>; gate: { resolve: () => void } }) => {
+    r.gate.resolve()
+    await r.run.flush()
+    return r.run.navLabel()
+  }
+  const SAMPLE = 'tests/fixtures/summary.sample.json'
+  const stale = await settle(await start(SAMPLE)) // badge from the pre-write summary
+  const fresh = await settle(await start(SAMPLE, true)) // badge from the post-write summary
+  assert.notEqual(stale, fresh, 'fixture: the write must change the badge')
+
+  // A decision write settles after the page closed: its reconciliation read replaces the cached summary (cards
+  // answered) while the batch still waits on the gateway (the page never opened, so no visit guard applies).
+  const r = await start(SAMPLE)
+  const cached = r.run.queryClient.getQueryData<{ ok: true; summary: { kanban: { cards: unknown[] } } }>(KEYS.summary)
+  assert.ok(cached?.ok)
+  const newer = structuredClone(cached)
+  newer.summary.kanban.cards = []
+  r.run.queryClient.setQueryData(KEYS.summary, newer)
+  assert.equal(await settle(r), fresh, 'the badge counted cards from the superseded summary')
+})
