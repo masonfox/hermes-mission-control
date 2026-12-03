@@ -41,12 +41,12 @@ No service was restarted. Spike report files are in the dev profile scratch dire
 
 ## Final verdicts
 
-- Dev: see disposition.
-- Orca: recorded in the commit that follows this one if it differs from the disposition below.
+- Dev: **proceed** on 4e53ee5.
+- Orca: **proceed** on 4e53ee5 (strict validation passes; items 2, 5, 10 and 19 confirmed fixed). Two non-blocking notes carried into the build: move the "Clarify polling" scenario under "Permitted read sources" (no behavior change), and correct the totals example in `in-flight-rollup` (spec lines 27 and 31) during task 3.5 and the first test pass.
 
 ## Disposition
 
-**proceed**, once Orca confirms the final revision. If Orca's last verdict is not `proceed`, this file is amended with the remaining finding and the disposition becomes `revise`.
+**proceed.** Both verdicts agree on 4e53ee5, no approval or external prerequisite is outstanding, and build (`openspec apply`) was not started by this task.
 
 ## Remaining calls for Mason
 
