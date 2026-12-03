@@ -108,16 +108,21 @@ def test_wal_present_with_a_live_writer(hermes_root):
                        "VALUES ('t_feed0001', 'Live writer card', 'dev', 'running', ?, ?)", (NOW - 60, NOW - 60))
         writer.commit()
         assert (hermes_root / "kanban.db-wal").exists() and (hermes_root / "kanban.db-shm").exists()
-        main_before = (_sha(db), os.stat(db).st_mtime_ns)
-        wal_before = _sha(hermes_root / "kanban.db-wal")
+        before = _snapshot(hermes_root)
         summary = reads.build_summary(NOW)
+        assert reads.read_state()["ok"] is True
+        after = _snapshot(hermes_root)
         kanban = summary["kanban"]
         print(f"open_mode with WAL present ({sys.platform}): {kanban['open_mode']}")
         assert kanban["ok"] is True and kanban["open_mode"] in ("ro", "query_only")
         assert kanban["totals"]["running"] == 2  # the committed row still in -wal is seen
         assert kanban["bots"]["dev"]["active"][0]["id"] == "t_feed0001"
-        assert (_sha(db), os.stat(db).st_mtime_ns) == main_before
-        assert _sha(hermes_root / "kanban.db-wal") == wal_before
+        # The whole tree: no new paths, and every file but SQLite's -shm bookkeeping (main db, -wal hash and
+        # mtime, job files) is byte- and mtime-identical.
+        assert set(after) == set(before), f"paths appeared/vanished: {set(after) ^ set(before)}"
+        for name, fingerprint in before.items():
+            if name != "kanban.db-shm":
+                assert after[name] == fingerprint, f"{name} changed"
     finally:
         writer.close()
 
