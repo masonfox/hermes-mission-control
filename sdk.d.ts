@@ -123,8 +123,13 @@ export const host: {
 export interface QueryKeyFilter {
   queryKey: readonly unknown[]
 }
+/** TanStack Query v5 `InvalidateQueryFilters` (the SDK exports the app's `@tanstack/react-query` QueryClient):
+ * `refetchType: 'all'` also re-reads matching queries with no mounted observer. */
+export interface InvalidateQueryFilter extends QueryKeyFilter {
+  refetchType?: 'active' | 'inactive' | 'all' | 'none'
+}
 export interface QueryClient {
-  invalidateQueries: (filter?: QueryKeyFilter) => Promise<void>
+  invalidateQueries: (filter?: InvalidateQueryFilter) => Promise<void>
   getQueryData: <T>(key: readonly unknown[]) => T | undefined
   setQueryData: <T>(key: readonly unknown[], updater: T | ((old: T | undefined) => T)) => T | undefined
 }

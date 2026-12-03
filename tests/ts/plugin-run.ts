@@ -87,26 +87,38 @@ function createQueryClient() {
   const data = new Map<string, unknown>()
   const writes: { key: string; value: unknown }[] = []
   const observers = new Set<{ key: readonly unknown[]; fn: () => Promise<unknown>; notify: () => void }>()
-  const inflight = new Set<string>()
+  // Like React Query's cache, a query keeps its queryFn after its last observer unmounts (an inactive query).
+  const known = new Map<string, { key: readonly unknown[]; fn: () => Promise<unknown> }>()
+  const running = new Map<string, Promise<void>>()
   const notify = (id: string) => {
     for (const o of observers) if (idOf(o.key) === id) o.notify()
   }
-  const fetch = (key: readonly unknown[], fn: () => Promise<unknown>) => {
+  const fetch = (key: readonly unknown[], fn: () => Promise<unknown>): Promise<void> => {
     const id = idOf(key)
-    if (inflight.has(id)) return
-    inflight.add(id)
-    void fn()
-      .then(v => {
-        inflight.delete(id)
+    const current = running.get(id)
+    if (current !== undefined) return current
+    const p = fn().then(
+      v => {
+        running.delete(id)
         qc.setQueryData(key, v)
-      })
-      .catch(() => inflight.delete(id))
+      },
+      () => {
+        running.delete(id)
+      }
+    )
+    running.set(id, p)
+    return p
   }
   const qc: FakeQueryClient & { writes: typeof writes } = {
     writes,
+    // Refetches the matching active queries (and inactive ones with refetchType 'all') and resolves when they settle.
     invalidateQueries: async filter => {
       const prefix = filter === undefined ? '' : idOf(filter.queryKey).slice(0, -1)
-      for (const o of observers) if (idOf(o.key).startsWith(prefix)) fetch(o.key, o.fn)
+      const active = new Set([...observers].map(o => idOf(o.key)))
+      const targets = [...known.entries()].filter(
+        ([id]) => id.startsWith(prefix) && (filter?.refetchType === 'all' || active.has(id))
+      )
+      await Promise.all(targets.map(([, q]) => fetch(q.key, q.fn)))
     },
     getQueryData: <T>(key: readonly unknown[]) => data.get(idOf(key)) as T | undefined,
     setQueryData: <T>(key: readonly unknown[], updater: T | ((old: T | undefined) => T)) => {
@@ -121,7 +133,8 @@ function createQueryClient() {
     observe: (key, fn, n) => {
       const o = { key, fn, notify: n }
       observers.add(o)
-      fetch(key, fn)
+      known.set(idOf(key), { key, fn })
+      void fetch(key, fn)
       return () => observers.delete(o)
     }
   }

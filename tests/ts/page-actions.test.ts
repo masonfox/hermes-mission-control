@@ -86,3 +86,44 @@ test('the a shortcut sends the typed decision note with the recommended option',
   // The note is used once: the box is cleared.
   assert.equal(nodes().find(n => n.type === 'Textarea')?.props.value ?? '', '')
 })
+
+test('a write that settles while the page is closed is reconciled before a remount re-enables its controls', async () => {
+  const write = deferred<void>()
+  let summaryGate: Promise<void> | null = null
+  const run = await runPlugin({
+    requestProfile: async (_r, method) =>
+      method === 'inbox.list' ? { items: [] } : method === 'session.active_list' ? { sessions: [] } : {},
+    rest: async path => {
+      if (path.startsWith('/cards/')) {
+        await write.promise
+        return { ok: true }
+      }
+      if (path === '/summary' && summaryGate !== null) await summaryGate
+      return readJson(path === '/summary' ? 'tests/fixtures/summary.sample.json' : 'tests/fixtures/state.sample.json')
+    }
+  })
+  const root = run.mountPage()
+  await run.flush()
+  const first = () => run.R.allNodes(root.tree())
+  click(first().find(n => n.props.role === 'button'))
+  click(first().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions'))
+  await run.advance(10_000) // sent; the write is still out
+  root.unmount()
+  const reads = () => run.calls.filter(c => c.name === 'GET /summary').length
+  const before = reads()
+  const summaryRead = deferred<void>()
+  summaryGate = summaryRead.promise
+  write.resolve() // settles with no page mounted
+  await run.flush()
+  assert.equal(reads(), before + 1, 'the inactive summary was not re-read after the write')
+  // Until that read settles, a remount on the cached pre-write summary keeps the controls closed.
+  const again = run.mountPage()
+  await run.flush()
+  const nodes = () => run.R.allNodes(again.tree())
+  click(nodes().find(n => n.props.role === 'button'))
+  const merge = () => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions') as HostNode
+  assert.equal(merge().props.disabled, true, 'stale controls exposed before reconciliation')
+  summaryRead.resolve()
+  await run.flush()
+  assert.equal(merge().props.disabled, false)
+})

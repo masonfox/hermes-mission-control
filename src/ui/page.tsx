@@ -139,10 +139,14 @@ export function MissionControlPage() {
         nowMs: () => Date.now(),
         onChange: p => setPending(new Map(p.map(x => [x.id, labels.current.get(x.id) ?? '']))),
         send: (action, id) => {
-          // In flight until the write settles and the summary is re-read: controls stay disabled meanwhile.
+          // In flight until the write settles and the summary is re-read: controls stay disabled meanwhile. The
+          // re-read runs even when the page has unmounted (an inactive query), so a remount never shows controls
+          // from the cached pre-write summary. A failed re-read settles as a board gap, which shows no controls.
           mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
           const settle = () =>
-            void queryClient.invalidateQueries({ queryKey: KEYS.summary }).finally(() => mc.inflight.remove(id))
+            void queryClient
+              .invalidateQueries({ queryKey: KEYS.summary, refetchType: 'all' })
+              .finally(() => mc.inflight.remove(id))
           const write =
             action.kind === 'answer'
               ? actions.answerCard(action.cardId, action.body)
