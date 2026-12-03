@@ -51,3 +51,12 @@ No service was restarted. Spike report files are in the dev profile scratch dire
 ## Remaining calls for Mason
 
 None blocking. Two things to know: Hermes Desktop on a remote backend needs a separate Install from Git step (documented in the README task), and rolling out the ask block to the bots is owned by default and is not part of this build.
+
+## Build-time decisions (Stage 2, 2026-12-03, after multi-review round 3)
+
+Made jointly by dev; recorded by the finishing coordinator. The brief named `dev_decisions_mc.txt` as the source, but that file was not on disk; the four answers were taken verbatim from the finish brief, which restates them.
+
+1. **Check-then-write race on card actions: accepted known limit.** The stale-event check and the `hermes kanban` write are not atomic; closing the window needs a core compare-and-set verb, and core changes are out of scope. Documented in README "Known limits" and design "Known limits accepted by dev". No code change.
+2. **Missing vs unreadable `jobs.json`.** A missing file is "no scheduled jobs" and healthy; a file that exists but is unreadable or corrupt is "job state unavailable" and the headline does not claim healthy. This reverses the original spec scenario "Missing job file" (which said "unavailable") to match design D4 and the live `dev` profile (no `jobs.json` by design); a new scenario "Unreadable job file" carries the gap rule. Code: `dashboard/cron_read.py` now distinguishes absent from unreachable with one `stat` (POSIX `Path.exists()` reported a permission error as absent, which would have shown a healthy "no scheduled jobs"). Tests: `tests/py/test_cron.py` (missing, invalid, directory-in-place, permission denied simulated and real POSIX chmod), `tests/ts/headline.test.ts` (headline healthy for `no_jobs`, never healthy for `unreadable`; cron lines).
+3. **Same profile and session ID on two gateway connections: accepted known limit.** Documented in README and design. No code change.
+4. **The seven small round-3/round-4 items are fixed**, one commit each with tests; see `build-report.md`.
