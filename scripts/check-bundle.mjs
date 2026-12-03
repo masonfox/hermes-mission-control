@@ -2,7 +2,7 @@
 //  1. desktop/plugin.js must equal a fresh build of src/ (the catalog pins a commit and installs never build);
 //  2. the bundle imports only the three specifiers a disk plugin may resolve;
 //  3. the bundle stays small (the loader has a 10 s module-evaluation deadline).
-import { execFileSync } from 'node:child_process'
+import { buildSync } from 'esbuild'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,26 +13,20 @@ const ALLOWED = new Set(['@hermes/plugin-sdk', 'react', 'react/jsx-runtime'])
 const committed = readFileSync('desktop/plugin.js', 'utf8')
 const dir = mkdtempSync(join(tmpdir(), 'mc-bundle-'))
 const fresh = join(dir, 'plugin.js')
-const esbuild = join('node_modules', 'esbuild', 'bin', 'esbuild')
 try {
-  execFileSync(
-    process.execPath,
-    [
-      esbuild,
-      'src/plugin.tsx',
-      '--bundle',
-      '--format=esm',
-      '--platform=browser',
-      '--jsx=automatic',
-      '--minify',
-      '--legal-comments=none',
-      '--external:@hermes/plugin-sdk',
-      '--external:react',
-      '--external:react/jsx-runtime',
-      `--outfile=${fresh}`
-    ],
-    { stdio: ['ignore', 'ignore', 'inherit'] }
-  )
+  // JS API: bin/esbuild is a native binary (not runnable by node) once the install script ran, e.g. on Linux CI.
+  buildSync({
+    entryPoints: ['src/plugin.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    jsx: 'automatic',
+    minify: true,
+    legalComments: 'none',
+    external: ['@hermes/plugin-sdk', 'react', 'react/jsx-runtime'],
+    outfile: fresh,
+    logLevel: 'error'
+  })
   const built = readFileSync(fresh, 'utf8')
   const failures = []
   if (built !== committed)
