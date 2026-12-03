@@ -20,14 +20,14 @@ Product code is not started. Apply happens only after the joint decision in `dec
 
 ## 3. Pure core (TypeScript, fully unit tested)
 
-- [ ] 3.1 Types and hand-written guards for the backend payload, Inbox items, cron job state, and `state.json`
-- [ ] 3.2 Ask-block parser (limits, fallback, `DECISION:` comment builder) with table-driven tests from `ask-block-convention`
-- [ ] 3.3 Inclusion classifier (blocked: needs_input, capability, untyped in; dependency, transient, scheduled, non-blocked out; review, approvals/clarify, failures at threshold in) with one test per row, plus an "one event, one home" property test
-- [ ] 3.4 Failure classification (streak, interval, delivery_failed handling, once schedules), stale (>48 h), ordering
-- [ ] 3.5 Headline template (busy, singular, healthy, broken-not-on-Mason, offline source) and since-last-visit counts
-- [ ] 3.6 Time and duration formatters (12-hour, weekday only when not today, no 24-hour output ever)
-- [ ] 3.7 Totals builder (waiting-on-you equals the Needs-you card count; no "unclassified" figure exists)
-- [ ] 3.8 English message bundle and `ctx.i18n.register` wiring (`usePluginI18n`)
+- [x] 3.1 Types and hand-written guards for the backend payload, Inbox items, cron job state, and `state.json`
+- [x] 3.2 Ask-block parser (limits, fallback, `DECISION:` comment builder) with table-driven tests from `ask-block-convention`
+- [x] 3.3 Inclusion classifier (blocked: needs_input, capability, untyped in; dependency, transient, scheduled, non-blocked out; review, approvals/clarify, failures at threshold in) with one test per row, plus an "one event, one home" property test
+- [x] 3.4 Failure classification (streak, interval, delivery_failed handling, once schedules), stale (>48 h), ordering
+- [x] 3.5 Headline template (busy, singular, healthy, broken-not-on-Mason, offline source) and since-last-visit counts
+- [x] 3.6 Time and duration formatters (12-hour, weekday only when not today, no 24-hour output ever)
+- [x] 3.7 Totals builder (waiting-on-you equals the Needs-you card count; no "unclassified" figure exists)
+- [x] 3.8 English message bundle and `ctx.i18n.register` wiring (`usePluginI18n`)
 
 ## 4. Python backend, read paths
 

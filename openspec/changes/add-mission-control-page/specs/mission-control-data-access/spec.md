@@ -12,6 +12,10 @@ The page SHALL read only from: the shared kanban database (tasks, links, events,
 - **WHEN** the plugin is reviewed
 - **THEN** every read maps to one of the permitted sources, and the only plugin-owned persistent data is the state file
 
+#### Scenario: Clarify polling
+- **WHEN** a clarify prompt was raised while the page was closed or without a socket
+- **THEN** the next poll finds it through the `open_requests` of each active session snapshot
+
 ### Requirement: Plugin state file
 The plugin SHALL keep its own small state in exactly one JSON file at `<root hermes home>/plugin-data/hermes-mission-control/state.json`, resolved from the root Hermes home (not the active profile's home) so every device and profile selection sees the same file. It holds only Mason's snoozes, archived-report keys, and last-visit time. The browser SHALL NOT keep any of this state.
 
@@ -58,10 +62,6 @@ The only writes the plugin MAY cause are: answer a blocked card (decision commen
 #### Scenario: Reply without deciding
 - **WHEN** Mason sends a reply on a blocked card
 - **THEN** only a comment is added and the card stays blocked
-
-#### Scenario: Clarify polling
-- **WHEN** a clarify prompt was raised while the page was closed or without a socket
-- **THEN** the next poll finds it through the `open_requests` of each active session snapshot
 
 #### Scenario: Snapshot reads
 - **WHEN** a report's full text is needed for the open item

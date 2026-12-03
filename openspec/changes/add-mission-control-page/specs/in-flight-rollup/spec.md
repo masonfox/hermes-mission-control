@@ -24,11 +24,15 @@ When a bot has items in Needs you, its row SHALL end with "<n> waiting on you" i
 - **THEN** the row reads "Idle · 3 waiting on you" and activating the link filters Needs you to librarian
 
 ### Requirement: Board totals that cannot contradict Needs you
-The In-flight header SHALL show board totals as a small dim line in which "waiting on you" and "waiting on cards or time" are separate figures, for example "0 waiting on you · 6 waiting on cards/time · 4 todo · 2 scheduled · 101 done". The word "blocked" MUST NOT be used unqualified. The waiting-on-you figure SHALL equal the number of kanban cards in Needs you, and "waiting on cards/time" SHALL count only dependency, transient, and scheduled waits.
+The In-flight header SHALL show board totals as a small dim line with "waiting on you" and "waiting on cards/time" as separate figures; "blocked" MUST NOT be used unqualified. Waiting on you SHALL equal the number of kanban cards shown in Needs you (snoozed cards excluded, shown as "snoozed" only when non-zero). Waiting on cards/time SHALL count only dependency and transient blocks; scheduled cards have their own figure.
+
+#### Scenario: Example line
+- **WHEN** nothing needs Mason, six cards are blocked on cards or a transient condition, four are todo, two are scheduled, and 101 are done
+- **THEN** the line reads "0 waiting on you · 6 waiting on cards/time · 4 todo · 2 scheduled · 101 done"
 
 #### Scenario: Nothing needs Mason
-- **WHEN** Needs you is empty and six cards are waiting on other cards or time
-- **THEN** the headline says "Nothing needs you" and the totals show "0 waiting on you · 6 waiting on cards/time"
+- **WHEN** Needs you is empty, six cards are blocked with kind dependency or transient, and two cards are scheduled
+- **THEN** the headline says "Nothing needs you" and the totals read "0 waiting on you · 6 waiting on cards/time · 2 scheduled" (the scheduled cards are not part of the six)
 
 #### Scenario: Consistency
 - **WHEN** the totals are rendered

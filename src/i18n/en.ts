@@ -1,0 +1,171 @@
+// English message bundle: every user-visible string of the page. Registered with `ctx.i18n.register({ en })`
+// (register.ts) and read through `usePluginI18n(PLUGIN_ID)` in components, or `createTranslator(en)` in the pure
+// core. Functions take interpolation arguments; pluralization lives here. Wording follows the specs and
+// docs/design/mission-control-design-round2.md. A failed run is never described as being run again by
+// anyone: the scheduler simply runs the job at its next time.
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** "once", "twice", "3 times". */
+const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
+
+/** "a", "a and b", "a, b and c". */
+const list = (items: readonly string[]) => {
+  if (items.length <= 1) return items[0] ?? ''
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
+}
+
+export const en = {
+  nav: {
+    label: 'Mission Control',
+    badge: (n: number) => `${plural(n, 'item needs', 'items need')} you`
+  },
+  page: {
+    title: 'Mission Control',
+    searchPlaceholder: 'Search cards and reports',
+    allBots: 'All bots',
+    clearFilter: 'Clear filter'
+  },
+  sections: {
+    needsYou: 'Needs you',
+    inFlight: 'In flight',
+    reports: 'Reports'
+  },
+  headline: {
+    count: (n: number) => (n === 1 ? '1 thing needs you.' : `${n} things need you.`),
+    waitingOn: (bot: string, n: number) => (n === 1 ? `${bot} is waiting on it.` : `${bot} is waiting on ${n}.`),
+    moving: 'Everything else is moving.',
+    nothing: 'Nothing needs you.',
+    finishedSince: (n: number, time: string) => `${plural(n, 'card', 'cards')} finished since ${time}.`,
+    brokenOne: (job: string, n: number) => `Nothing needs you, but ${job} has failed ${times(n)}.`,
+    brokenMany: (n: number) => `Nothing needs you, but ${n} jobs have failed.`,
+    offline: (sources: string, n: number) =>
+      n === 0
+        ? `Can't reach ${sources}, so this may not be everything.`
+        : `Can't reach ${sources}; ${n === 1 ? '1 thing needs' : `${n} things need`} you.`
+  },
+  sources: {
+    board: 'the board',
+    jobState: (profile: string) => `${profile} job state`,
+    gateway: (profile: string) => profile,
+    savedState: 'saved state'
+  },
+  since: {
+    at: (time: string) => `Since you were here at ${time}`,
+    newDecisions: (n: number) => plural(n, 'new decision', 'new decisions'),
+    newReports: (n: number) => plural(n, 'new report', 'new reports'),
+    cardsDone: (n: number) => plural(n, 'card done', 'cards done')
+  },
+  tags: {
+    decision: 'Decision',
+    approval: 'Approval',
+    clarify: 'Clarify',
+    review: 'Review',
+    failed: 'Failed'
+  },
+  actions: {
+    approve: 'Approve',
+    decline: 'Decline',
+    approveWithNote: 'Approve with note',
+    send: 'Send',
+    snooze: 'Snooze',
+    laterToday: 'Later today',
+    tomorrow: 'Tomorrow',
+    nextWeek: 'Next week',
+    openThread: 'Open thread →',
+    allow: 'Allow',
+    deny: 'Deny',
+    accept: 'Accept',
+    requestChanges: 'Request changes',
+    undo: 'Undo',
+    markUnread: 'Mark unread',
+    archive: 'Archive',
+    showArchived: 'Show archived',
+    hideArchived: 'Hide archived',
+    unarchive: 'Unarchive',
+    refresh: 'Refresh'
+  },
+  needsYou: {
+    empty: 'Nothing needs you',
+    emptyDetail: 'Every bot is working or waiting on something other than you.',
+    noteHelper: 'Type a note to enable',
+    undoNote: 'You can undo for 10 seconds after approving.',
+    pendingSend: (action: string) => `${action} in 10 seconds`,
+    replyPlaceholder: (bot: string) => `Reply to ${bot}…`,
+    recommends: (bot: string) => `${bot} recommends`,
+    recommendationUnclear: 'recommendation unclear',
+    why: 'Why',
+    showReason: 'Show full reason',
+    noReason: 'No reason given',
+    unassigned: 'Unassigned',
+    clarifyWaiting: (bot: string, title: string | null) =>
+      title === null || title === ''
+        ? `${bot} is waiting for your answer`
+        : `${bot} is waiting for your answer in “${title}”`,
+    approvalAsks: (bot: string) => `${bot} wants to run`,
+    failedLine: (job: string, n: number, time: string) => `${job} has failed ${times(n)} · last ${time}`,
+    snoozedUntil: (time: string) => `Snoozed until ${time}`,
+    staleChanged: 'This card changed since you opened it. The page has been refreshed.',
+    sendFailed: 'Could not send. Nothing was changed.'
+  },
+  wait: {
+    waiting: (duration: string) => `waiting ${duration}`,
+    stale: 'stale'
+  },
+  duration: {
+    minutes: (n: number) => `${n}m`,
+    hours: (n: number) => `${n}h`,
+    days: (n: number) => `${n}d`
+  },
+  inFlight: {
+    running: (n: number) => `${n} running`,
+    ready: (n: number) => `${n} ready`,
+    scheduled: (n: number) => `${n} scheduled`,
+    idle: 'Idle',
+    waitingOnYou: (n: number) => `${n} waiting on you`,
+    jobs: (n: number) => plural(n, 'job', 'jobs'),
+    lastChecked: (time: string) => `last checked ${time}`,
+    next: (time: string) => `next ${time}`,
+    failedAt: (job: string, time: string) => `${job} failed ${time}`,
+    nextRun: (time: string) => `next run ${time}`,
+    noActiveCards: 'No cards running or ready'
+  },
+  totals: {
+    waitingOnYou: (n: number) => `${n} waiting on you`,
+    waitingCardsTime: (n: number) => `${n} waiting on cards/time`,
+    todo: (n: number) => `${n} todo`,
+    scheduled: (n: number) => `${n} scheduled`,
+    done: (n: number) => `${n} done`,
+    snoozed: (n: number) => `${n} snoozed`
+  },
+  gaps: {
+    unavailable: 'unavailable',
+    jobStateUnavailable: 'job state unavailable',
+    savedStateUnreadable: 'saved state unreadable',
+    noScheduledJobs: 'no scheduled jobs',
+    cantReach: (source: string) => `Can't reach ${source}`,
+    lastGood: (time: string) => `last good data ${time}`,
+    notComplete: 'Counts may be incomplete.'
+  },
+  reports: {
+    empty: 'No reports',
+    unread: 'Unread',
+    delivered: (time: string) => `delivered ${time}`,
+    continueWith: (bot: string) => `Continue with ${bot}`,
+    replyPlaceholder: (bot: string) => `Reply to ${bot}…`,
+    replyDisabledRunning: 'This run is still going. You can reply once it finishes, or open the thread now.',
+    fullTextUnavailable: 'Only the preview is available here. Open the thread for the full report.',
+    archivedCount: (n: number) => plural(n, 'archived report', 'archived reports')
+  },
+  keyboard: {
+    label: 'Keyboard',
+    move: 'move',
+    open: 'open',
+    approve: 'approve',
+    doneArchive: 'done / archive',
+    snooze: 'snooze'
+  },
+  list
+}
+
+export type EnglishMessages = typeof en

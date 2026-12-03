@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "generated_at": 1796320800,
+  "kanban": {
+    "ok": true,
+    "error": null,
+    "open_mode": "ro",
+    "cards": [
+      {
+        "id": "t_3b3fb006",
+        "title": "Merge duplicate Kierkegaard editions",
+        "assignee": "librarian",
+        "status": "blocked",
+        "block_kind": "needs_input",
+        "event_id": 4812,
+        "since": 1795888800,
+        "reason": "ASK: Merge or keep both editions?\nOPTIONS: keep-both=Keep both, link as related | merge=Merge editions\nRECOMMEND: keep-both\nWHY: The Essential Kierkegaard is an anthology containing Fear and Trembling; the editions differ.\n\nBoth records point at different ISBNs.",
+        "review_summary_full": null,
+        "session_id": "20261128_120000_aaaa"
+      },
+      {
+        "id": "t_01c3db15",
+        "title": "Check for a natural upcoming ingest and capture before/after staging trace",
+        "assignee": "librarian",
+        "status": "blocked",
+        "block_kind": "needs_input",
+        "event_id": 4901,
+        "since": 1796234400,
+        "reason": "ASK: Run the trace on the next ingest, or wait for Saturday's batch?\nOPTIONS: next-ingest=Next ingest | saturday=Wait for Saturday's batch\nRECOMMEND: next-ingest",
+        "review_summary_full": null,
+        "session_id": null
+      },
+      {
+        "id": "t_a1b2c3d4",
+        "title": "Group duplicate author records",
+        "assignee": "librarian",
+        "status": "blocked",
+        "block_kind": null,
+        "event_id": 4950,
+        "since": 1796310000,
+        "reason": "Preview done, nothing merged. Awaiting Mason's approval per group.",
+        "review_summary_full": null,
+        "session_id": null
+      },
+      {
+        "id": "t_cap00001",
+        "title": "Upgrade Homebrew packages on the mini",
+        "assignee": "ops",
+        "status": "blocked",
+        "block_kind": "capability",
+        "event_id": 4990,
+        "since": 1796313600,
+        "reason": "Mason must run brew upgrade on the mini. The bot has no sudo.",
+        "review_summary_full": null,
+        "session_id": null
+      },
+      {
+        "id": "t_5d2a9f17",
+        "title": "Book ingest watcher: switch to event trigger",
+        "assignee": "dev",
+        "status": "review",
+        "block_kind": null,
+        "event_id": 5120,
+        "since": 1796306400,
+        "reason": "RECOMMEND: accept",
+        "review_summary_full": "RECOMMEND: accept\nSwitched the watcher to an event trigger; tests pass.",
+        "session_id": "20261203_080000_bbbb",
+        "extra_future_field": true
+      },
+      { "id": "t_bad00000", "status": "blocked" }
+    ],
+    "bots": {
+      "ops": {
+        "running": 1,
+        "ready": 0,
+        "todo": 1,
+        "triage": 0,
+        "scheduled": 0,
+        "review": 0,
+        "blocked_person": 1,
+        "waiting_cards_time": 2,
+        "done": 30,
+        "active": [
+          {
+            "id": "t_8e41c2a0",
+            "title": "Migrate Honcho DB backup to NAS snapshot",
+            "status": "running",
+            "latest": "Copying snapshot 3 of 5",
+            "since": 1796316000
+          }
+        ]
+      },
+      "librarian": {
+        "running": 0,
+        "ready": 0,
+        "todo": 2,
+        "triage": 0,
+        "scheduled": 0,
+        "review": 0,
+        "blocked_person": 3,
+        "waiting_cards_time": 4,
+        "done": 40,
+        "active": []
+      },
+      "dev": {
+        "running": 0,
+        "ready": 0,
+        "todo": 1,
+        "triage": 0,
+        "scheduled": 0,
+        "review": 1,
+        "blocked_person": 0,
+        "waiting_cards_time": 0,
+        "done": 20,
+        "active": []
+      },
+      "default": {
+        "running": 0,
+        "ready": 0,
+        "todo": 0,
+        "triage": 0,
+        "scheduled": 2,
+        "review": 0,
+        "blocked_person": 0,
+        "waiting_cards_time": 0,
+        "done": 11,
+        "active": []
+      }
+    },
+    "totals": {
+      "running": 1,
+      "ready": 0,
+      "todo": 4,
+      "triage": 0,
+      "scheduled": 2,
+      "review": 1,
+      "blocked_person": 4,
+      "waiting_cards_time": 6,
+      "done": 101
+    },
+    "recent_done": [
+      { "id": "t_d0000003", "title": "Tag new arrivals", "assignee": "librarian", "completed_at": 1796318000 },
+      { "id": "t_d0000002", "title": "Rotate logs", "assignee": "ops", "completed_at": 1796310000 },
+      { "id": "t_d0000001", "title": "Fix flaky test", "assignee": "dev", "completed_at": 1796305000 },
+      { "id": "t_d0000000", "title": "Old work", "assignee": "dev", "completed_at": 1796200000 }
+    ]
+  },
+  "cron": [
+    {
+      "profile": "default",
+      "state": "ok",
+      "error": null,
+      "jobs": [
+        {
+          "id": "brief0000001",
+          "name": "Daily Executive Briefing",
+          "enabled": true,
+          "paused": false,
+          "schedule": { "kind": "cron", "minutes": null, "expr": "0 7 * * *", "run_at": null, "display": "0 7 * * *" },
+          "interval_seconds": 86400,
+          "last_run_at": 1796302800,
+          "next_run_at": 1796389200,
+          "created_at": 1790000000,
+          "last_status": "ok",
+          "last_error": null,
+          "last_delivery_error": null,
+          "failure_streak": 0,
+          "delivers_to_inbox": true
+        }
+      ]
+    },
+    {
+      "profile": "ops",
+      "state": "ok",
+      "error": null,
+      "jobs": [
+        {
+          "id": "a1b2c3d4e5f6",
+          "name": "infra scout",
+          "enabled": true,
+          "paused": false,
+          "schedule": { "kind": "interval", "minutes": 240, "expr": null, "run_at": null, "display": "every 240m" },
+          "interval_seconds": 14400,
+          "last_run_at": 1796317200,
+          "next_run_at": 1796331600,
+          "created_at": 1790000000,
+          "last_status": "error",
+          "last_error": "ssh: connect to host nas timed out",
+          "last_delivery_error": null,
+          "failure_streak": 1,
+          "delivers_to_inbox": true
+        }
+      ]
+    },
+    { "profile": "dev", "state": "no_jobs", "error": null, "jobs": [] },
+    {
+      "profile": "librarian",
+      "state": "ok",
+      "error": null,
+      "jobs": [
+        {
+          "id": "sweep0000001",
+          "name": "catalog sweep",
+          "enabled": true,
+          "paused": false,
+          "schedule": { "kind": "interval", "minutes": 10, "expr": null, "run_at": null, "display": "every 10m" },
+          "interval_seconds": 600,
+          "last_run_at": 1796320500,
+          "next_run_at": 1796321100,
+          "created_at": 1790000000,
+          "last_status": "ok",
+          "last_error": null,
+          "last_delivery_error": null,
+          "failure_streak": 0,
+          "delivers_to_inbox": false
+        },
+        { "id": "broken000001", "name": "missing fields" }
+      ]
+    }
+  ],
+  "profiles": ["default", "dev", "librarian", "ops"]
+}

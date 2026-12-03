@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "label": null,
+  "state": {
+    "version": 1,
+    "snoozes": [
+      { "key": "card:t_a1b2c3d4", "until": 1796400000 },
+      { "key": "card:t_5d2a9f17", "until": 1796300000 },
+      { "key": 42 }
+    ],
+    "archived": ["report:default:20261202_070000_abcd"],
+    "last_visit_at": 1796302920
+  }
+}
