@@ -1,6 +1,6 @@
 # Tasks
 
-Product code is not started. Apply happens only after the joint decision in `decision.md` is `proceed`. Each task group ends with a commit.
+Groups 1 to 6 are built (see `build-report.md`). Group 7 items that need the live Mac mini or a device (7.1, 7.3 live part, 7.4, 7.5, 7.6) are done by dev and stay unchecked here. Each task group ends with a commit.
 
 ## 1. Spikes that retire the SDK unknowns (results in `design.md` "Spike results")
 

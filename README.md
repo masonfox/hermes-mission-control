@@ -109,8 +109,9 @@ Rolling the format out to the bots is owned by the chief of staff (default profi
 - **Decision race window (accepted).** Before a decision, review or reply is written, the backend checks
   that the card is still blocked on the same event (else a "this changed" conflict), then runs
   `hermes kanban`. If another device or a bot changes the card in the moment between that check and the
-  CLI write (tens of milliseconds), the write can land on the newer state. Closing the window needs a
-  compare-and-set verb in Hermes core, which this plugin must not change.
+  CLI write (milliseconds; every write is user-initiated after the 10-second undo hold), the write can
+  land on the newer state. Closing the window needs a compare-and-set (`--expect-event`) verb in Hermes
+  core, a follow-up for hermes-agent; this plugin does not change core.
 - **Same profile and session ID on two connections (accepted).** If two gateway connections expose a
   profile with the same name and a report or session with the same ID, the page treats them as one item:
   one report row is shown, snooze/archive and keyboard focus apply to both, and an unread change updates
