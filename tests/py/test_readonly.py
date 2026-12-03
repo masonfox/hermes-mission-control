@@ -37,8 +37,11 @@ def _assert_new_files(root, before, after, mode):
 
 
 def _snapshot(root):
+    """Every path in the tree: files as (sha256, mtime), directories (keyed with a trailing ``/``) as present."""
     out = {}
-    for dirpath, _dirs, files in os.walk(root):
+    for dirpath, dirs, files in os.walk(root):
+        for name in dirs:
+            out[os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/") + "/"] = ("dir",)
         for name in files:
             path = os.path.join(dirpath, name)
             with open(path, "rb") as handle:
@@ -312,3 +315,11 @@ def test_no_writable_fallback_without_checkpoint_on_close_control(hermes_root, m
     (hermes_root / "kanban.db-wal").write_bytes(b"")
     kanban = reads.build_summary(NOW)["kanban"]
     assert kanban["ok"] is False and kanban["open_mode"] is None and "WAL" in kanban["error"]
+
+
+def test_snapshot_sees_new_empty_directories(hermes_root):
+    """The tree proofs compare path sets, so an empty directory a read created (e.g. plugin-data) must show."""
+    before = _snapshot(hermes_root)
+    (hermes_root / "plugin-data" / "hermes-mission-control").mkdir(parents=True)
+    new = set(_snapshot(hermes_root)) - set(before)
+    assert new == {"plugin-data/", "plugin-data/hermes-mission-control/"}
