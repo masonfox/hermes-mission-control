@@ -26,13 +26,24 @@ reads = load("reads")
 kr = load("kanban_read")
 SIDE_FILES = {"kanban.db-wal", "kanban.db-shm"}
 # open mode -> new files a reader may leave behind (WAL absent at the start)
-ALLOWED_NEW = {"ro": SIDE_FILES, "query_only": SIDE_FILES, "immutable": set()}
+ALLOWED_NEW = {"ro": SIDE_FILES, "query_only": SIDE_FILES, "immutable": set(), None: set()}
 # The writable ``query_only`` fallback needs checkpoint-on-close control (absent on Python 3.11); tests that need
 # a real ``query_only`` connection are skipped without it, and the fail-closed path is covered by simulation below.
 HAS_CKPT_CONTROL = hasattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE") and hasattr(sqlite3.Connection, "setconfig")
 needs_ckpt_control = pytest.mark.skipif(not HAS_CKPT_CONTROL,
                                         reason="sqlite3 cannot disable checkpoint-on-close (Python 3.11): "
                                                "the query_only fallback is never opened")
+
+
+def _idle_board_gap(kanban) -> bool:
+    """True when the host refused ``mode=ro`` on an idle WAL board in a writable directory and this sqlite3
+    binding cannot disable checkpoint-on-close (macOS with Python 3.11): the documented labeled gap, with nothing
+    fabricated. Any other failure is a test failure."""
+    if kanban["ok"] or HAS_CKPT_CONTROL:
+        return False
+    assert kanban["open_mode"] is None and "writable directory" in kanban["error"], kanban
+    assert kanban["cards"] == [] and not any(kanban["totals"].values()), "a gap must not fabricate counts"
+    return True
 
 
 def _assert_new_files(root, before, after, mode):
@@ -100,7 +111,8 @@ def test_read_paths_change_nothing_on_a_0444_board_and_job_files(frozen):
     after = _snapshot(frozen)
     mode = summary["kanban"]["open_mode"]
     print(f"open_mode on 0444 idle board ({sys.platform}): {mode}")
-    assert summary["kanban"]["ok"] is True and summary["kanban"]["totals"]["blocked_person"] == 4
+    if not _idle_board_gap(summary["kanban"]):
+        assert summary["kanban"]["ok"] is True and summary["kanban"]["totals"]["blocked_person"] == 4
     assert [p["state"] for p in summary["cron"]] == ["ok", "no_jobs", "ok", "ok"]
     assert state["ok"] is True and state["state"]["archived"] == ["report:default:x"]
     for name, fingerprint in before.items():
@@ -148,7 +160,8 @@ def test_wal_absent_idle_board(hermes_root):
     summary = reads.build_summary(NOW)
     mode = summary["kanban"]["open_mode"]
     print(f"open_mode with WAL absent ({sys.platform}): {mode}")
-    assert summary["kanban"]["ok"] is True and summary["kanban"]["totals"]["done"] == 2
+    if not _idle_board_gap(summary["kanban"]):
+        assert summary["kanban"]["ok"] is True and summary["kanban"]["totals"]["done"] == 2
     after = _snapshot(hermes_root)
     assert after["kanban.db"] == before["kanban.db"]
     _assert_new_files(hermes_root, before, after, mode)
