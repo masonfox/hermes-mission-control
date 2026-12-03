@@ -136,7 +136,14 @@ function measure(raw) {
 
 async function main() {
   const harness = await startHarness()
-  const browser = await launch()
+  // Each resource is released even if a later one fails to start or to close.
+  let browser
+  try {
+    browser = await launch()
+  } catch (e) {
+    harness.stop()
+    throw e
+  }
   const rows = []
   try {
     for (const theme of THEMES) {
@@ -154,8 +161,11 @@ async function main() {
       rows.push({ theme, ...measure(raw) })
     }
   } finally {
-    await browser.close()
-    harness.stop()
+    try {
+      await browser.close()
+    } finally {
+      harness.stop()
+    }
   }
 
   const r2 = n => `${n.toFixed(2)}:1`

@@ -68,7 +68,14 @@ async function main() {
   }
   mkdirSync(BUILT, { recursive: true })
   const harness = await startHarness()
-  const browser = await launch()
+  // Each resource is released even if a later one fails to start or to close.
+  let browser
+  try {
+    browser = await launch()
+  } catch (e) {
+    harness.stop()
+    throw e
+  }
   let failed = false
   try {
     const shots = [
@@ -102,8 +109,11 @@ async function main() {
       console.log(`capture: wrote ${file}`)
     }
   } finally {
-    await browser.close()
-    harness.stop()
+    try {
+      await browser.close()
+    } finally {
+      harness.stop()
+    }
   }
   if (failed) process.exit(1)
 }

@@ -83,7 +83,14 @@ function serve(port) {
 
 const port = await freePort()
 const server = await serve(port)
-const browser = await launch()
+// Each resource is released even if a later one fails to start or to close.
+let browser
+try {
+  browser = await launch()
+} catch (e) {
+  server.close()
+  throw e
+}
 try {
   const page = await browser.newPage()
   page.on('pageerror', e => console.error('[render-frames] page error:', e.message))
@@ -101,6 +108,9 @@ try {
     console.log(`render-frames: wrote ${file}`)
   }
 } finally {
-  await browser.close()
-  server.close()
+  try {
+    await browser.close()
+  } finally {
+    server.close()
+  }
 }
