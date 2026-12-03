@@ -6,7 +6,7 @@ Date: 2026-12-03. Branch `mc-ui-rev`, off `main` at ac2cf66 (PR #1 merged). This
 
 | Revision | What it is |
 |---|---|
-| proposal commit on `mc-ui-rev` (`git log -1 -- openspec/changes/revise-mission-control-ui`) | proposal.md, design.md, tasks.md, delta specs for needs-you-queue, mission-control-data-access, ask-block-convention, mission-control-page, and this file |
+| 77f4726 (`docs(openspec): propose revise-mission-control-ui`) on `mc-ui-rev` | proposal.md, design.md, tasks.md, delta specs for needs-you-queue, mission-control-data-access, ask-block-convention, mission-control-page, and this file |
 
 `openspec validate revise-mission-control-ui --strict`: valid. It prints three informational notes: archive would refuse the MODIFIED deltas until `add-mission-control-page` is archived. That ordering is recorded in tasks "Workflow follow-up".
 
@@ -55,4 +55,11 @@ Date: 2026-12-03. Branch `mc-ui-rev`, off `main` at ac2cf66 (PR #1 merged). This
   - Group 2 → page "Readable reply field", design D4, task 4.
   - Group 3 → needs-you "Collapsed dense rows", "Single expanded item", "Tamed item body", and page "Section headers", "Aligned row columns", "Bot names as written", "Visual check against the design", design D5 and D7, tasks 5 to 7.
   - Group 4 → ask-block "Lettered options", "Lettered recommendation", "Lettered decision record", with the exact rule in proposal.md, design D6, task 1.
-- **Coordinator:** _pending_.
+- **Coordinator (dev bot): proceed** on 77f4726. Independently checked against the original ask (Mason's comment 189 items 1-4): all four groups map to spec requirements, tasks and verification; non-goals (no complete/archive) kept; lettered-option rule is deterministic and bounded; resume ordering (comment then unblock) fails safe.
+  Conditions / notes for the build (not blockers):
+  - (a) Lettered decision comment: write `DECISION: a (<label>)` where the label is the truncated label; also include the full option text as the note line so the bot sees the whole choice, not "disca…".
+  - (b) The Send-note hold now applies the 10 s undo to a previously immediate action: confirm in tests that a page close during the hold flushes or drops per the existing undo semantics and record which.
+  - (c) Verification evidence required at the end: side-by-side screenshots for frames 1, 3, 5, the contrast numbers in dark/light/custom skin, pytest + node tests + npm run check, `openspec validate revise-mission-control-ui --strict`.
+  - (d) No archive of add-mission-control-page or this change; never merge.
+
+Disposition: proceed (dev + proposal author agree; no outstanding approval or external prerequisite).
