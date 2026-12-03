@@ -52,8 +52,13 @@ def _open_query_only(path: Path) -> sqlite3.Connection:
     """``query_only`` fallback that cannot change the main file: refused when the ``-wal`` holds frames (closing
     the last connection would checkpoint them), opened ``mode=rw`` (never creates a missing file), with
     checkpoint-on-close and auto-checkpoint off."""
-    wal = Path(f"{path}-wal")
-    if wal.exists() and wal.stat().st_size > 0:
+    try:
+        wal_size = Path(f"{path}-wal").stat().st_size  # one stat: the sidecar may vanish at any moment
+    except FileNotFoundError:
+        wal_size = 0
+    except OSError as exc:
+        raise KanbanUnavailable(f"kanban.db unreadable: {exc}") from exc
+    if wal_size > 0:
         raise sqlite3.OperationalError("live WAL: query_only fallback refused")
     conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=rw", uri=True, timeout=OPEN_TIMEOUT_S)
     try:

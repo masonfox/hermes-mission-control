@@ -249,3 +249,36 @@ def test_read_only_directory_real_permissions(hermes_root, monkeypatch):
     after = _snapshot(hermes_root)
     assert after["kanban.db"][0] == before["kanban.db"][0]
     assert set(after) == set(before)  # nothing could be created in a 0555 directory
+
+
+def _wal_stat_raising(monkeypatch, error):
+    """The ``-wal`` sidecar exists at the existence check but its stat fails (e.g. the last writer closed and
+    removed it in between)."""
+    real_stat, real_exists = kr.Path.stat, kr.Path.exists
+
+    def stat(self, *args, **kwargs):
+        if str(self).endswith("-wal"):
+            raise error
+        return real_stat(self, *args, **kwargs)
+
+    def exists(self, *args, **kwargs):
+        return True if str(self).endswith("-wal") else real_exists(self, *args, **kwargs)
+
+    monkeypatch.setattr(kr.Path, "stat", stat)
+    monkeypatch.setattr(kr.Path, "exists", exists)
+
+
+def test_wal_removed_during_the_fallback_preflight_is_treated_as_absent(hermes_root, monkeypatch):
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    _no_side_files(hermes_root)
+    _wal_stat_raising(monkeypatch, FileNotFoundError("gone"))
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is True and kanban["open_mode"] == "query_only"
+
+
+def test_wal_stat_failure_during_the_fallback_preflight_is_a_labeled_gap(hermes_root, monkeypatch):
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    _no_side_files(hermes_root)
+    _wal_stat_raising(monkeypatch, PermissionError("denied"))
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is False and kanban["open_mode"] is None and "unreadable" in kanban["error"]
