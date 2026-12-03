@@ -29,6 +29,8 @@ export interface PageCtl {
   undo: (itemKey: string) => void
   snooze: (itemKey: string, choice: SnoozeChoice) => void
   stateOp: (op: StateOp) => Promise<boolean>
+  /** Marks the report read in the native Inbox, then archives it; either failure is toasted. */
+  archiveReport: (profile: string, sessionId: string, key: string) => Promise<boolean>
   /** Opens the session in a tab; with no session, navigates to `fallbackPath` when given, else explains. */
   openThread: (sessionId: string | null, profile: string | null, fallbackPath?: string) => void
   toast: (kind: 'error' | 'info' | 'success' | 'warning', message: string) => void

@@ -185,6 +185,7 @@ export const en = {
     loadingFull: 'Loading the full report…',
     replySent: (bot: string) => `Sent to ${bot}.`,
     replyFailed: 'Could not send the reply. Open the thread to continue.',
+    archiveFailed: 'Could not mark the report read. It was not archived.',
     archivedCount: (n: number) => plural(n, 'archived report', 'archived reports')
   },
   keyboard: {

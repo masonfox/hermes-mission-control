@@ -31,7 +31,7 @@ import { recommendedDecision } from '../core/view-model.ts'
 import type { StateOp } from '../data/actions.ts'
 import { isConflict } from '../data/host.ts'
 import { KEYS, POLL } from '../data/keys.ts'
-import { applyStateOp } from '../data/state-ops.ts'
+import { applyStateOp, archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
 import { InFlightSection } from './in-flight.tsx'
 import { NeedsYouSection } from './needs-you.tsx'
@@ -225,6 +225,16 @@ export function MissionControlPage() {
     [actions, t]
   )
 
+  const archiveReport = useCallback(
+    (profile: string, sessionId: string, key: string) =>
+      archiveReadFirst(
+        () => actions.setRead(profile, sessionId, true),
+        () => stateOp({ op: 'archive', key }),
+        () => host.notify({ kind: 'error', message: t('reports.archiveFailed') })
+      ),
+    [actions, stateOp, t]
+  )
+
   const hold = useCallback(
     (itemKey: string, action: HeldAction, label: string) => {
       labels.current.set(itemKey, label)
@@ -310,6 +320,7 @@ export function MissionControlPage() {
     },
     snooze,
     stateOp,
+    archiveReport,
     openThread,
     toast,
     refresh,
@@ -390,9 +401,7 @@ export function MissionControlPage() {
         if (report.archived) void stateOp({ op: 'unarchive', key: report.key })
         else {
           focusRow(order[idx + 1] ?? order[idx - 1])
-          void stateOp({ op: 'archive', key: report.key }).then(ok => {
-            if (ok) actions.setRead(report.item.profile, report.item.session_id, true).catch(() => undefined)
-          })
+          void archiveReport(report.item.profile, report.item.session_id, report.key)
         }
         return
       }

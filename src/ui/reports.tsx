@@ -163,11 +163,7 @@ function ReportPanel(props: { vm: ReportVM }) {
     }
   }
 
-  const archive = async () => {
-    if (await ctl.stateOp({ op: 'archive', key: vm.key })) {
-      actions.setRead(profile, sessionId, true).catch(() => undefined)
-    }
-  }
+  const archive = () => ctl.archiveReport(profile, sessionId, vm.key)
 
   const body = full.isLoading ? (
     <div style={s.dim}>{ctl.t('reports.loadingFull')}</div>

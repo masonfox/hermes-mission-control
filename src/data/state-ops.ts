@@ -17,3 +17,20 @@ export function applyStateOp(s: StateFile, op: StateOp): StateFile {
       return { ...s, last_visit_at: op.at }
   }
 }
+
+/** Archive a report only after the native Inbox has marked it read, so the app never hides a report the Inbox
+ * still shows unread. When marking read fails nothing is archived and `onReadFailed` surfaces it; an archive
+ * failure is surfaced by `archive` itself. Resolves true when both writes succeeded. */
+export async function archiveReadFirst(
+  markRead: () => Promise<unknown>,
+  archive: () => Promise<boolean>,
+  onReadFailed: () => void
+): Promise<boolean> {
+  try {
+    await markRead()
+  } catch {
+    onReadFailed()
+    return false
+  }
+  return archive()
+}
