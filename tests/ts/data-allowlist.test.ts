@@ -425,3 +425,31 @@ test('two connections with the same profile name: each row is written and read b
     ]
   )
 })
+
+test('a required profile missing from a nonempty route inventory is shown unavailable with its last good time', async () => {
+  let now = NOW_S * 1000
+  let listed = ['default', 'ops', 'dev', 'librarian']
+  const f = fakes()
+  f.host.profileRoutes = async () =>
+    listed.map(p => ({ profile: p, targetProfile: p, connectionId: 'local', mode: 'local' }))
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => now })
+  await ds.loadGateway()
+  listed = ['default', 'ops', 'dev']
+  now += 120_000 // past the route-list cache
+  const gateway = await ds.loadGateway()
+  const lib = gateway.profiles.find(p => p.profile === 'librarian')
+  assert.equal(lib?.ok, false)
+  assert.equal(lib?.lastGoodAt, NOW_S)
+  const m = buildPage({
+    now: NOW_S + 120,
+    summary: null,
+    state: null,
+    gateway,
+    lastVisitAt: null,
+    filter: { bot: null, query: '' }
+  })
+  assert.match(m.bots.find(b => b.bot === 'librarian')?.unavailable ?? '', /^unavailable · last good data/)
+  assert.ok(m.reportsGaps.some(g => g.startsWith("Can't reach librarian")))
+  // No extra profiles: exactly the four, each once.
+  assert.deepEqual(gateway.profiles.map(p => p.profile).sort(), ['default', 'dev', 'librarian', 'ops'])
+})

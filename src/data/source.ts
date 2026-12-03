@@ -24,7 +24,8 @@ import { EMPTY_STATE } from '../core/types.ts'
 import type { HostLike, RestLike, Route } from './host.ts'
 import { errorText, routeName } from './host.ts'
 
-/** Used when the host cannot list profile routes (older Desktop, the Webapp without routing). */
+/** The profiles the page covers. Used as the routes when the host cannot list any (older Desktop, the Webapp
+ * without routing); a profile missing from a listed inventory is shown as unavailable. */
 export const FALLBACK_PROFILES: readonly string[] = ['default', 'ops', 'dev', 'librarian']
 
 /** Profile routes are re-listed at most this often (`host.profileRoutes()` refreshes the profile list). */
@@ -69,6 +70,8 @@ export function createDataSource(opts: {
   let routes: Route[] = []
   let routesAt = Number.NEGATIVE_INFINITY
   const lastGood = new Map<string, number>()
+  /** Last good read per profile name, for a required profile whose route has since disappeared. */
+  const lastGoodByName = new Map<string, number>()
   let summaryLastGood: number | null = null
   let kanbanLastGood: number | null = null
   const clarify = new Map<string, ClarifyRequestEvent>()
@@ -130,7 +133,10 @@ export function createDataSource(opts: {
         })
     )
     const ok = errors.length === 0
-    if (ok) lastGood.set(routeKey(route), nowSec())
+    if (ok) {
+      lastGood.set(routeKey(route), nowSec())
+      lastGoodByName.set(profile, nowSec())
+    }
     return {
       profile,
       ok,
@@ -188,6 +194,19 @@ export function createDataSource(opts: {
     async loadGateway() {
       const list = await listRoutes()
       const profiles = await Promise.all(list.map(readProfile))
+      // A required profile the route inventory does not list is unavailable, not silently absent.
+      const listed = new Set(list.map(routeName))
+      for (const profile of FALLBACK_PROFILES) {
+        if (listed.has(profile)) continue
+        profiles.push({
+          profile,
+          ok: false,
+          error: 'no route',
+          reports: [],
+          waiting: [],
+          lastGoodAt: lastGoodByName.get(profile) ?? null
+        })
+      }
       return { at: nowSec(), profiles }
     },
 
