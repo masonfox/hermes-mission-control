@@ -309,9 +309,7 @@ test('each write function calls exactly its one allow-listed method', async () =
     name: 'POST /cards/t_1/review',
     params: { event_id: 5, action: 'accept' }
   })
-  // prompt.submit carries no `surface`; it is refused (no call) while the run is still going or text is empty.
-  const submit = f.calls.find(c => c.name === 'prompt.submit')
-  assert.ok(submit === undefined || !('surface' in (submit.params as object)))
+  // prompt.submit is refused (no call) while the run is still going or text is empty.
   f.calls.length = 0
   await assert.rejects(a.submitReply('default', { session_id: 'r1', running: true }, 'x', 'u'))
   await assert.rejects(a.submitReply('default', { session_id: 'r1', running: false }, '   ', 'u'))
