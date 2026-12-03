@@ -9,7 +9,9 @@ import) and never writes. Opening follows ``docs/research/kanban-readonly-probe.
    checkpoint-on-close off (not on Python 3.11), with checkpoint-on-close and auto-checkpoint off: SQLite refuses every write statement; like any reader it may create the
    ``-wal``/``-shm`` side files, never changing the main database file;
 3. if that fails too (read-only directory), ``immutable=1``, but only when no ``-wal`` file exists, so every
-   committed row is in the main file;
+   committed row is in the main file; when the fallback was refused for lack of checkpoint-on-close control
+   and the directory is writable, a writer could commit into a new ``-wal`` that ``immutable`` would not see,
+   so that case is a gap;
 4. otherwise the source is unavailable (a labeled gap, never fabricated counts).
 """
 
@@ -18,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import heapq
 import json
+import os
 import sqlite3
 from pathlib import Path
 
@@ -39,6 +42,10 @@ class KanbanUnavailable(Exception):
     """The board cannot be read; ``str(exc)`` is the short label shown on the page."""
 
 
+class _NoCheckpointControl(sqlite3.OperationalError):
+    """The ``query_only`` fallback was refused because checkpoint-on-close cannot be disabled (Python 3.11)."""
+
+
 def _probe(conn: sqlite3.Connection) -> sqlite3.Connection:
     conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
     return conn
@@ -55,7 +62,7 @@ def _open_query_only(path: Path) -> sqlite3.Connection:
     checkpoint-on-close (Python 3.11 has no ``Connection.setconfig``): a writer starting after the WAL check could
     otherwise leave this connection to close last and checkpoint its frames into the main file."""
     if not (hasattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE") and hasattr(sqlite3.Connection, "setconfig")):
-        raise sqlite3.OperationalError("checkpoint-on-close cannot be disabled: query_only fallback refused")
+        raise _NoCheckpointControl("checkpoint-on-close cannot be disabled: query_only fallback refused")
     try:
         wal_size = Path(f"{path}-wal").stat().st_size  # one stat: the sidecar may vanish at any moment
     except FileNotFoundError:
@@ -81,6 +88,10 @@ def _open_immutable(uri: str) -> sqlite3.Connection:
     return _probe(sqlite3.connect(f"{uri}?immutable=1", uri=True, timeout=OPEN_TIMEOUT_S))
 
 
+def _dir_writable(directory: Path) -> bool:
+    return os.access(directory, os.W_OK)
+
+
 def open_readonly(path: Path) -> tuple[sqlite3.Connection, str]:
     """Return ``(connection, open_mode)`` with open_mode ``ro`` | ``query_only`` | ``immutable``."""
     path = Path(path)
@@ -95,6 +106,10 @@ def open_readonly(path: Path) -> tuple[sqlite3.Connection, str]:
         try:
             conn, mode = _open_query_only(path), "query_only"
         except sqlite3.Error as exc2:
+            if isinstance(exc2, _NoCheckpointControl) and _dir_writable(path.parent):
+                # immutable bypasses WAL and locking: a writer could commit into a new -wal it would never see
+                raise KanbanUnavailable("kanban.db cannot be opened read-only on this Python (writable directory, "
+                                        "no checkpoint-on-close control)") from exc2
             if Path(f"{path}-wal").exists():
                 raise KanbanUnavailable("kanban.db cannot be opened read-only (live WAL, read-only directory)") from exc2
             try:
