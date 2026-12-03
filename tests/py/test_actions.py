@@ -159,6 +159,12 @@ def test_reply_with_nul_is_422(hermes_root, fake_cli):
     assert fake_cli.argvs() == []
 
 
+def test_reply_with_unpaired_surrogate_is_422(hermes_root, fake_cli):
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    assert _error(lambda: actions.reply("t_7a9e0b11", {"event_id": event_id, "text": "a\ud800b"}))[0] == 422
+    assert fake_cli.argvs() == []
+
+
 def test_reply_stale(hermes_root, fake_cli):
     event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
     assert _error(lambda: actions.reply("t_7a9e0b11", {"event_id": event_id - 1, "text": "hi"}))[0] == 409
@@ -337,6 +343,7 @@ def test_resume_does_not_count_a_comment_from_before_the_block(hermes_root, fake
     {"event_id": 1, "text": 5},
     {"event_id": 1, "text": "x" * 4001},
     {"event_id": 1, "text": "a\x00b"},
+    {"event_id": 1, "text": "a\ud800b"},
     {"event_id": 1, "text": "hi", "extra": 1},
     {"event_id": 1, "decision": "yes"},
     ["not", "an", "object"],

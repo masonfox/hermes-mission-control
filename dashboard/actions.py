@@ -117,6 +117,10 @@ def _text(value, field: str, *, required: bool = False) -> str:
         raise _invalid(f"{field} must be a string")
     if "\x00" in value:
         raise _invalid(f"{field} contains a NUL character")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _invalid(f"{field} is not valid Unicode") from None
     value = value.strip()
     if required and not value:
         raise _invalid(f"{field} is empty")
