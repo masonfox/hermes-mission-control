@@ -257,6 +257,14 @@ test('section headers: icon plus label, no count pill; In flight carries the tot
     heads.map(h => p.within(h).find(n => n.type === 'Codicon')?.props.name),
     ['inbox', 'pulse', 'mail']
   )
+  // The In flight header (heading plus aside) carries the fixture's board totals line.
+  const inFlight = p
+    .nodes()
+    .find(n => n.type === 'section' && p.text(n.children[0] as HostNode).startsWith('In flight'))
+  assert.deepEqual(
+    inFlight?.children[0]?.children.map(c => p.text(c)),
+    ['In flight', '5 waiting on you · 3 waiting on cards/time · 1 todo · 1 scheduled · 2 done']
+  )
   // Every section body is one bordered container.
   assert.equal(p.nodes().filter(n => n.props['data-mc-box'] !== undefined).length, 3)
   // The page eyebrow with Board ↗ and Scheduled jobs ↗.
