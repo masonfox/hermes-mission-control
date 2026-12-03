@@ -130,6 +130,9 @@ export interface InvalidateQueryFilter extends QueryKeyFilter {
 }
 export interface QueryClient {
   invalidateQueries: (filter?: InvalidateQueryFilter) => Promise<void>
+  /** TanStack Query v5 `cancelQueries`: an in-flight fetch of the matching queries is cancelled (its result never
+   * lands; the query keeps its previous data). */
+  cancelQueries: (filter?: QueryKeyFilter) => Promise<void>
   getQueryData: <T>(key: readonly unknown[]) => T | undefined
   setQueryData: <T>(key: readonly unknown[], updater: T | ((old: T | undefined) => T)) => T | undefined
 }

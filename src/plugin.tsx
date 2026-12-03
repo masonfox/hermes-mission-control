@@ -12,6 +12,7 @@ import { createInflight } from './core/undo.ts'
 import { navLabel } from './core/view-model.ts'
 import { createActions } from './data/actions.ts'
 import { KEYS, POLL } from './data/keys.ts'
+import { createReconciler } from './data/reconcile.ts'
 import { createDataSource } from './data/source.ts'
 import { createStateWriter } from './data/state-writer.ts'
 import { registerMessages } from './i18n/register.ts'
@@ -61,6 +62,11 @@ function setup(ctx: PluginContext): void {
       pageOpen = open
     },
     inflight: createInflight(),
+    reconcileSummary: createReconciler({
+      cancel: () => queryClient.cancelQueries({ queryKey: KEYS.summary }),
+      load: ds.loadSummary,
+      publish: value => queryClient.setQueryData(KEYS.summary, value)
+    }),
     writeState: createStateWriter({
       get: () => queryClient.getQueryData<StateSource>(KEYS.state),
       set: value => queryClient.setQueryData<StateSource>(KEYS.state, value),

@@ -6,6 +6,7 @@ import { useEffect, useState } from './react.ts'
 
 export interface FakeQueryClient {
   invalidateQueries: (filter?: { queryKey: readonly unknown[]; refetchType?: 'active' | 'all' }) => Promise<void>
+  cancelQueries: (filter?: { queryKey: readonly unknown[] }) => Promise<void>
   getQueryData: <T>(key: readonly unknown[]) => T | undefined
   setQueryData: <T>(key: readonly unknown[], updater: T | ((old: T | undefined) => T)) => T | undefined
   /** Registers a mounted useQuery; returns the unsubscribe. */

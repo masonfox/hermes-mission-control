@@ -90,6 +90,8 @@ function createQueryClient() {
   // Like React Query's cache, a query keeps its queryFn after its last observer unmounts (an inactive query).
   const known = new Map<string, { key: readonly unknown[]; fn: () => Promise<unknown> }>()
   const running = new Map<string, Promise<void>>()
+  // Bumped by cancelQueries: a fetch started under an older generation never lands (React Query's cancellation).
+  const generation = new Map<string, number>()
   const notify = (id: string) => {
     for (const o of observers) if (idOf(o.key) === id) o.notify()
   }
@@ -97,13 +99,15 @@ function createQueryClient() {
     const id = idOf(key)
     const current = running.get(id)
     if (current !== undefined) return current
+    const gen = generation.get(id) ?? 0
     const p = fn().then(
       v => {
+        if ((generation.get(id) ?? 0) !== gen) return
         running.delete(id)
         qc.setQueryData(key, v)
       },
       () => {
-        running.delete(id)
+        if ((generation.get(id) ?? 0) === gen) running.delete(id)
       }
     )
     running.set(id, p)
@@ -119,6 +123,14 @@ function createQueryClient() {
         ([id]) => id.startsWith(prefix) && (filter?.refetchType === 'all' || active.has(id))
       )
       await Promise.all(targets.map(([, q]) => fetch(q.key, q.fn)))
+    },
+    cancelQueries: async filter => {
+      const prefix = filter === undefined ? '' : idOf(filter.queryKey).slice(0, -1)
+      for (const id of [...running.keys()]) {
+        if (!id.startsWith(prefix)) continue
+        generation.set(id, (generation.get(id) ?? 0) + 1)
+        running.delete(id)
+      }
     },
     getQueryData: <T>(key: readonly unknown[]) => data.get(idOf(key)) as T | undefined,
     setQueryData: <T>(key: readonly unknown[], updater: T | ((old: T | undefined) => T)) => {

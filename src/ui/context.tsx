@@ -4,6 +4,7 @@ import type { PluginContext } from '@hermes/plugin-sdk'
 import { createContext, useContext } from 'react'
 import type { Inflight } from '../core/undo.ts'
 import type { Actions } from '../data/actions.ts'
+import type { Reconcile } from '../data/reconcile.ts'
 import type { DataSource } from '../data/source.ts'
 import type { StateWriter } from '../data/state-writer.ts'
 
@@ -20,6 +21,8 @@ export interface MissionControl {
   /** Every PUT /state goes through here, so overlapping writes never publish a stale response (kept across
    * page remounts). */
   writeState: StateWriter
+  /** Resolves once a summary read that started after this call has been published (post-write reconciliation). */
+  reconcileSummary: Reconcile
 }
 
 export const MCContext = createContext<MissionControl | null>(null)

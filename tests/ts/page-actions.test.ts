@@ -1,6 +1,7 @@
 // The real page (src/ui/page.tsx) mounted with the fake runtime (tests/ts/plugin-run.ts): decision sends.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { KEYS } from '../../src/data/keys.ts'
 import type { HostNode } from './fakes/react.ts'
 import { readJson } from './helpers.ts'
 import { deferred, runPlugin } from './plugin-run.ts'
@@ -126,4 +127,51 @@ test('a write that settles while the page is closed is reconciled before a remou
   summaryRead.resolve()
   await run.flush()
   assert.equal(merge().props.disabled, false)
+})
+
+test('a pre-write summary refetch replaced mid-reconciliation never opens the gate or lands afterwards', async () => {
+  const write = deferred<void>()
+  const summaryGates: { resolve: () => void; promise: Promise<void> }[] = []
+  let gateSummary = false
+  const run = await runPlugin({
+    requestProfile: async (_r, method) =>
+      method === 'inbox.list' ? { items: [] } : method === 'session.active_list' ? { sessions: [] } : {},
+    rest: async path => {
+      if (path.startsWith('/cards/')) {
+        await write.promise
+        return { ok: true }
+      }
+      if (path === '/summary' && gateSummary) {
+        const d = deferred<void>()
+        summaryGates.push(d)
+        await d.promise
+      }
+      return readJson(path === '/summary' ? 'tests/fixtures/summary.sample.json' : 'tests/fixtures/state.sample.json')
+    }
+  })
+  const root = run.mountPage()
+  await run.flush()
+  const nodes = () => run.R.allNodes(root.tree())
+  click(nodes().find(n => n.props.role === 'button'))
+  click(nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions'))
+  await run.advance(10_000) // sent; the write is still out
+  // A poll/event refetch starts before the write settles (it would carry the pre-write summary).
+  gateSummary = true
+  void run.queryClient.invalidateQueries({ queryKey: KEYS.summary })
+  await run.flush()
+  assert.equal(summaryGates.length, 1)
+  const writesBefore = run.queryClient.writes.length
+  write.resolve()
+  await run.flush()
+  assert.equal(summaryGates.length, 2, 'no post-write summary read')
+  // The cancelled pre-write fetch finishes: it must not land, and the gate must stay closed.
+  summaryGates[0]?.resolve()
+  await run.flush()
+  const merge = () => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions') as HostNode
+  assert.equal(run.queryClient.writes.length, writesBefore, 'the cancelled pre-write summary landed')
+  assert.equal(merge()?.props.disabled ?? true, true, 'gate opened on the pre-write summary')
+  summaryGates[1]?.resolve()
+  await run.flush()
+  assert.equal(merge().props.disabled, false)
+  root.unmount()
 })
