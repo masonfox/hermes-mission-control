@@ -1,10 +1,11 @@
 // Reply-field contrast measurement (design D4, task 4.2). For the dark, light and skin themes it loads the harness
 // (scenario live-fallback, the fallback card t_4853ea09 expanded) in headless Chromium and measures the reply field:
 //
-//   boundary     the resting border pixel (border colour over the field fill over the ancestors' backgrounds)
-//                against BOTH sides of it: the surface the field sits on and the field's own fill. Lower of the two.
-//                Pass: >= 3:1 (WCAG 1.4.11 non-text contrast).
+//   boundary     the border pixel (border colour over the field fill over the ancestors' backgrounds) against BOTH
+//                sides of it: the surface the field sits on and the field's own fill. Lower of the two. A border
+//                that is not painted (width 0 or fully transparent) counts as 0. Pass: >= 3:1 (WCAG 1.4.11).
 //   placeholder  the ::placeholder colour (times its opacity) over the field fill. Pass: >= 4.5:1 (WCAG 1.4.3).
+//                Boundary and placeholder are each measured at rest AND focused, with that state's own colours.
 //   focus        the focused field against the resting one. Pass when EITHER the focused border pixel differs from
 //                the resting border pixel by >= 1.3:1 contrast, OR focus adds an outline at least 1px wide whose colour
 //                is >= 3:1 against the surface. (1.3:1 is a visible step between two states of the same edge; the
@@ -103,32 +104,47 @@ async function readField(card) {
   return { chain: chain.map(toRgba), rest, focus, placeholderText: field.placeholder }
 }
 
+/** One state (rest or focus) of the field, measured with its own sampled colours over `surface`. */
+function measureState(st, surface) {
+  const fill = over(st.fill, surface)
+  const edge = over(st.border, fill)
+  const painted = st.borderWidth > 0 && st.border[3] > 0
+  const boundary = painted ? Math.min(contrast(edge, surface), contrast(edge, fill)) : 0
+  const ph = st.placeholder
+  const placeholder = over([ph[0], ph[1], ph[2], ph[3] * st.placeholderOpacity], fill)
+  const placeholderContrast = contrast(placeholder, fill)
+  return {
+    fill,
+    edge,
+    painted,
+    placeholder: hex(placeholder),
+    boundary,
+    placeholderContrast,
+    pass: {
+      boundary: boundary >= THRESHOLDS.boundary,
+      placeholder: placeholderContrast >= THRESHOLDS.placeholder
+    }
+  }
+}
+
 function measure(raw) {
   let surface = [255, 255, 255]
   for (const bg of raw.chain) surface = over(bg, surface)
-  const fill = over(raw.rest.fill, surface)
-  const restEdge = over(raw.rest.border, fill)
-  const focusFill = over(raw.focus.fill, surface)
-  const focusEdge = over(raw.focus.border, focusFill)
-  const ph = raw.rest.placeholder
-  const placeholder = over([ph[0], ph[1], ph[2], ph[3] * raw.rest.placeholderOpacity], fill)
-  const boundary = Math.min(contrast(restEdge, surface), contrast(restEdge, fill))
-  const focusStep = contrast(focusEdge, restEdge)
+  const rest = measureState(raw.rest, surface)
+  const focus = measureState(raw.focus, surface)
+  const focusStep = contrast(focus.edge, rest.edge)
   const outlineAdded = raw.focus.outlineWidth >= 1 && raw.rest.outlineWidth < 1
   const outlineContrast = outlineAdded ? contrast(over(raw.focus.outline, surface), surface) : 0
   return {
     surface: hex(surface),
-    fill: hex(fill),
-    restEdge: hex(restEdge),
-    focusEdge: hex(focusEdge),
-    placeholder: hex(placeholder),
-    boundary,
-    placeholderContrast: contrast(placeholder, fill),
+    fill: hex(rest.fill),
+    rest: { ...rest, edge: hex(rest.edge) },
+    focus: { ...focus, edge: hex(focus.edge) },
     focusStep,
     outlineContrast,
     pass: {
-      boundary: boundary >= THRESHOLDS.boundary,
-      placeholder: contrast(placeholder, fill) >= THRESHOLDS.placeholder,
+      boundary: rest.pass.boundary && focus.pass.boundary,
+      placeholder: rest.pass.placeholder && focus.pass.placeholder,
       focus: focusStep >= THRESHOLDS.focusStep || outlineContrast >= THRESHOLDS.focusOutline
     }
   }
@@ -171,28 +187,39 @@ async function main() {
   const r2 = n => `${n.toFixed(2)}:1`
   const mark = ok => (ok ? 'ok  ' : 'FAIL')
   console.log(
-    `Reply field contrast (harness live-fallback, ${CARD} expanded). Thresholds: boundary >= ${THRESHOLDS.boundary}:1, ` +
-      `placeholder >= ${THRESHOLDS.placeholder}:1, focus step >= ${THRESHOLDS.focusStep}:1 or an added outline >= ${THRESHOLDS.focusOutline}:1.`
+    `Reply field contrast (harness live-fallback, ${CARD} expanded). Thresholds, at rest and focused: ` +
+      `boundary >= ${THRESHOLDS.boundary}:1, placeholder >= ${THRESHOLDS.placeholder}:1; focus step >= ${THRESHOLDS.focusStep}:1 or an added outline >= ${THRESHOLDS.focusOutline}:1.`
   )
   console.log('')
   console.log(
-    'theme  surface  field    rest edge  focus edge  placeholder | boundary         | placeholder      | focus step       | outline'
+    'theme  state  surface  field    edge     placeholder | boundary         | placeholder      | focus step       | outline'
   )
   for (const r of rows) {
-    console.log(
-      [
-        r.theme.padEnd(6),
-        r.surface,
-        r.fill,
-        r.restEdge.padEnd(9),
-        r.focusEdge.padEnd(10),
-        r.placeholder.padEnd(11),
-        `| ${mark(r.pass.boundary)} ${r2(r.boundary).padEnd(11)}`,
-        `| ${mark(r.pass.placeholder)} ${r2(r.placeholderContrast).padEnd(11)}`,
-        `| ${mark(r.pass.focus)} ${r2(r.focusStep).padEnd(11)}`,
-        `| ${r.outlineContrast ? r2(r.outlineContrast) : 'none'}`
-      ].join(' ')
-    )
+    for (const state of ['rest', 'focus']) {
+      const st = r[state]
+      const focusCols =
+        state === 'focus'
+          ? [
+              `| ${mark(r.pass.focus)} ${r2(r.focusStep).padEnd(11)}`,
+              `| ${r.outlineContrast ? r2(r.outlineContrast) : 'none'}`
+            ]
+          : []
+      console.log(
+        [
+          (state === 'rest' ? r.theme : '').padEnd(6),
+          state.padEnd(6),
+          r.surface,
+          hex(st.fill),
+          st.edge.padEnd(8),
+          st.placeholder.padEnd(11),
+          `| ${mark(st.pass.boundary)} ${(st.painted ? r2(st.boundary) : 'no border').padEnd(11)}`,
+          `| ${mark(st.pass.placeholder)} ${r2(st.placeholderContrast).padEnd(11)}`,
+          ...focusCols
+        ]
+          .join(' ')
+          .trimEnd()
+      )
+    }
   }
   const failed = rows.filter(r => !r.pass.boundary || !r.pass.placeholder || !r.pass.focus)
   console.log('')
