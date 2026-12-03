@@ -1,9 +1,25 @@
 // Gateway (canonical session authority) shapes the page reads, from docs/research/gateway-contracts.md Part A
 // (hermes-agent v0.23.6). Epoch timestamps are seconds (delivered_at is a float).
 
-/** One `inbox.list` item. `profile` is added by the page (the profile the request was routed to). */
+/**
+ * The gateway route a row was read through: a `host.profileRoutes()` descriptor or a bare profile name. Two
+ * registered connections may share a profile name (identity is the connectionId/profile pair), so writes and
+ * transcript reads for a row go back through the exact descriptor it was read from, never a lookup by name.
+ */
+export type GatewayRoute =
+  | string
+  | { profile: string; targetProfile?: string; connectionId?: string | null; mode?: string }
+
+/** The connection part of a route's identity ('' for a bare name or a descriptor without one). */
+export function routeConnection(route: GatewayRoute | undefined): string {
+  return route === undefined || typeof route === 'string' ? '' : (route.connectionId ?? '')
+}
+
+/** One `inbox.list` item. `profile` and `route` are added by the page (the route the request was sent through). */
 export interface InboxItem {
   profile: string
+  /** The route this item was read through (absent: addressed by `profile`). */
+  route?: GatewayRoute
   session_id: string
   job_id: string
   job_name: string
@@ -81,6 +97,8 @@ export interface TranscriptResult {
  */
 export interface WaitingSession {
   profile: string
+  /** The route this session was read through (absent: addressed by `profile`). */
+  route?: GatewayRoute
   session: SessionActiveItem
   approvals: PendingApproval[] | null
   clarify: ClarifyRequestEvent | null

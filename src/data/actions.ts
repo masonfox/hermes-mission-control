@@ -30,12 +30,13 @@ export const WRITE_METHODS = Object.freeze(['approval.respond', 'inbox.read', 'p
 const FOREGROUND = { spawnPriority: 'foreground' } as const
 
 export interface Actions {
+  // `profile` is the row's own route (the descriptor it was read through), or a bare name resolved by `routeFor`.
   /** Allow = 'once', Deny = 'deny'. */
-  respondApproval: (profile: string, sessionId: string, requestId: string, choice: 'once' | 'deny') => Promise<unknown>
-  setRead: (profile: string, sessionId: string, read: boolean) => Promise<unknown>
+  respondApproval: (profile: Route, sessionId: string, requestId: string, choice: 'once' | 'deny') => Promise<unknown>
+  setRead: (profile: Route, sessionId: string, read: boolean) => Promise<unknown>
   /** Continue a finished report's run. Refuses (without calling) while the run is still going. */
   submitReply: (
-    profile: string,
+    profile: Route,
     item: { session_id: string; running: boolean },
     text: string,
     submissionId: string
@@ -46,7 +47,7 @@ export interface Actions {
   reviewCard: (cardId: string, body: ReviewBody) => Promise<unknown>
 }
 
-export function createActions(opts: { host: HostLike; rest: RestLike; routeFor: (profile: string) => Route }): Actions {
+export function createActions(opts: { host: HostLike; rest: RestLike; routeFor: (profile: Route) => Route }): Actions {
   const { host, rest, routeFor } = opts
   const card = (id: string, verb: string) => `/cards/${encodeURIComponent(id)}/${verb}`
   return {

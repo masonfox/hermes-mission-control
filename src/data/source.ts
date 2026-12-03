@@ -7,6 +7,7 @@
 //          runtime.describe (once per profile, only when a report is opened), session.transcript (opened report only)
 // Never session.resume / session.events.since (they attach or mutate connection state), never a write.
 import type { ClarifyRequestEvent, WaitingSession } from '../core/gateway-types.ts'
+import { routeConnection } from '../core/gateway-types.ts'
 import {
   guardActiveList,
   guardApprovalPending,
@@ -42,11 +43,17 @@ export interface DataSource {
   loadState: () => Promise<StateSource>
   loadGateway: () => Promise<GatewaySnapshot>
   /** The opened report's full text, or null (no capability, failure, or no assistant text): show the preview. */
-  loadReportText: (profile: string, sessionId: string) => Promise<string | null>
-  /** The route to address a profile with (writes use the same routing as reads). */
-  routeFor: (profile: string) => Route
+  loadReportText: (route: Route, sessionId: string) => Promise<string | null>
+  /** The route to address a bare profile name with. A row's own `route` (the descriptor it was read through) wins:
+   * two connections may register the same profile name. */
+  routeFor: (profile: Route) => Route
   /** Feed gateway events: a clarify.request remembers the question for its session; *.settled forgets it. */
   noteEvent: (type: string, event: { session_id?: string; payload?: unknown }) => void
+}
+
+/** A route's identity (connectionId, profile): two connections may register the same profile name. */
+function routeKey(route: Route): string {
+  return JSON.stringify([routeConnection(route), routeName(route)])
 }
 
 export function createDataSource(opts: {
@@ -90,8 +97,9 @@ export function createDataSource(opts: {
     return routes
   }
 
-  function routeFor(profile: string): Route {
-    return routes.find(r => routeName(r) === profile) ?? profile
+  function routeFor(route: Route): Route {
+    if (typeof route !== 'string') return route
+    return routes.find(r => routeName(r) === route) ?? route
   }
 
   async function readProfile(route: Route): Promise<ProfileSnapshot> {
@@ -118,23 +126,23 @@ export function createDataSource(opts: {
           } catch {
             approvals = null
           }
-          return { profile, session, approvals, clarify: clarify.get(session.id) ?? null }
+          return { profile, route, session, approvals, clarify: clarify.get(session.id) ?? null }
         })
     )
     const ok = errors.length === 0
-    if (ok) lastGood.set(profile, nowSec())
+    if (ok) lastGood.set(routeKey(route), nowSec())
     return {
       profile,
       ok,
       error: ok ? null : errors.join('; '),
-      reports: inbox.status === 'fulfilled' ? reports : [],
+      reports: inbox.status === 'fulfilled' ? reports.map(r => ({ ...r, route })) : [],
       waiting,
-      lastGoodAt: lastGood.get(profile) ?? null
+      lastGoodAt: lastGood.get(routeKey(route)) ?? null
     }
   }
 
   async function capable(route: Route): Promise<boolean> {
-    const profile = routeName(route)
+    const profile = routeKey(route)
     let p = describe.get(profile)
     if (p === undefined) {
       p = host
@@ -183,9 +191,9 @@ export function createDataSource(opts: {
       return { at: nowSec(), profiles }
     },
 
-    async loadReportText(profile, sessionId) {
+    async loadReportText(target, sessionId) {
       await listRoutes()
-      const route = routeFor(profile)
+      const route = routeFor(target)
       if (!(await capable(route))) return null
       try {
         const raw = await host.requestProfile<unknown>(route, 'session.transcript', {

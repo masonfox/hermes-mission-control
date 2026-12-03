@@ -29,6 +29,7 @@ import { snoozeUntil } from '../core/snooze.ts'
 import { createUndoRunner } from '../core/undo.ts'
 import { recommendedDecision } from '../core/view-model.ts'
 import type { StateOp } from '../data/actions.ts'
+import type { Route } from '../data/host.ts'
 import { isConflict } from '../data/host.ts'
 import { KEYS, POLL } from '../data/keys.ts'
 import { applyStateOp, archiveReadFirst } from '../data/state-ops.ts'
@@ -226,7 +227,7 @@ export function MissionControlPage() {
   )
 
   const archiveReport = useCallback(
-    (profile: string, sessionId: string, key: string) =>
+    (profile: Route, sessionId: string, key: string) =>
       archiveReadFirst(
         () => actions.setRead(profile, sessionId, true),
         () => stateOp({ op: 'archive', key }),
@@ -401,7 +402,7 @@ export function MissionControlPage() {
         if (report.archived) void stateOp({ op: 'unarchive', key: report.key })
         else {
           focusRow(order[idx + 1] ?? order[idx - 1])
-          void archiveReport(report.item.profile, report.item.session_id, report.key)
+          void archiveReport(report.item.route ?? report.item.profile, report.item.session_id, report.key)
         }
         return
       }

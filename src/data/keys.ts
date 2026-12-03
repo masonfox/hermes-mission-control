@@ -6,7 +6,8 @@ export const KEYS = {
   summary: [PLUGIN_ID, 'summary'] as const,
   state: [PLUGIN_ID, 'state'] as const,
   gateway: [PLUGIN_ID, 'gateway'] as const,
-  report: (profile: string, sessionId: string) => [PLUGIN_ID, 'report', profile, sessionId] as const
+  report: (connection: string, profile: string, sessionId: string) =>
+    [PLUGIN_ID, 'report', connection, profile, sessionId] as const
 }
 
 /** Polling intervals (the spec floor is 15 s). */

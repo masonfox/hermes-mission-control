@@ -381,3 +381,47 @@ test('the data layer and UI never name a forbidden gateway method or the raw bri
     assert.doesNotMatch(src, /^import \{[^}]*\} from '@hermes\/plugin-sdk'/m, f)
   }
 })
+
+test('two connections with the same profile name: each row is written and read back through its own route', async () => {
+  const f = fakes()
+  f.host.profileRoutes = async () => [
+    { profile: 'ops', targetProfile: 'ops', connectionId: 'local', mode: 'local' },
+    { profile: 'ops', targetProfile: 'ops', connectionId: 'remote-1', mode: 'remote' }
+  ]
+  const base = f.host.requestProfile
+  f.host.requestProfile = (route, method, params, timeout, options) => {
+    const conn = typeof route === 'string' ? 'name' : route.connectionId
+    if (method === 'inbox.list') {
+      return Promise.resolve({
+        items: [{ session_id: `r_${conn}`, job_id: 'j', job_name: 'n', delivered_at: NOW_S, unread: true }]
+      } as never)
+    }
+    if (method === 'session.active_list') {
+      return Promise.resolve({ sessions: [{ id: `w_${conn}`, status: 'waiting', last_active: NOW_S }] } as never)
+    }
+    return base(route, method, params, timeout, options)
+  }
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  const a = createActions({ host: f.host, rest: f.rest, routeFor: ds.routeFor })
+  const g = await ds.loadGateway()
+  const second = g.profiles[1]
+  const r = second?.reports[0]
+  const w = second?.waiting[0]
+  assert.equal(r?.session_id, 'r_remote-1')
+  const connOf = (c: Call | undefined) => (typeof c?.route === 'string' ? 'name' : c?.route?.connectionId)
+  f.calls.length = 0
+  await a.setRead(r?.route ?? 'ops', 'r_remote-1', true)
+  await a.submitReply(r?.route ?? 'ops', { session_id: 'r_remote-1', running: false }, 'go on', 'u1')
+  await a.respondApproval(w?.route ?? 'ops', 'w_remote-1', 'req', 'once')
+  assert.equal(await ds.loadReportText(r?.route ?? 'ops', 'r_remote-1'), 'The full report.')
+  assert.deepEqual(
+    f.calls.map(c => `${c.name}@${connOf(c)}`),
+    [
+      'inbox.read@remote-1',
+      'prompt.submit@remote-1',
+      'approval.respond@remote-1',
+      'runtime.describe@remote-1',
+      'session.transcript@remote-1'
+    ]
+  )
+})

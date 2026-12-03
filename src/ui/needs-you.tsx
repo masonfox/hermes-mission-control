@@ -282,7 +282,7 @@ function ApprovalPanel(props: { item: ApprovalItem; vm: ItemVM }) {
   const respond = async (choice: 'once' | 'deny') => {
     setBusy(true)
     try {
-      await actions.respondApproval(item.profile, item.sessionId, item.approval.request_id, choice)
+      await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
       ctl.refresh('gateway')
     } catch {
       ctl.toast('error', ctl.t('needsYou.respondFailed'))

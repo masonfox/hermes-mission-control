@@ -6,7 +6,7 @@ import type { AskBlock, ReviewRecommendation } from './ask-block.ts'
 import { parseAskBlock, parseReviewSummary } from './ask-block.ts'
 import type { FailureClass, NeedsYouKind } from './failure.ts'
 import { classifyFailure, failureStreak, isFailingStatus, isStale, sortNeedsYou } from './failure.ts'
-import type { ClarifyRequestEvent, InboxItem, PendingApproval, WaitingSession } from './gateway-types.ts'
+import type { ClarifyRequestEvent, GatewayRoute, InboxItem, PendingApproval, WaitingSession } from './gateway-types.ts'
 import type { CronJob, CronProfile, NeedsYouCard, Snooze } from './types.ts'
 
 /** Block kinds that wait on a person. `null` (untyped / legacy) waits on a person too. */
@@ -62,6 +62,8 @@ export interface ReviewItem extends ItemBase {
 export interface ApprovalItem extends ItemBase {
   kind: 'approval'
   profile: string
+  /** The route the session was read through: the approval is answered through the same one. */
+  route?: GatewayRoute
   sessionId: string
   sessionTitle: string | null
   approval: PendingApproval
@@ -74,6 +76,7 @@ export interface ApprovalItem extends ItemBase {
 export interface ClarifyItem extends ItemBase {
   kind: 'clarify'
   profile: string
+  route?: GatewayRoute
   sessionId: string
   sessionTitle: string | null
   question: string | null
@@ -137,6 +140,7 @@ function waitingItems(w: WaitingSession, now: number): NeedsYouItem[] {
     since,
     stale: isStale(since, now),
     profile: w.profile,
+    ...(w.route === undefined ? {} : { route: w.route }),
     sessionId: w.session.id,
     sessionTitle: w.session.title
   }

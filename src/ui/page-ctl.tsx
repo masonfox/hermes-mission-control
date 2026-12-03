@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import type { Translate } from '../core/translate.ts'
 import type { AnswerBody, ReviewBody, StateOp } from '../data/actions.ts'
+import type { Route } from '../data/host.ts'
 
 export type HeldAction =
   | { kind: 'answer'; cardId: string; body: AnswerBody }
@@ -30,7 +31,7 @@ export interface PageCtl {
   snooze: (itemKey: string, choice: SnoozeChoice) => void
   stateOp: (op: StateOp) => Promise<boolean>
   /** Marks the report read in the native Inbox, then archives it; either failure is toasted. */
-  archiveReport: (profile: string, sessionId: string, key: string) => Promise<boolean>
+  archiveReport: (profile: Route, sessionId: string, key: string) => Promise<boolean>
   /** Opens the session in a tab; with no session, navigates to `fallbackPath` when given, else explains. */
   openThread: (sessionId: string | null, profile: string | null, fallbackPath?: string) => void
   toast: (kind: 'error' | 'info' | 'success' | 'warning', message: string) => void

@@ -3,6 +3,7 @@
 // box that starts empty. Archive = Inbox read + the plugin's server-side archive list.
 import { Button, queryClient, useQuery } from '@hermes/plugin-sdk'
 import { useEffect, useRef, useState } from 'react'
+import { routeConnection } from '../core/gateway-types.ts'
 import type { GatewaySnapshot, ReportVM } from '../core/page-model.ts'
 import { uuidV4 } from '../core/uuid.ts'
 import { noteGating, replyBoxInitialState } from '../core/view-model.ts'
@@ -113,20 +114,22 @@ function ReportPanel(props: { vm: ReportVM }) {
   const lastSend = useRef<{ text: string; id: string } | null>(null)
   const gate = noteGating(text, ctl.t)
   const profile = vm.item.profile
+  // Writes and the transcript read go back through the route the item was read from.
+  const route = vm.item.route ?? profile
   const sessionId = vm.item.session_id
 
   // Opening marks it read, through the Inbox's own read state (once per open).
   useEffect(() => {
     if (!vm.unread) return
     setUnreadLocally(profile, sessionId, false)
-    actions.setRead(profile, sessionId, true).catch(() => {
+    actions.setRead(route, sessionId, true).catch(() => {
       setUnreadLocally(profile, sessionId, true)
     })
   }, [])
 
   const full = useQuery<string | null>({
-    queryKey: KEYS.report(profile, sessionId),
-    queryFn: () => ds.loadReportText(profile, sessionId),
+    queryKey: KEYS.report(routeConnection(vm.item.route), profile, sessionId),
+    queryFn: () => ds.loadReportText(route, sessionId),
     staleTime: 5 * 60_000,
     refetchInterval: false,
     refetchOnWindowFocus: false,
@@ -141,7 +144,7 @@ function ReportPanel(props: { vm: ReportVM }) {
     lastSend.current = { text: gate.note, id }
     setBusy(true)
     try {
-      await actions.submitReply(profile, vm.item, gate.note, id)
+      await actions.submitReply(route, vm.item, gate.note, id)
       lastSend.current = null
       setText('')
       ctl.toast('success', ctl.t('reports.replySent', vm.bot))
@@ -156,14 +159,14 @@ function ReportPanel(props: { vm: ReportVM }) {
   const markUnread = async () => {
     setUnreadLocally(profile, sessionId, true)
     try {
-      await actions.setRead(profile, sessionId, false)
+      await actions.setRead(route, sessionId, false)
     } catch {
       setUnreadLocally(profile, sessionId, false)
       ctl.toast('error', ctl.t('needsYou.sendFailed'))
     }
   }
 
-  const archive = () => ctl.archiveReport(profile, sessionId, vm.key)
+  const archive = () => ctl.archiveReport(route, sessionId, vm.key)
 
   const body = full.isLoading ? (
     <div style={s.dim}>{ctl.t('reports.loadingFull')}</div>

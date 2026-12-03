@@ -49,5 +49,5 @@ test('both archive entry points (the Archive button and the e shortcut) use the 
   assert.doesNotMatch(reports, /op: 'archive'/)
   assert.match(page, /archiveReadFirst\(/)
   assert.equal(page.match(/op: 'archive'/g)?.length, 1) // only inside archiveReport
-  assert.match(page, /void archiveReport\(report\.item\.profile/)
+  assert.match(page, /void archiveReport\(report\.item\.route \?\? report\.item\.profile/)
 })
