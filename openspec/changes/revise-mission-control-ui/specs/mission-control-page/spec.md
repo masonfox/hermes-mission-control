@@ -22,7 +22,7 @@ Each section (Needs you, In flight, Reports) SHALL have a header made of a small
 
 #### Scenario: Desktop In flight header
 - **WHEN** the page is shown at desktop width
-- **THEN** the In flight header reads "IN FLIGHT" on the left, with "6 blocked · 4 todo · 2 scheduled · 101 done" right-aligned in the same row
+- **THEN** the In flight header reads "IN FLIGHT" on the left, with the board totals line the page already shows ("4 waiting on you · 3 waiting on cards/time · 4 todo · 2 scheduled · 101 done") right-aligned in the same row
 
 #### Scenario: No count pills
 - **WHEN** any section header renders
