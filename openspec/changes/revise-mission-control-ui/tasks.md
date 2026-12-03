@@ -78,7 +78,7 @@
 
 ## 8. Integration and release prep
 
-- [ ] 8.1 Rebuild `desktop/plugin.js` and run the full chain (`npm run check`, pytest, `hermes plugins validate .`, `openspec validate revise-mission-control-ui --strict`, `npm run visual`). Verify: all green. Record the results in `openspec/changes/revise-mission-control-ui/build-report.md`.
+- [x] 8.1 Rebuild `desktop/plugin.js` and run the full chain (`npm run check`, pytest, `hermes plugins validate .`, `openspec validate revise-mission-control-ui --strict`, `npm run visual`). Verify: all green. Record the results in `openspec/changes/revise-mission-control-ui/build-report.md`.
 - [x] 8.2 Append the dated supersession note to `openspec/changes/add-mission-control-page/decision.md` ("reply on a card with no buttons is a comment only" → Send note keeps that, and Send & resume adds unblock; see revise-mission-control-ui). Verify: the line is present and the rest of that file is unchanged.
 - [ ] 8.3 Live check on the Mac mini (dev): on a throwaway blocked card, check each of the following, recording the card ids in the build report.
   - Send note leaves it blocked.

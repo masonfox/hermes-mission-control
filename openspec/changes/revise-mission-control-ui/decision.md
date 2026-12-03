@@ -96,3 +96,12 @@ Disposition: proceed (dev + proposal author agree; no outstanding approval or ex
 7. **Retry resume (spec-2, correctness-2): fix.**
    - Retry is held 10 s with Undo like every other card write. It carries no draft.
    - It is shown only while the card still has the block event that failed.
+
+## Review decisions, rounds 2-4 (2026-12-03)
+
+8. **Partial failure, then "choose again":**
+   - The saved draft is restored into an empty box, so choosing again rebuilds the identical body and the backend's identical-comment dedup skips the second comment.
+   - Errors after the comment carry `step: "unblock"` and `comment_saved: true`. A 409 there refreshes without restoring the text.
+9. **Draft restoration rule (rounds 3-4):** every restore path (Undo, no-write failure, partial failure) restores a draft only into an empty box. The card's current block event, from the last successful **unfiltered** board read, must equal the event the held write targeted.
+   - Consequence: a consumed draft is not restored once the card has moved to another event, because the old text answered a question that no longer exists.
+10. **Backend locks:** a fixed array of 64 striped locks (crc32 of the task id), so the lock set does not grow.
