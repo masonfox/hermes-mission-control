@@ -370,10 +370,7 @@ test('a returned status that contradicts the prediction is stated', async () => 
   p.type('go')
   clickNode(p.button('Send & resume'))
   await p.run.advance(10_000)
-  assert.ok(
-    p.run.toasts.some(m => /back to todo/.test(m)),
-    p.run.toasts.join(' | ')
-  )
+  assert.ok(p.run.toasts.includes('Sent · back to todo, waits on another card'), p.run.toasts.join(' | '))
 })
 
 test('an open parent predicts "back to todo" in the held message', async () => {

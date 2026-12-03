@@ -300,7 +300,7 @@ test('resumeCorrectionText: only when the returned status differs from the predi
   assert.equal(resumeCorrectionText(0, 'ready', 'librarian'), null)
   assert.equal(resumeCorrectionText(1, 'todo', 'librarian'), null)
   assert.equal(resumeCorrectionText(0, undefined, 'librarian'), null)
-  assert.match(resumeCorrectionText(0, 'todo', 'librarian') ?? '', /back to todo/)
+  assert.equal(resumeCorrectionText(0, 'todo', 'librarian'), 'Sent · back to todo, waits on another card')
   assert.equal(resumeCorrectionText(1, 'ready', 'librarian'), 'Resumed · librarian will pick it up')
   assert.equal(resumeCorrectionText(0, 'running', 'librarian'), 'Sent · the card is now running')
 })

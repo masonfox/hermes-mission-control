@@ -114,7 +114,7 @@ export const en = {
     heldReviewChanges: (label: string, bot: string) => `${label} · back to ${bot}`,
     heldResumedReady: (bot: string) => `Resumed · ${bot} will pick it up`,
     heldResumedTodo: (n: number) => `Resumed · back to todo, waits on ${plural(n, 'card', 'cards')}`,
-    actualTodo: 'Resumed, but back to todo: it still waits on another card.',
+    actualTodo: 'Sent · back to todo, waits on another card',
     actualReady: (bot: string) => `Resumed · ${bot} will pick it up`,
     actualOther: (status: string) => `Sent · the card is now ${status}`,
     resumeFailed: 'Sent as a note · resume failed',
