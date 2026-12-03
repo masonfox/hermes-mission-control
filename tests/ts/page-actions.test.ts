@@ -511,3 +511,52 @@ test('a 503 from the re-check after the comment offers Retry resume, not "Nothin
   assert.equal(p.buttons('Retry resume').length, 1)
   assert.equal(p.box()?.props.value ?? '', '')
 })
+
+test('a note restored after a partial failure is cleared once the card shows a newer event', async () => {
+  let newer = false
+  const p = await mountPage({
+    summary: s => {
+      const c = s.kanban.cards.find(x => x.id === 't_3b3fb006')
+      if (c !== undefined && newer) c.event_id = 999
+    },
+    write: async () => {
+      newer = true
+      throw new Error('503: {"error":"kanban_unavailable","step":"unblock","comment_saved":true,"detail":"locked"}')
+    }
+  })
+  p.expand('t_3b3fb006')
+  p.type('link them')
+  clickNode(p.button('Keep both, link as related'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.ok(p.run.toasts.includes('Comment saved, but the card did not move. Choose again to finish.'))
+  // The same card is back with a newer block event: the saved note is not carried into it.
+  assert.ok(p.buttons('Keep both, link as related').length > 0)
+  assert.equal(p.box()?.props.value ?? '', '')
+})
+
+test('a restored note that was edited is kept when the card shows a newer event', async () => {
+  let newer = false
+  const p = await mountPage({
+    summary: s => {
+      const c = s.kanban.cards.find(x => x.id === 't_3b3fb006')
+      if (c !== undefined && newer) c.event_id = 999
+    },
+    write: async () => {
+      throw new Error('503: {"error":"kanban_unavailable","step":"unblock","comment_saved":true,"detail":"locked"}')
+    }
+  })
+  p.expand('t_3b3fb006')
+  p.type('link them')
+  clickNode(p.button('Keep both, link as related'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.equal(p.box()?.props.value, 'link them')
+  p.type('link them, and drop the old scan')
+  newer = true
+  const before = p.summaryReads()
+  await p.run.queryClient.invalidateQueries({ queryKey: KEYS.summary })
+  await p.run.flush()
+  assert.ok(p.summaryReads() > before, 'the summary was not re-read')
+  assert.equal(p.box()?.props.value, 'link them, and drop the old scan')
+})

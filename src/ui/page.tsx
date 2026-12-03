@@ -173,7 +173,7 @@ export function MissionControlPage() {
   }, [])
   // The typed text a held write consumed: put back (into an empty box only) on Undo, when the write changed
   // nothing, or when only the move after the saved comment failed.
-  const restoreDraft = useRef<(key: string, text: string | undefined) => void>(() => undefined)
+  const restoreDraft = useRef<(key: string, text: string | undefined, eventId?: number | null) => void>(() => undefined)
   const sendCardWrite = useCallback(
     (action: HeldAction, id: string) => {
       const t = tRef.current
@@ -200,7 +200,7 @@ export function MissionControlPage() {
             // empty box, so choosing again rebuilds the identical body: the backend skips the comment it already
             // has and only moves the card.
             host.notify({ kind: 'error', message: t('needsYou.partialFailed') })
-            restoreDraft.current(id, action.draft)
+            restoreDraft.current(id, action.draft, action.body.event_id)
           }
         } else if (isConflict(e)) {
           host.notify({ kind: 'error', message: t('needsYou.staleChanged') })
@@ -338,16 +338,48 @@ export function MissionControlPage() {
     })
   }, [])
 
-  // Never overwrites text typed since the write was queued: only an empty box gets the consumed text back.
-  restoreDraft.current = (key, text) => {
+  // A note put back after a partial failure is already on the card for the event it was sent for. It belongs to
+  // that event: once the card shows another event (or the item is gone), the restored text is cleared if it is
+  // still unchanged, so choosing on the newer event never posts it again. Text typed over it is kept.
+  const restoredFor = useRef(new Map<string, { eventId: number | null; text: string }>())
+
+  // Never overwrites text typed since the write was queued: only an empty box gets the consumed text back. With
+  // `eventId` (the partial-failure case), the restored text is recorded as belonging to that event.
+  restoreDraft.current = (key, text, eventId) => {
     if (text === undefined || text === '') return
     setDrafts(prev => {
       if ((prev.get(key) ?? '') !== '') return prev
+      if (eventId !== undefined) restoredFor.current.set(key, { eventId, text })
       const next = new Map(prev)
       next.set(key, text)
       return next
     })
   }
+
+  useEffect(() => {
+    if (restoredFor.current.size === 0) return
+    const stale: { key: string; text: string }[] = []
+    for (const [key, r] of restoredFor.current) {
+      const vm = model.needsYou.find(i => i.key === key)
+      const current =
+        vm !== undefined && (vm.item.kind === 'decision' || vm.item.kind === 'review')
+          ? vm.item.card.event_id
+          : undefined
+      if (current === r.eventId) continue
+      restoredFor.current.delete(key)
+      stale.push({ key, text: r.text })
+    }
+    if (stale.length === 0) return
+    setDrafts(prev => {
+      let next: Map<string, string> | null = null
+      for (const { key, text } of stale) {
+        if (prev.get(key) !== text) continue
+        next ??= new Map(prev)
+        next.delete(key)
+      }
+      return next ?? prev
+    })
+  }, [model.needsYou])
 
   const hold = useCallback(
     (itemKey: string, action: HeldAction, label: string, message?: string) => {
