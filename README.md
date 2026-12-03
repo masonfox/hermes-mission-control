@@ -170,7 +170,31 @@ python -m pip install pytest croniter && python -m pytest   # + fastapi httpx fo
 hermes plugins validate . --install-deps   # must print zero failures and zero warnings
 ```
 
-The design and specs live in `openspec/changes/add-mission-control-page/`.
+The design and specs live in `openspec/changes/add-mission-control-page/` and
+`openspec/changes/revise-mission-control-ui/`. `npm run visual` re-renders the visual checks in
+`docs/visual-checks/` (no network, no Hermes login).
+
+## Changelog
+
+### 0.2.0
+
+- **Resume from the page.**
+  - A blocked card's reply box offers **Send & resume** (comment, then unblock; the card goes to ready, or to todo with an open parent) and **Send note** (comment only).
+  - The row menu (⋯) adds **Resume without reply**.
+  - Every Needs-you card write is held for 10 seconds with Undo, and the held message names the resulting status.
+  - New backend route: `POST /cards/{id}/resume`. Needs-you cards gain `open_parents`.
+- **Readable reply box.** The field has at least 3:1 boundary and 4.5:1 placeholder contrast in dark, light and a custom skin. The send buttons are always visible, and disabled until text is typed.
+- **Round-2 layout.**
+  - Dense collapsed Needs-you rows with a right-aligned main action, and one expanded two-column item.
+  - Long WHY and detail text is clamped to 2 lines with More, with copyable path and error-code chips.
+  - Section headers have icons, and In flight and Reports columns are aligned.
+  - Bot names are lowercase.
+- **Lettered asks.** `OPTIONS: (A) … (B) …` and `RECOMMEND: A. <rationale>` are parsed deterministically. WHY is kept up to 2,000 characters.
+- **Visual check.** `npm run visual` renders the bundle offline next to design frames 1, 3 and 5, and measures the reply-box contrast.
+
+### 0.1.0
+
+- First release: Needs you, In flight and Reports.
 
 ## License
 

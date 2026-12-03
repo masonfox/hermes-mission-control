@@ -86,7 +86,7 @@
   - Resume without reply unblocks without a comment.
   - Undo within 10 s writes nothing.
   - The reply-box contrast in the real Webapp (dark, plus one skin) meets 3:1 and 4.5:1, using browser devtools.
-- [ ] 8.4 Bump the package version to 0.2.0 in `plugin.yaml`, `package.json` and the manifest, and add a README changelog entry. Verify: `test_package.py` and `package.test.ts` pass.
+- [x] 8.4 Bump the package version to 0.2.0 in `plugin.yaml`, `package.json` and the manifest, and add a README changelog entry. Verify: `test_package.py` and `package.test.ts` pass.
 
 ## Workflow follow-up
 
