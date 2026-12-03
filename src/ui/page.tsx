@@ -138,24 +138,32 @@ export function MissionControlPage() {
         schedule: (fn, ms) => ctx.setTimeout(fn, ms),
         nowMs: () => Date.now(),
         onChange: p => setPending(new Map(p.map(x => [x.id, labels.current.get(x.id) ?? '']))),
-        send: action => {
+        send: (action, id) => {
+          // In flight until the write settles and the summary is re-read: controls stay disabled meanwhile.
+          mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
+          const settle = () =>
+            void queryClient.invalidateQueries({ queryKey: KEYS.summary }).finally(() => mc.inflight.remove(id))
           const write =
             action.kind === 'answer'
               ? actions.answerCard(action.cardId, action.body)
               : actions.reviewCard(action.cardId, action.body)
-          write
-            .then(() => void queryClient.invalidateQueries({ queryKey: KEYS.summary }))
-            .catch(e => {
-              host.notify({
-                kind: 'error',
-                message: isConflict(e) ? tRef.current('needsYou.staleChanged') : tRef.current('needsYou.sendFailed')
-              })
-              void queryClient.invalidateQueries({ queryKey: KEYS.summary })
+          write.then(settle).catch(e => {
+            host.notify({
+              kind: 'error',
+              message: isConflict(e) ? tRef.current('needsYou.staleChanged') : tRef.current('needsYou.sendFailed')
             })
+            settle()
+          })
         }
       }),
-    [ctx, actions]
+    [ctx, actions, mc]
   )
+  const [sending, setSending] = useState<ReadonlyMap<string, string>>(new Map())
+  useEffect(() => {
+    const sync = () => setSending(new Map([...mc.inflight.entries()].map(([k, v]) => [k, v.label])))
+    sync()
+    return mc.inflight.subscribe(sync)
+  }, [mc])
 
   // ── Leaving: flush held actions, then advance last-visit once per visit ──
   const left = useRef(false)
@@ -238,10 +246,12 @@ export function MissionControlPage() {
 
   const hold = useCallback(
     (itemKey: string, action: HeldAction, label: string) => {
+      // A decision/review for this item and event that is still being written cannot be queued again.
+      if (mc.inflight.has(itemKey, action.body.event_id)) return
       labels.current.set(itemKey, label)
       runner.enqueue(itemKey, action)
     },
-    [runner]
+    [runner, mc]
   )
 
   const snooze = useCallback(
@@ -315,6 +325,7 @@ export function MissionControlPage() {
     snoozeOpen,
     setSnoozeOpen,
     pending,
+    sending,
     hold,
     undo: key => {
       runner.undo(key)
@@ -362,7 +373,7 @@ export function MissionControlPage() {
         return
       }
       case 'a': {
-        if (vm === undefined || pending.has(vm.key)) return
+        if (vm === undefined || pending.has(vm.key) || sending.has(vm.key)) return
         const item = vm.item
         if (item.kind === 'decision') {
           const b = recommendedDecision(item.ask, t)

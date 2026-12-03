@@ -26,6 +26,8 @@ export interface PageCtl {
   setSnoozeOpen: (key: string | null) => void
   /** Item key -> label of the held decision/review ("Keep both"). */
   pending: ReadonlyMap<string, string>
+  /** Item key -> label of a decision/review already sent and not yet reconciled (controls stay disabled). */
+  sending: ReadonlyMap<string, string>
   hold: (itemKey: string, action: HeldAction, label: string) => void
   undo: (itemKey: string) => void
   snooze: (itemKey: string, choice: SnoozeChoice) => void

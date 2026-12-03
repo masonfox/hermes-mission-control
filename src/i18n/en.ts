@@ -117,6 +117,7 @@ export const en = {
     snoozeFailed: 'Could not save the snooze. Nothing was changed.',
     replyAdded: 'Reply added.',
     pendingDecision: (label: string) => `${label} · sending in 10 seconds`,
+    sendingDecision: (label: string) => `${label} · sending…`,
     approvalCommand: 'Command',
     reviewSummary: 'Summary',
     question: 'Question',

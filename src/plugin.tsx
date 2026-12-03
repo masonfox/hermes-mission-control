@@ -6,6 +6,7 @@ import type { HermesPlugin, PluginContext } from '@hermes/plugin-sdk'
 import { host, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 import { PAGE_PATH, PLUGIN_ID } from './core/ids.ts'
 import { buildPage } from './core/page-model.ts'
+import { createInflight } from './core/undo.ts'
 import { navLabel } from './core/view-model.ts'
 import { createActions } from './data/actions.ts'
 import { KEYS, POLL } from './data/keys.ts'
@@ -52,7 +53,8 @@ function setup(ctx: PluginContext): void {
     setBadge,
     setPageOpen: open => {
       pageOpen = open
-    }
+    },
+    inflight: createInflight()
   }
 
   ctx.register({

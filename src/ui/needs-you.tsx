@@ -100,7 +100,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   const [busy, setBusy] = useState(false)
   const gate = noteGating(text, ctl.t)
   const buttons = decisionButtons(ask, ctl.t)
-  const held = ctl.pending.has(vm.key)
+  const held = ctl.pending.has(vm.key) || ctl.sending.has(vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
   const recOption =
     ask.kind === 'either-or' ? ask.options.find(o => o.key === ask.recommendation)?.label : ask.recommendation
@@ -226,7 +226,7 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
   const { item, vm } = props
   const [text, setText] = useState(replyBoxInitialState().value)
   const gate = noteGating(text, ctl.t)
-  const held = ctl.pending.has(vm.key)
+  const held = ctl.pending.has(vm.key) || ctl.sending.has(vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
   const act = (action: 'accept' | 'changes', label: string) => {
     ctl.hold(

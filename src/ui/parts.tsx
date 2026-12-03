@@ -99,6 +99,15 @@ export function SnoozeMenu(props: { itemKey: string }) {
 export function PendingBar(props: { itemKey: string }) {
   const ctl = usePage()
   const label = ctl.pending.get(props.itemKey)
+  const sending = ctl.sending.get(props.itemKey)
+  if (label === undefined && sending !== undefined) {
+    return (
+      <div style={s.pending}>
+        <Codicon name="clock" size={12} />
+        <span>{ctl.t('needsYou.sendingDecision', sending)}</span>
+      </div>
+    )
+  }
   if (label === undefined) return null
   return (
     <div style={s.pending}>

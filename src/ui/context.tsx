@@ -2,6 +2,7 @@
 // i18n), the data source and the write actions. Components never reach for globals.
 import type { PluginContext } from '@hermes/plugin-sdk'
 import { createContext, useContext } from 'react'
+import type { Inflight } from '../core/undo.ts'
 import type { Actions } from '../data/actions.ts'
 import type { DataSource } from '../data/source.ts'
 
@@ -13,6 +14,8 @@ export interface MissionControl {
   setBadge: (count: number) => void
   /** Tells the background badge refresh whether the page is open (it then polls itself). */
   setPageOpen: (open: boolean) => void
+  /** Decisions/reviews being written (kept across page remounts). */
+  inflight: Inflight
 }
 
 export const MCContext = createContext<MissionControl | null>(null)

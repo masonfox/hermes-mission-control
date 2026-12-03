@@ -112,3 +112,49 @@ export function createUndoRunner<A>(opts: {
     pending: () => state.pending
   }
 }
+
+export interface InflightEntry {
+  /** The card's block event id the write answered (a new event on the same item is a new question). */
+  eventId: number | null
+  label: string
+}
+
+/**
+ * Decisions and reviews that left the undo queue and are still being written: from the send until the write has
+ * settled and the summary has been re-read. Their controls stay disabled and the same item/event cannot be queued
+ * again meanwhile. Lives with the plugin (not the page), so it survives the page being closed and reopened.
+ */
+export interface Inflight {
+  has: (id: string, eventId?: number | null) => boolean
+  add: (id: string, entry: InflightEntry) => void
+  remove: (id: string) => void
+  entries: () => ReadonlyMap<string, InflightEntry>
+  subscribe: (fn: () => void) => () => void
+}
+
+export function createInflight(): Inflight {
+  let map: ReadonlyMap<string, InflightEntry> = new Map()
+  const subs = new Set<() => void>()
+  const set = (next: Map<string, InflightEntry>) => {
+    map = next
+    for (const fn of subs) fn()
+  }
+  return {
+    has: (id, eventId) => {
+      const e = map.get(id)
+      return e !== undefined && (eventId === undefined || e.eventId === eventId)
+    },
+    add: (id, entry) => set(new Map(map).set(id, entry)),
+    remove: id => {
+      if (!map.has(id)) return
+      const next = new Map(map)
+      next.delete(id)
+      set(next)
+    },
+    entries: () => map,
+    subscribe: fn => {
+      subs.add(fn)
+      return () => subs.delete(fn)
+    }
+  }
+}
