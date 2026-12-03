@@ -97,7 +97,10 @@ def open_readonly(path: Path) -> tuple[sqlite3.Connection, str]:
     path = Path(path)
     if not path.is_file():
         raise KanbanUnavailable("kanban.db not found")
-    uri = path.resolve().as_uri()
+    # Resolve once: the URI, the directory writability check and every -wal probe must name the same real file
+    # (a symlinked kanban.db in a read-only directory may point at a board in a writable one).
+    path = path.resolve()
+    uri = path.as_uri()
     try:
         conn, mode = _open_ro(uri), "ro"
     except sqlite3.OperationalError as exc:

@@ -18,6 +18,7 @@ import stat
 import sys
 
 import pytest
+from pathlib import Path
 
 from mc_fixtures import NOW, load
 
@@ -332,6 +333,65 @@ def test_no_writable_fallback_without_checkpoint_on_close_control(hermes_root, m
     (hermes_root / "kanban.db-wal").write_bytes(b"")
     kanban = reads.build_summary(NOW)["kanban"]
     assert kanban["ok"] is False and kanban["open_mode"] is None and "WAL" in kanban["error"]
+
+
+@pytest.mark.parametrize("target_wal", [False, True])
+def test_symlinked_board_uses_the_real_directory_and_wal(hermes_root, monkeypatch, tmp_path, target_wal):
+    """A kanban.db symlink in a read-only directory pointing at a board in a writable directory: the writability
+    check and the WAL probe follow the link to the real file, so without checkpoint control the result is a
+    labeled gap, never ``immutable=1`` on the live target."""
+    _no_side_files(hermes_root)
+    target = (hermes_root / "kanban.db").resolve()
+    link_dir = tmp_path / "ro-link-dir"
+    link_dir.mkdir()
+    link = link_dir / "kanban.db"
+    try:
+        os.symlink(target, link)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"cannot create a file symlink here: {exc}")
+    if target_wal:
+        (hermes_root / "kanban.db-wal").write_bytes(b"")
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    monkeypatch.delattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE", raising=False)
+    writable = target.parent
+    monkeypatch.setattr(kr, "_dir_writable", lambda directory: Path(directory) == writable)
+    real_connect = sqlite3.connect
+
+    def connect(database, *args, **kwargs):
+        assert "immutable=1" not in str(database), "immutable opened on a board in a writable directory"
+        return real_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(kr.sqlite3, "connect", connect)
+    with pytest.raises(kr.KanbanUnavailable, match="writable directory"):
+        kr.open_readonly(link)
+
+
+def test_open_readonly_checks_the_resolved_path(hermes_root, monkeypatch, tmp_path):
+    """Portable form of the symlink case (Windows needs a privilege to create one): ``Path.resolve`` maps a
+    stand-in path in a read-only directory to the real board; the directory check and WAL probe must use the
+    resolved board, so the result is the writable-directory gap, never ``immutable=1``."""
+    _no_side_files(hermes_root)
+    target = (hermes_root / "kanban.db").resolve()
+    link_dir = tmp_path / "ro-link-dir"
+    link_dir.mkdir()
+    link = link_dir / "kanban.db"
+    link.write_bytes(target.read_bytes())
+    real_resolve = Path.resolve
+
+    def resolve(self, strict=False):
+        return target if Path(str(self)) == link else real_resolve(self, strict=strict)
+
+    monkeypatch.setattr(kr.Path, "resolve", resolve)
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    monkeypatch.delattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE", raising=False)
+    monkeypatch.setattr(kr, "_dir_writable", lambda directory: Path(directory) != link_dir)
+    opened = []
+    real_connect = sqlite3.connect
+    monkeypatch.setattr(kr.sqlite3, "connect", lambda database, *a, **k: opened.append(database) or
+                        real_connect(database, *a, **k))
+    with pytest.raises(kr.KanbanUnavailable, match="writable directory"):
+        kr.open_readonly(link)
+    assert not any("immutable=1" in str(d) for d in opened)
 
 
 @pytest.mark.parametrize("wal", [None, "empty", "frames"])
