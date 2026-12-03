@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import sqlite3
 import subprocess
 
 import pytest
@@ -21,6 +20,7 @@ from mc_fixtures import load
 HERMES = shutil.which("hermes")
 pytestmark = pytest.mark.skipif(HERMES is None, reason="hermes CLI not on PATH")
 actions = load("actions")
+kanban_read = load("kanban_read")
 ASK = "ASK: Merge or keep both editions?\nOPTIONS: keep-both=Keep both | merge=Merge\nRECOMMEND: keep-both"
 
 
@@ -55,7 +55,7 @@ def show(task_id: str) -> dict:
 
 
 def event_id(home, task_id: str, kinds=("blocked", "gave_up")) -> int:
-    conn = sqlite3.connect(f"{(home / 'kanban.db').resolve().as_uri()}?mode=ro", uri=True)
+    conn, _mode = kanban_read.open_readonly(home / "kanban.db")
     try:
         marks = ",".join("?" for _ in kinds)
         return conn.execute(f"SELECT MAX(id) FROM task_events WHERE task_id=? AND kind IN ({marks})",
