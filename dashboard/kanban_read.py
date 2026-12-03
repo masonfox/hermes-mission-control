@@ -150,19 +150,27 @@ def _first_line(text, limit: int = LATEST_MAX) -> str | None:
 
 # --- queries -------------------------------------------------------------------------------------------------
 
+def _projection(cols: set[str], wanted) -> str:
+    """A SELECT list over ``tasks`` that reads absent optional columns as NULL (older/variant schemas)."""
+    return ", ".join(c if c in cols else f"NULL AS {c}" for c in wanted)
+
+
 def _tasks(conn: sqlite3.Connection) -> list[dict]:
     cols = _columns(conn, "tasks")
     if not cols:
         raise KanbanUnavailable("kanban.db has no tasks table")
     wanted = ("id", "title", "assignee", "status", "created_at", "started_at", "completed_at", "block_kind",
               "session_id", "last_failure_error")
-    select = ", ".join(c if c in cols else f"NULL AS {c}" for c in wanted)
-    return [dict(r) for r in conn.execute(f"SELECT {select} FROM tasks WHERE status NOT IN ('archived', 'done')")]
+    return [dict(r) for r in conn.execute(
+        f"SELECT {_projection(cols, wanted)} FROM tasks WHERE status NOT IN ('archived', 'done')")]
 
 
 def _done_counts(conn: sqlite3.Connection) -> list[tuple]:
-    """``(assignee, count)`` of every done task, aggregated in SQL (history is never materialized)."""
-    return conn.execute("SELECT assignee, COUNT(*) FROM tasks WHERE status = 'done' GROUP BY assignee").fetchall()
+    """``(assignee, count)`` of every done task, aggregated in SQL (history is never materialized). Without an
+    ``assignee`` column every done task is one unassigned aggregate."""
+    select = _projection(_columns(conn, "tasks"), ("assignee",))
+    return conn.execute(
+        f"SELECT {select}, COUNT(*) FROM tasks WHERE status = 'done' GROUP BY 1").fetchall()
 
 
 def _recent_done(conn: sqlite3.Connection, since: int) -> list[dict]:
@@ -170,8 +178,9 @@ def _recent_done(conn: sqlite3.Connection, since: int) -> list[dict]:
     cols = _columns(conn, "tasks")
     if "completed_at" not in cols:
         return []
-    rows = conn.execute("SELECT id, title, assignee, completed_at FROM tasks WHERE status = 'done' "
-                        "AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ?", (since,))
+    rows = conn.execute(f"SELECT {_projection(cols, ('id', 'title', 'assignee', 'completed_at'))} FROM tasks "
+                        "WHERE status = 'done' AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ?",
+                        (since,))
     return [dict(r) for r in rows]
 
 

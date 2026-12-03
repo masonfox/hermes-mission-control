@@ -188,3 +188,22 @@ def test_board_read_uses_one_snapshot_across_statements(hermes_root, monkeypatch
         conn.close()
     assert board["totals"]["running"] == 1 and board["totals"]["done"] == 2
     assert "t_8e41c2a0" not in [r["id"] for r in board["recent_done"]]
+
+
+@pytest.mark.parametrize("columns", ["id, status", "id, status, completed_at"])
+def test_board_read_tolerates_missing_task_columns(columns):
+    """Absent optional columns read as NULL in every board query: a done task without an assignee column counts
+    as unassigned, and a recent completion without title/assignee still appears."""
+    kr = load("kanban_read")
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute(f"CREATE TABLE tasks ({columns})")
+    values = ("t_1", "done", NOW - 60)[: len(columns.split(","))]
+    conn.execute(f"INSERT INTO tasks VALUES ({', '.join('?' for _ in values)})", values)
+    try:
+        board = kr.read_board(conn, NOW)
+    finally:
+        conn.close()
+    assert board["totals"]["done"] == 1 and board["bots"] == {}
+    expected = [{"id": "t_1", "title": "", "assignee": None, "completed_at": NOW - 60}] if "completed_at" in columns else []
+    assert board["recent_done"] == expected
