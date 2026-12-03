@@ -246,8 +246,8 @@ test('Send note is held with "Sent · stays blocked" and posts only the comment'
   assert.ok(p.nodes().some(n => p.text(n) === 'Sent · stays blocked'))
   await p.run.advance(10_000)
   assert.deepEqual(
-    p.cardWrites().map(c => c.name),
-    [`POST /cards/${FALLBACK}/reply`]
+    p.cardWrites().map(c => [c.name, c.params]),
+    [[`POST /cards/${FALLBACK}/reply`, { event_id: 20, text: 'just a note' }]]
   )
 })
 
