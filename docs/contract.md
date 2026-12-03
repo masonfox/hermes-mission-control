@@ -128,7 +128,7 @@ text: `openspec/changes/revise-mission-control-ui/specs/ask-block-convention/spe
   the text through its first sentence break (`.`, `?` or `!` followed by whitespace or the end), minus a terminal
   `.`, capped at 60 with "…". Fewer than 2 options or an empty option text is invalid (question, reply box, no
   buttons); more than 4 is too many.
-- **RECOMMEND with lettered options** matches `^(?([A-Za-z]))?(?=[s.,:;)]|$)`; the lowercased letter is the key
+- **RECOMMEND with lettered options** matches `^\(?([A-Za-z])\)?(?=[\s.,:;)]|$)`; the lowercased letter is the key
   and must name a parsed option, else "recommendation unclear". The text after the letter and its punctuation is
   the rationale (capped at 240). `yes`, `no` or anything else is "recommendation unclear".
 - **Never guess**: no options from prose, no other styles (`A)`, `1.`, `a/b`).
