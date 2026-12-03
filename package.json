@@ -1,0 +1,24 @@
+{
+  "name": "hermes-mission-control",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mission Control for Hermes Desktop and the Webapp: what needs you, what is in flight, and cron reports.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/plugin.tsx --bundle --format=esm --platform=browser --jsx=automatic --minify --legal-comments=none --external:@hermes/plugin-sdk --external:react --external:react/jsx-runtime --outfile=desktop/plugin.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test \"tests/ts/**/*.test.ts\"",
+    "lint": "biome ci .",
+    "format": "biome format --write .",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run check:bundle"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "24.19.4",
+    "@types/react": "19.1.12",
+    "esbuild": "0.28.1",
+    "typescript": "5.9.2"
+  }
+}
