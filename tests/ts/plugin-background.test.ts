@@ -117,3 +117,49 @@ test('a closed-page badge is built from the newest cached data, not a summary a 
   r.run.queryClient.setQueryData(KEYS.summary, newer)
   assert.equal(await settle(r), fresh, 'the badge counted cards from the superseded summary')
 })
+
+test('a reconciliation cancel never reverts the cache to a summary older than one already published', async () => {
+  // Read n (once gated) returns the fixture with n cards, so each cached summary is identifiable.
+  const gates: { resolve: () => void; promise: Promise<void> }[] = []
+  let gated = false
+  let reads = 0
+  const run = await runPlugin({
+    requestProfile: async (_r, method) =>
+      method === 'inbox.list' ? { items: [] } : method === 'session.active_list' ? { sessions: [] } : {},
+    rest: async path => {
+      if (path !== '/summary') return readJson('tests/fixtures/state.sample.json')
+      const raw = readJson('tests/fixtures/summary.sample.json') as { kanban: { cards: unknown[] } }
+      if (!gated) return raw
+      const n = ++reads
+      const d = deferred<void>()
+      gates.push(d)
+      await d.promise
+      raw.kanban.cards = raw.kanban.cards.slice(0, n)
+      return raw
+    }
+  })
+  const page = run.mountPage()
+  await run.flush()
+  const cards = () =>
+    run.queryClient.getQueryData<{ ok: true; summary: { kanban: { cards: unknown[] } } }>(KEYS.summary)?.summary.kanban
+      .cards.length
+  const full = cards()
+  assert.ok(full !== undefined && full > 2)
+  gated = true
+  void run.mc().reconcileSummary() // decision 1's post-write read (read 1)
+  await run.flush()
+  void run.queryClient.invalidateQueries({ queryKey: KEYS.summary }) // a poll starts on the pre-write cache (read 2)
+  await run.flush()
+  gates[0]?.resolve()
+  await run.flush()
+  assert.equal(cards(), 1, 'decision 1 reconciled')
+  void run.mc().reconcileSummary() // decision 2 cancels the poll (read 3)
+  await run.flush()
+  assert.equal(cards(), 1, 'the cancel reverted the cache to the pre-write summary')
+  assert.ok(run.queryClient.cancels.every(c => c.options?.revert === false))
+  gates[1]?.resolve()
+  gates[2]?.resolve()
+  await run.flush()
+  assert.equal(cards(), 3)
+  page.unmount()
+})

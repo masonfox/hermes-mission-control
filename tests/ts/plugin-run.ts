@@ -92,6 +92,9 @@ function createQueryClient() {
   const running = new Map<string, Promise<void>>()
   // Bumped by cancelQueries: a fetch started under an older generation never lands (React Query's cancellation).
   const generation = new Map<string, number>()
+  // Cache value when each running fetch started: TanStack's default cancel (revert: true) restores it.
+  const startData = new Map<string, unknown>()
+  const cancels: { filter: unknown; options: { revert?: boolean } | undefined }[] = []
   const notify = (id: string) => {
     for (const o of observers) if (idOf(o.key) === id) o.notify()
   }
@@ -100,6 +103,7 @@ function createQueryClient() {
     const current = running.get(id)
     if (current !== undefined) return current
     const gen = generation.get(id) ?? 0
+    startData.set(id, data.get(id))
     const p = fn().then(
       v => {
         if ((generation.get(id) ?? 0) !== gen) return
@@ -113,8 +117,9 @@ function createQueryClient() {
     running.set(id, p)
     return p
   }
-  const qc: FakeQueryClient & { writes: typeof writes } = {
+  const qc: FakeQueryClient & { writes: typeof writes; cancels: typeof cancels } = {
     writes,
+    cancels,
     // Refetches the matching active queries (and inactive ones with refetchType 'all') and resolves when they settle.
     invalidateQueries: async filter => {
       const prefix = filter === undefined ? '' : idOf(filter.queryKey).slice(0, -1)
@@ -124,12 +129,17 @@ function createQueryClient() {
       )
       await Promise.all(targets.map(([, q]) => fetch(q.key, q.fn)))
     },
-    cancelQueries: async filter => {
+    cancelQueries: async (filter, options) => {
+      cancels.push({ filter, options })
       const prefix = filter === undefined ? '' : idOf(filter.queryKey).slice(0, -1)
       for (const id of [...running.keys()]) {
         if (!id.startsWith(prefix)) continue
         generation.set(id, (generation.get(id) ?? 0) + 1)
         running.delete(id)
+        if (options?.revert !== false) {
+          data.set(id, startData.get(id))
+          notify(id)
+        }
       }
     },
     getQueryData: <T>(key: readonly unknown[]) => data.get(idOf(key)) as T | undefined,
@@ -284,7 +294,11 @@ export async function runPlugin(opts: FakeHostOptions) {
     /** The MissionControl object the page receives (from the route's Provider element). */
     mc() {
       const el = contributions.get('mission-control-page')?.render?.() as { props: { value: unknown } }
-      return el.props.value as { setPageOpen: (open: boolean) => void; setBadge: (count: number) => void }
+      return el.props.value as {
+        setPageOpen: (open: boolean) => void
+        setBadge: (count: number) => void
+        reconcileSummary: () => Promise<void>
+      }
     },
     /** Mounts the registered page with the fake React runtime. */
     mountPage() {

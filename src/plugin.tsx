@@ -63,7 +63,9 @@ function setup(ctx: PluginContext): void {
     },
     inflight: createInflight(),
     reconcileSummary: createReconciler({
-      cancel: () => queryClient.cancelQueries({ queryKey: KEYS.summary }),
+      // revert:false: TanStack's default restores the state from when the cancelled fetch started, which can
+      // predate a summary this reconciler already published (a gate would then show pre-write controls again).
+      cancel: () => queryClient.cancelQueries({ queryKey: KEYS.summary }, { revert: false }),
       load: ds.loadSummary,
       publish: value => queryClient.setQueryData(KEYS.summary, value)
     }),

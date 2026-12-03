@@ -128,11 +128,17 @@ export interface QueryKeyFilter {
 export interface InvalidateQueryFilter extends QueryKeyFilter {
   refetchType?: 'active' | 'inactive' | 'all' | 'none'
 }
+/** TanStack Query v5 `CancelOptions`: `revert` (default true) restores the query to its state from when the cancelled
+ * fetch started, which can be older than data set since. */
+export interface CancelOptions {
+  revert?: boolean
+  silent?: boolean
+}
 export interface QueryClient {
   invalidateQueries: (filter?: InvalidateQueryFilter) => Promise<void>
   /** TanStack Query v5 `cancelQueries`: an in-flight fetch of the matching queries is cancelled (its result never
    * lands; the query keeps its previous data). */
-  cancelQueries: (filter?: QueryKeyFilter) => Promise<void>
+  cancelQueries: (filter?: QueryKeyFilter, options?: CancelOptions) => Promise<void>
   getQueryData: <T>(key: readonly unknown[]) => T | undefined
   setQueryData: <T>(key: readonly unknown[], updater: T | ((old: T | undefined) => T)) => T | undefined
 }
