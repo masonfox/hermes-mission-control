@@ -15,6 +15,7 @@ import) and never writes. Opening follows ``docs/research/kanban-readonly-probe.
 
 from __future__ import annotations
 
+import contextlib
 import heapq
 import json
 import sqlite3
@@ -302,8 +303,27 @@ def _needs_you_card(conn: sqlite3.Connection, task: dict) -> dict:
     }
 
 
+@contextlib.contextmanager
+def _read_snapshot(conn: sqlite3.Connection):
+    """One read transaction, so every statement of a board read sees the same committed snapshot. Ended with
+    ROLLBACK (nothing was written); a connection already inside a transaction is left to its owner."""
+    if conn.in_transaction:
+        yield
+        return
+    conn.execute("BEGIN DEFERRED")
+    try:
+        yield
+    finally:
+        conn.execute("ROLLBACK")
+
+
 def read_board(conn: sqlite3.Connection, now: int) -> dict:
     """The kanban half of ``GET /summary`` (see ``docs/contract.md``), minus ``ok``/``error``/``open_mode``."""
+    with _read_snapshot(conn):
+        return _read_board(conn, now)
+
+
+def _read_board(conn: sqlite3.Connection, now: int) -> dict:
     tasks = _tasks(conn)
     gated = _open_parent_children(conn)
     totals = dict.fromkeys(BUCKETS, 0)

@@ -162,3 +162,29 @@ def test_board_read_is_set_based_and_keeps_active_and_done_semantics(hermes_root
     assert [c["id"] for c in bulk["active"]] == ["t_r0004", "t_r0009", "t_r0014"]
     assert all(c["since"] == NOW - 996 and c["latest"] == "promoted" for c in bulk["active"])
     assert [r["id"] for r in board["recent_done"]] == ["t_5e6f7a8b"]
+
+
+def test_board_read_uses_one_snapshot_across_statements(hermes_root, monkeypatch):
+    """A writer completing a running card between the task SELECT and the done/recent SELECTs must not make that
+    card count both as running and as done: every board statement shares one read transaction."""
+    kr = load("kanban_read")
+    db = hermes_root / "kanban.db"
+    original = kr._tasks
+
+    def tasks_then_complete(conn):
+        rows = original(conn)
+        writer = sqlite3.connect(db, timeout=1)
+        writer.execute("UPDATE tasks SET status = 'done', completed_at = ? WHERE id = 't_8e41c2a0'", (NOW - 60,))
+        writer.commit()
+        writer.close()
+        return rows
+
+    monkeypatch.setattr(kr, "_tasks", tasks_then_complete)
+    conn, _mode = kr.open_readonly(db)
+    try:
+        board = kr.read_board(conn, NOW)
+        assert not conn.in_transaction
+    finally:
+        conn.close()
+    assert board["totals"]["running"] == 1 and board["totals"]["done"] == 2
+    assert "t_8e41c2a0" not in [r["id"] for r in board["recent_done"]]
