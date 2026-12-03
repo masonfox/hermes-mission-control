@@ -5,8 +5,8 @@ import) and never writes. Opening follows ``docs/research/kanban-readonly-probe.
 
 1. ``file:<path>?mode=ro``;
 2. on "unable to open database file" (macOS on an idle WAL database with no ``-shm``), a ``mode=rw``
-   connection with ``PRAGMA query_only=1``, only when no ``-wal`` holds frames, with checkpoint-on-close and
-   auto-checkpoint off: SQLite refuses every write statement; like any reader it may create the
+   connection with ``PRAGMA query_only=1``, only when no ``-wal`` holds frames and the sqlite3 binding can turn
+   checkpoint-on-close off (not on Python 3.11), with checkpoint-on-close and auto-checkpoint off: SQLite refuses every write statement; like any reader it may create the
    ``-wal``/``-shm`` side files, never changing the main database file;
 3. if that fails too (read-only directory), ``immutable=1``, but only when no ``-wal`` file exists, so every
    committed row is in the main file;
@@ -51,7 +51,11 @@ def _open_ro(uri: str) -> sqlite3.Connection:
 def _open_query_only(path: Path) -> sqlite3.Connection:
     """``query_only`` fallback that cannot change the main file: refused when the ``-wal`` holds frames (closing
     the last connection would checkpoint them), opened ``mode=rw`` (never creates a missing file), with
-    checkpoint-on-close and auto-checkpoint off."""
+    checkpoint-on-close and auto-checkpoint off. Refused (fail closed) when this sqlite3 binding cannot disable
+    checkpoint-on-close (Python 3.11 has no ``Connection.setconfig``): a writer starting after the WAL check could
+    otherwise leave this connection to close last and checkpoint its frames into the main file."""
+    if not (hasattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE") and hasattr(sqlite3.Connection, "setconfig")):
+        raise sqlite3.OperationalError("checkpoint-on-close cannot be disabled: query_only fallback refused")
     try:
         wal_size = Path(f"{path}-wal").stat().st_size  # one stat: the sidecar may vanish at any moment
     except FileNotFoundError:
@@ -62,8 +66,7 @@ def _open_query_only(path: Path) -> sqlite3.Connection:
         raise sqlite3.OperationalError("live WAL: query_only fallback refused")
     conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=rw", uri=True, timeout=OPEN_TIMEOUT_S)
     try:
-        if hasattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE"):
-            conn.setconfig(sqlite3.SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, True)
+        conn.setconfig(sqlite3.SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, True)
         conn.execute("PRAGMA wal_autocheckpoint=0")
         conn.execute("PRAGMA query_only=1")
         if conn.execute("PRAGMA query_only").fetchone()[0] != 1:

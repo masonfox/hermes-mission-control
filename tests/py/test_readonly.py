@@ -282,3 +282,23 @@ def test_wal_stat_failure_during_the_fallback_preflight_is_a_labeled_gap(hermes_
     _wal_stat_raising(monkeypatch, PermissionError("denied"))
     kanban = reads.build_summary(NOW)["kanban"]
     assert kanban["ok"] is False and kanban["open_mode"] is None and "unreadable" in kanban["error"]
+
+
+def test_no_writable_fallback_without_checkpoint_on_close_control(hermes_root, monkeypatch):
+    """Python 3.11's sqlite3 cannot disable checkpoint-on-close, so the writable ``query_only`` fallback is never
+    opened there (fail closed): ``immutable=1`` when no ``-wal`` exists, else the labeled gap."""
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    monkeypatch.delattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE", raising=False)  # as on Python 3.11
+    real_connect = sqlite3.connect
+
+    def connect(database, *args, **kwargs):
+        assert "mode=rw" not in str(database), "writable fallback opened"
+        return real_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(kr.sqlite3, "connect", connect)
+    _no_side_files(hermes_root)
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is True and kanban["open_mode"] == "immutable"
+    (hermes_root / "kanban.db-wal").write_bytes(b"")
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is False and kanban["open_mode"] is None and "WAL" in kanban["error"]
