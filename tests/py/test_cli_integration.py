@@ -24,12 +24,26 @@ kanban_read = load("kanban_read")
 ASK = "ASK: Merge or keep both editions?\nOPTIONS: keep-both=Keep both | merge=Merge\nRECOMMEND: keep-both"
 
 
+def scrub_kanban_context(monkeypatch) -> list[str]:
+    """Drop every variable that makes ``hermes kanban`` treat this process as a delegated child or a dispatcher
+    worker (it then refuses mutations: "delegate_task child contexts cannot mutate Kanban"), or that pins it to
+    another board: ``HERMES_DELEGATED_CHILD_CONTEXT``, every ``HERMES_KANBAN_*``, and
+    ``HERMES_SESSION_SOURCE=kanban`` (the same set Hermes's ``agent.delegation_context.scrub_kanban_env`` drops).
+    Both the ``cli()`` helper and the plugin's own action subprocesses inherit this scrubbed ``os.environ``."""
+    removed = [name for name in os.environ
+               if name == "HERMES_DELEGATED_CHILD_CONTEXT" or name.startswith("HERMES_KANBAN_")
+               or name == "MC_KANBAN_DB"
+               or (name == "HERMES_SESSION_SOURCE" and os.environ[name] == "kanban")]
+    for name in removed:
+        monkeypatch.delenv(name, raising=False)
+    return removed
+
+
 @pytest.fixture
 def board(tmp_path, monkeypatch):
     home = tmp_path / "kanban-home"
     home.mkdir()
-    for name in ("HERMES_KANBAN_TASK", "HERMES_KANBAN_BOARD", "MC_KANBAN_DB"):
-        monkeypatch.delenv(name, raising=False)
+    scrub_kanban_context(monkeypatch)
     monkeypatch.setenv("HERMES_KANBAN_HOME", str(home))
     monkeypatch.setenv("HERMES_KANBAN_DB", str(home / "kanban.db"))
     monkeypatch.setenv("MC_HERMES_ROOT", str(tmp_path))
@@ -37,6 +51,21 @@ def board(tmp_path, monkeypatch):
     monkeypatch.setattr(actions, "CLI_PREFIX", None)
     assert load("paths").kanban_db_path() == home / "kanban.db"
     return home
+
+
+def test_scrub_removes_delegated_and_kanban_pins(monkeypatch):
+    # A bot running this suite from a delegate_task child or a kanban worker carries these variables.
+    monkeypatch.setenv("HERMES_DELEGATED_CHILD_CONTEXT", "1")
+    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_deadbeef")
+    monkeypatch.setenv("HERMES_KANBAN_DB", "/elsewhere/kanban.db")
+    monkeypatch.setenv("HERMES_KANBAN_RUN_ID", "7")
+    monkeypatch.setenv("HERMES_SESSION_SOURCE", "kanban")
+    monkeypatch.setenv("HERMES_HOME_UNRELATED_PROBE", "keep")
+    scrub_kanban_context(monkeypatch)
+    leftover = [n for n in os.environ if n == "HERMES_DELEGATED_CHILD_CONTEXT" or n.startswith("HERMES_KANBAN_")]
+    assert leftover == []
+    assert "HERMES_SESSION_SOURCE" not in os.environ
+    assert os.environ["HERMES_HOME_UNRELATED_PROBE"] == "keep"
 
 
 def cli(*args: str) -> str:
