@@ -1,0 +1,58 @@
+# Decision record: revise-mission-control-ui (proposal review)
+
+Date: 2026-12-03. Branch `mc-ui-rev`, off `main` at ac2cf66 (PR #1 merged). This file covers the proposal phase only; no code was changed.
+
+## Reviewed baseline
+
+| Revision | What it is |
+|---|---|
+| proposal commit on `mc-ui-rev` (`git log -1 -- openspec/changes/revise-mission-control-ui`) | proposal.md, design.md, tasks.md, delta specs for needs-you-queue, mission-control-data-access, ask-block-convention, mission-control-page, and this file |
+
+`openspec validate revise-mission-control-ui --strict`: valid. It prints three informational notes: archive would refuse the MODIFIED deltas until `add-mission-control-page` is archived. That ordering is recorded in tasks "Workflow follow-up".
+
+## Evidence gathered (read-only)
+
+- **Live card t_4853ea09** (Mac mini `~/.hermes/kanban.db`, `sqlite3 -readonly` over SSH):
+  - Block event 3061 holds the lettered ask (`OPTIONS: (A) … (B) … (C) …`, `RECOMMEND: A. …`, and a WHY of about 650 characters with an absolute path and `invalid_format`).
+  - Comment 3101 (desktop) and unblock 3116 show the reply-then-manual-unblock gap.
+  - The card was re-blocked with `reason: null` (3124). `ask_block_audit.py --parse t_4853ea09` therefore reports "no ASK line": it reads the current reason.
+- **The faint reply box has a real cause.** In Hermes v0.23.6 `apps/desktop/src/styles.css`, `.desktop-input-chrome` gives a 4% (dark) / 7% (light) border alpha and a transparent background. The harness stub hid this with an invented solid border.
+- **Design frames:** PDF pages 1, 3 and 5 are frames 1, 3 and 5. They were rendered with pdf.js in headless Chromium for comparison (scratch only, not committed).
+
+## Decisions and assumptions (no questions asked, per the standing rule)
+
+1. **Presentation:** the brief's baseline is adopted (design D1).
+   - Send & resume is filled on fallback cards and outlined on cards with decision buttons, so the recommendation stays the only primary action.
+   - ⋯ appears only on blocked-card rows, with one entry.
+2. **One new route, `POST /cards/{id}/resume`,** with `text` optional, instead of a flag on `/reply`. No new CLI verb.
+3. **Every Needs-you card write is held for 10 seconds,** including Send note, which used to be immediate. There is no undo after send, and no re-block verb. Comment-then-unblock order means a failure degrades to "note sent", never to "resumed without the reply".
+4. **The held text uses the brief's wording,** "Sent · librarian will resume", even though the action is still pending. The Undo button sits next to it.
+5. **`open_parents` is added to Needs-you cards** so the held message can predict ready or todo. The backend's returned status corrects it.
+6. **Send buttons are always visible, but disabled while the box is empty.** This supersedes round 2's "Send appears only once text is typed" (marked BREAKING in the proposal).
+7. **Contrast:** the SDK `Textarea` is kept, with a scoped `<style>` keyed on `data-mc-field`. Inline style would erase the focus state and cannot reach `::placeholder`. The harness copies the real Hermes input-chrome rules, so measurement reflects the app.
+8. **Lettered rule:**
+   - Markers follow the alphabet strictly. `(E)` counts as a fifth option, which is too many, so it is never absorbed into option d.
+   - `A)`, `1.` and prose are not guessed.
+   - The label is the first sentence without its final `.`, capped at 60.
+   - The full text and the RECOMMEND rationale are kept, capped at 240.
+   - The WHY cap rises from 240 to 2,000, and the page clamps it to 2 lines.
+9. **The live fixture is committed verbatim, except the home directory** (`/Users/<name>/` → `/Users/example/`). This keeps a personal path out of the public repository without changing the parser or chip behavior.
+10. **Archive order:** `add-mission-control-page` must be archived before this change. This change does not archive anything.
+11. **Updating the "comment only" assumption** in `add-mission-control-page/decision.md` is task 8.2: an appended, dated supersession line during the build, not a rewrite.
+
+## Risks carried
+
+- The harness tokens may drift from real Hermes. Task 8.3 checks contrast in the live Webapp.
+- Unblocking a capability-blocked card before Mason has done the manual step. Mitigated by Send note and the 10-second Undo.
+- Null-reason re-blocks still show a fallback card with no question. This is out of scope; it is a bot-side fix owned by the chief of staff.
+- The path-chip rule is a bounded heuristic, and it only changes styling. Tests use the live WHY.
+- Two new devDependencies (`playwright-core`, `pdfjs-dist`), used only for visual checks. `check:bundle` guards the bundle.
+
+## Verdicts
+
+- **Proposal author (this agent): proceed** on the proposal commit named above. All four requirement groups in the brief map to spec requirements and tasks with stated verification:
+  - Group 1 → needs-you-queue (Send & resume, Send note, Resume without reply, Resume failure is safe, Ten-second undo) and data-access (allow-list, resume ordering, open parents), design D1 to D3, tasks 2, 3.
+  - Group 2 → page "Readable reply field", design D4, task 4.
+  - Group 3 → needs-you "Collapsed dense rows", "Single expanded item", "Tamed item body", and page "Section headers", "Aligned row columns", "Bot names as written", "Visual check against the design", design D5 and D7, tasks 5 to 7.
+  - Group 4 → ask-block "Lettered options", "Lettered recommendation", "Lettered decision record", with the exact rule in proposal.md, design D6, task 1.
+- **Coordinator:** _pending_.
