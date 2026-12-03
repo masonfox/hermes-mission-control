@@ -28,9 +28,11 @@ import { matchesQuery } from './view-model.ts'
 
 // ── Loaded sources (what the data layer hands the page) ──
 
+/** `kanbanLastGoodAt`: epoch seconds of the last summary whose board read succeeded (kanban.ok), or null. It is
+ * tracked apart from the summary transport so a reachable backend with a failing board keeps the older time. */
 export type SummarySource =
-  | { ok: true; summary: Summary; at: number }
-  | { ok: false; error: string; lastGoodAt: number | null }
+  | { ok: true; summary: Summary; at: number; kanbanLastGoodAt?: number | null }
+  | { ok: false; error: string; lastGoodAt: number | null; kanbanLastGoodAt?: number | null }
 
 export interface StateSource {
   /** False when GET /state failed or the backend reported the file unreadable (state is then empty). */
@@ -271,8 +273,7 @@ export function buildPage(input: PageInput): PageModel {
   for (const c of summary?.cron ?? []) if (c.state === 'unreadable') gaps.push({ kind: 'jobs', profile: c.profile })
   for (const p of profiles) if (!p.ok) gaps.push({ kind: 'gateway', profile: p.profile })
 
-  const boardLastGood =
-    input.summary === null ? null : input.summary.ok ? input.summary.at : (input.summary.lastGoodAt ?? null)
+  const boardLastGood = input.summary?.kanbanLastGoodAt ?? null
   const boardGap =
     input.summary !== null && !kanbanOk ? gapLine(sourceName({ kind: 'board' }, t), boardLastGood, now, tz, t) : null
   const gatewayGaps = profiles

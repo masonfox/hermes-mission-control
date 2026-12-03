@@ -63,6 +63,7 @@ export function createDataSource(opts: {
   let routesAt = Number.NEGATIVE_INFINITY
   const lastGood = new Map<string, number>()
   let summaryLastGood: number | null = null
+  let kanbanLastGood: number | null = null
   const clarify = new Map<string, ClarifyRequestEvent>()
   const describe = new Map<string, Promise<boolean>>()
 
@@ -152,11 +153,18 @@ export function createDataSource(opts: {
     async loadSummary() {
       try {
         const g = guardSummary(await rest<unknown>('/summary'))
-        if (g.value === null) return { ok: false, error: 'invalid summary', lastGoodAt: summaryLastGood }
+        if (g.value === null)
+          return {
+            ok: false,
+            error: 'invalid summary',
+            lastGoodAt: summaryLastGood,
+            kanbanLastGoodAt: kanbanLastGood
+          }
         summaryLastGood = nowSec()
-        return { ok: true, summary: g.value, at: summaryLastGood }
+        if (g.value.kanban.ok) kanbanLastGood = summaryLastGood
+        return { ok: true, summary: g.value, at: summaryLastGood, kanbanLastGoodAt: kanbanLastGood }
       } catch (e) {
-        return { ok: false, error: errorText(e), lastGoodAt: summaryLastGood }
+        return { ok: false, error: errorText(e), lastGoodAt: summaryLastGood, kanbanLastGoodAt: kanbanLastGood }
       }
     },
 

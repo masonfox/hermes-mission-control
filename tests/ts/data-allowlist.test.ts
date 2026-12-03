@@ -212,6 +212,34 @@ test('an unreachable profile is a labeled gap: unavailable with last good time, 
   assert.ok(m.reportsGaps.some(g => g.startsWith("Can't reach librarian")))
 })
 
+test('the board gap shows the last successful board read, not the last failed one', async () => {
+  let now = NOW_S * 1000
+  let boardOk = true
+  const rest: RestLike = async <T>(path: string) => {
+    const s = readJson('tests/fixtures/summary.sample.json') as { kanban: unknown }
+    if (path === '/summary' && !boardOk) s.kanban = { ok: false, error: 'database is locked' }
+    return s as T
+  }
+  const ds = createDataSource({ host: fakes().host, rest, clock: () => now })
+  await ds.loadSummary()
+  boardOk = false
+  now += 3 * 3600_000
+  await ds.loadSummary()
+  now += 3600_000
+  const summary = await ds.loadSummary()
+  assert.equal(summary.kanbanLastGoodAt, NOW_S)
+  const m = buildPage({
+    now: NOW_S + 4 * 3600,
+    tz: 'UTC',
+    summary,
+    state: null,
+    gateway: null,
+    lastVisitAt: null,
+    filter: { bot: null, query: '' }
+  })
+  assert.equal(m.inFlightGap, "Can't reach the board · last good data Tue 9:20 PM")
+})
+
 test('a failing backend is a labeled gap, never fabricated counts', async () => {
   const f = fakes()
   const rest: RestLike = async (path: string) => {
