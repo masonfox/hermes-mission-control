@@ -34,14 +34,14 @@ export function ReportsSection(props: {
       ))}
       {props.showArchived && props.archived.length > 0 ? (
         <>
-          <div style={{ ...s.small, ...s.dim, margin: '12px 0 2px' }}>{ctl.t('reports.archivedHeading')}</div>
+          <div style={{ ...s.small, ...s.dim, padding: '12px 12px 2px' }}>{ctl.t('reports.archivedHeading')}</div>
           {props.archived.map(r => (
             <ReportRow key={r.key} vm={r} />
           ))}
         </>
       ) : null}
       {props.archived.length > 0 || props.showArchived ? (
-        <div style={{ marginTop: 8 }}>
+        <div style={{ padding: '6px 12px 8px' }}>
           <Button onClick={props.onToggleArchived} size="sm" variant="text">
             {props.showArchived
               ? ctl.t('actions.hideArchived')

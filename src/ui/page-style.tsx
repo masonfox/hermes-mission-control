@@ -14,7 +14,7 @@ export const ROW_ATTR = 'data-mc-row'
 const F = `textarea[${FIELD_ATTR}][${FIELD_ATTR}]`
 
 export const PAGE_CSS = [
-  `${F}{background:var(--ui-bg-elevated);border:1px solid color-mix(in srgb,var(--ui-text-tertiary) 85%,transparent);color:var(--ui-text-primary);box-shadow:none}`,
+  `${F}{background:var(--ui-bg-elevated);border:1px solid var(--ui-text-tertiary);color:var(--ui-text-primary);box-shadow:none}`,
   `${F}:hover{border-color:var(--ui-text-secondary)}`,
   `${F}:focus,${F}:focus-visible{border-color:var(--ui-accent);outline:1px solid var(--ui-accent);outline-offset:0;box-shadow:none}`,
   `${F}::placeholder{color:var(--ui-text-secondary);opacity:1}`,

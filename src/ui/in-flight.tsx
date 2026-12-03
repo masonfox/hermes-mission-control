@@ -75,7 +75,7 @@ function BotRow(props: { row: BotRowVM; compact: boolean }) {
   // starts at the same horizontal position; the expand chevron sits at the right edge.
   const head = (
     <div style={s.botGrid(ctl.narrow)}>
-      <StatusDot style={{ alignSelf: 'center' }} tone={row.tone} />
+      <StatusDot style={{ alignSelf: 'start', marginTop: 6 }} tone={row.tone} />
       <span style={{ fontWeight: 600, color: color.primary, overflowWrap: 'anywhere' }}>{row.name}</span>
       <div style={{ minWidth: 0 }}>
         <StatusLine row={row} />

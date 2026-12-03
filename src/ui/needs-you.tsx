@@ -44,7 +44,7 @@ export function NeedsYouSection(props: {
   return (
     <>
       {props.gaps.map(g => (
-        <div key={g} style={{ ...s.gap, padding: '6px 12px' }}>
+        <div key={g} style={s.gap}>
           <Codicon name="debug-disconnect" size={12} />
           <span>{g}</span>
         </div>

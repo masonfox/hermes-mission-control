@@ -102,7 +102,7 @@ export const s = {
     gap: 6,
     color: color.secondary,
     fontSize: 12,
-    padding: '6px 0'
+    padding: '6px 12px'
   } as CSSProperties,
   row: {
     position: 'relative',

@@ -49,12 +49,12 @@
 
 - [x] 4.1 Bring the harness to Hermes fidelity: copy the `--dt-input-border`, `--dt-composer-ring`, `--dt-card` and `.desktop-input-chrome` rules (dark, light and one preset skin) from Hermes v0.23.6 `apps/desktop/src/styles.css` into `scripts/harness/harness.css`, with a source comment. Make the stub `Textarea` use that class instead of its invented border. Verify: a harness screenshot of the current build shows the faint field (save it as `docs/visual-checks/before-reply-dark.png`).
 - [x] 4.2 Add `scripts/visual/contrast.mjs` (design D4): it measures boundary vs surface, placeholder vs field, and focus vs rest for dark, light and skin, and exits non-zero on a miss. Verify: it fails on the current build.
-- [ ] 4.3 Add the `data-mc-field` attribute and the page's scoped `<style>` (theme variables only), and render Send & resume and Send note always, disabled with the helper while empty. Tune the mix values until `contrast.mjs` passes in all three themes. Verify: `contrast.mjs` exits 0, the `i18n` and `page-actions` tests cover the disabled state and helper, and `biome ci` is clean.
+- [x] 4.3 Add the `data-mc-field` attribute and the page's scoped `<style>` (theme variables only), and render Send & resume and Send note always, disabled with the helper while empty. Tune the mix values until `contrast.mjs` passes in all three themes. Verify: `contrast.mjs` exits 0, the `i18n` and `page-actions` tests cover the disabled state and helper, and `biome ci` is clean.
 
 ## 5. Needs-you layout (frame 1 / frame 5)
 
 - [x] 5.1 Make expansion single-item in `src/ui/page-ctl.tsx` / `page.tsx` (expanding one collapses the other; j/k does not expand). Verify: a page test shows two activations leave one expanded, and the j/k focus test still passes.
-- [ ] 5.2 Rebuild the collapsed row as the D5 grid (tag column, bold title with dim id, meta line with `Rec:`, right-aligned main action and ⋯; phone stacking). Remove the leading chevron and keep the right-edge chevron for the expanded state. Verify: page tests assert the main action fires the same held action as the expanded panel, ⋯ appears only on blocked cards, and the stale wait text alone uses `--ui-yellow`.
+- [x] 5.2 Rebuild the collapsed row as the D5 grid (tag column, bold title with dim id, meta line with `Rec:`, right-aligned main action and ⋯; phone stacking). Remove the leading chevron and keep the right-edge chevron for the expanded state. Verify: page tests assert the main action fires the same held action as the expanded panel, ⋯ appears only on blocked cards, and the stale wait text alone uses `--ui-yellow`.
 - [x] 5.3 Rebuild the expanded item:
   - left: question, lettered full options, clamped WHY/detail with More, the REPLY box and action row
   - right: the recommends panel with the bold recommendation, rationale, stacked buttons, Approve with note, Snooze and the undo note
@@ -66,15 +66,15 @@
 ## 6. Page chrome, In flight and Reports alignment
 
 - [x] 6.1 Add section headers (codicon plus accent uppercase label, In flight totals right-aligned or wrapped on phone), bordered section containers with thin row separators, and the page eyebrow with Board ↗ / Scheduled jobs ↗ links. Verify: page tests show no count pill in any header and the totals text is unchanged.
-- [ ] 6.2 Align In flight rows (dot | bot | activity | expand) and Report rows (unread dot | title block) as grids. Verify: the frame-1 harness screenshot shows the text columns aligned, and the existing in-flight and reports tests pass.
+- [x] 6.2 Align In flight rows (dot | bot | activity | expand) and Report rows (unread dot | title block) as grids. Verify: the frame-1 harness screenshot shows the text columns aligned, and the existing in-flight and reports tests pass.
 - [x] 6.3 Show bot names as lowercase profile names everywhere except the headline's sentence start. Verify: the `headline.test.ts` busy case still reads "Librarian is waiting on 3.", and a view-model test shows meta lines use "librarian".
 
 ## 7. Visual check deliverable
 
 - [x] 7.1 Add pinned devDependencies `playwright-core` and `pdfjs-dist` and the `npm run visual` script. Add `scripts/visual/render-frames.mjs` and commit `docs/visual-checks/design/frame-{1,3,5}.png`. Verify: running it twice gives identical files, and `check:bundle` still reports only the SDK and React imports.
 - [x] 7.2 Add harness scenarios `frame1`, `frame3` (round-2 sample data verbatim) and `live-fallback` (t_4853ea09, null reason, plus its 3061 ask on a second card). Verify: `tests/ts/harness-serve.test.ts` loads each scenario's summary, and the harness renders them without console errors.
-- [ ] 7.3 Add `scripts/visual/capture.mjs` and commit the outputs: side-by-side images for frames 1 (desktop, busy, expanded), 3 (desktop, healthy) and 5 (phone, busy, expanded), plus live-fallback dark, light and skin. Verify: `npm run visual` regenerates them with no network and no Hermes login.
-- [ ] 7.4 Update `docs/visual-checks/README.md`: per frame, the remaining differences and why, and the table of what the SDK cannot do with the substitute used (design D7 list, confirmed or corrected). Verify: every substitute named in the table exists in `src/ui`.
+- [x] 7.3 Add `scripts/visual/capture.mjs` and commit the outputs: side-by-side images for frames 1 (desktop, busy, expanded), 3 (desktop, healthy) and 5 (phone, busy, expanded), plus live-fallback dark, light and skin. Verify: `npm run visual` regenerates them with no network and no Hermes login.
+- [x] 7.4 Update `docs/visual-checks/README.md`: per frame, the remaining differences and why, and the table of what the SDK cannot do with the substitute used (design D7 list, confirmed or corrected). Verify: every substitute named in the table exists in `src/ui`.
 
 ## 8. Integration and release prep
 

@@ -352,7 +352,11 @@ const GLYPHS = {
   clock: '◷',
   'debug-disconnect': '⊘',
   checklist: '☑',
-  pulse: '∿'
+  pulse: '∿',
+  inbox: '▤',
+  mail: '✉',
+  'kebab-vertical': '⋮',
+  warning: '⚠'
 }
 export function Codicon({ name, size, spinning, style, ...props }) {
   return h(
