@@ -7,7 +7,7 @@
 //   node scripts/harness/build-vendor.mjs
 //   npm ci   # puts node_modules back to the lockfile
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -60,8 +60,12 @@ const result = await build({
   ]
 })
 
+// The nested Biome config keeps the generated bundles out of `biome ci .`; carry it across the wipe.
+const BIOME = join(OUT, 'biome.json')
+const biomeConfig = readFileSync(BIOME, 'utf8')
 rmSync(OUT, { recursive: true, force: true })
 mkdirSync(OUT, { recursive: true })
+writeFileSync(BIOME, biomeConfig)
 const banner = `/* react@${VERSION} + react-dom@${VERSION} (MIT, Meta Platforms, Inc. and affiliates), production build, bundled by scripts/harness/build-vendor.mjs for the harness only. */\n`
 for (const f of result.outputFiles) {
   writeFileSync(join(OUT, basename(f.path)), banner + f.text)
