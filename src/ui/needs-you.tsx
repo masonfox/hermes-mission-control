@@ -18,11 +18,13 @@ import type { DecisionButton, ResumeKind } from '../core/view-model.ts'
 import {
   answerNote,
   decisionButtons,
+  decisionHeldText,
   hasApproveWithNote,
   isBlockedCard,
   noteGating,
   resumeStatusText,
   reviewButtons,
+  reviewHeldText,
   rowMainAction,
   rowMenu,
   rowMeta,
@@ -95,7 +97,8 @@ export function holdDecision(
         ...(note === null ? {} : { note })
       }
     },
-    b.label
+    b.label,
+    decisionHeldText(b.label, item.bot ?? ctl.t('needsYou.unassigned'), item.card.open_parents, ctl.t)
   )
   ctl.setDraft(vm.key, '')
 }
@@ -117,7 +120,8 @@ export function holdReview(
       draft: ctl.draft(vm.key),
       body: { event_id: item.card.event_id, action, ...(note === null ? {} : { note }) }
     },
-    label
+    label,
+    reviewHeldText(label, action, item.bot ?? ctl.t('needsYou.unassigned'), ctl.t)
   )
   ctl.setDraft(vm.key, '')
 }
@@ -551,7 +555,8 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
                       ...(gate.note === null ? {} : { note: gate.note })
                     }
                   },
-                  ctl.t('actions.approveWithNote')
+                  ctl.t('actions.approveWithNote'),
+                  decisionHeldText(ctl.t('actions.approveWithNote'), bot, item.card.open_parents, ctl.t)
                 )
                 setText('')
               }

@@ -193,6 +193,21 @@ export function resumeStatusText(kind: ResumeKind, bot: string, openParents: num
 }
 
 /**
+ * The held message of a decision, naming the resulting status: "<label> · librarian will resume", or "<label> · back
+ * to todo, waits on 1 card" while a parent is still open. `bot` is the raw profile name.
+ */
+export function decisionHeldText(label: string, bot: string, openParents: number, t: Translate = enT): string {
+  return openParents > 0
+    ? t('needsYou.heldDecisionTodo', label, openParents)
+    : t('needsYou.heldDecisionReady', label, bot)
+}
+
+/** The held message of a review action: "<label> · card will be marked done" or "<label> · back to <bot>". */
+export function reviewHeldText(label: string, action: 'accept' | 'changes', bot: string, t: Translate = enT): string {
+  return action === 'accept' ? t('needsYou.heldReviewAccept', label) : t('needsYou.heldReviewChanges', label, bot)
+}
+
+/**
  * After a resume was sent: the message stating the actual status when it differs from the prediction, else null.
  * A todo the page did not predict has an unknown number of open parents, so it is not counted.
  */

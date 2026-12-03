@@ -60,7 +60,7 @@ test('the collapsed decision row offers the recommended option, held 10 s, witho
   assert.ok(rec !== undefined, 'no main action on the collapsed row')
   click(rec)
   assert.equal(expanded(p, 't_3b3fb006'), false)
-  assert.ok(p.nodes().some(n => p.text(n) === 'Keep both, link as related · sending in 10 seconds'))
+  assert.ok(p.nodes().some(n => p.text(n) === 'Keep both, link as related · librarian will resume'))
   await p.run.advance(10_000)
   assert.deepEqual(
     p.cardWrites().map(c => c.name),
@@ -291,6 +291,11 @@ test('the a shortcut on the live lettered card sends the same body as the option
   p.expand('t_4853ea09')
   const main = p.nodes().find(n => n.type === 'main') as HostNode
   main.dom.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' }))
+  assert.ok(
+    p
+      .nodes()
+      .some(n => p.text(n) === 'Upload the EPUB as a new Dock file, finalize it, then disca… · librarian will resume')
+  )
   await p.run.advance(10_000)
   const w = p.cardWrites()
   assert.equal(w.length, 1)

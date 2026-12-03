@@ -13,6 +13,7 @@ import { enT } from '../../src/core/translate.ts'
 import type { Summary } from '../../src/core/types.ts'
 import {
   decisionButtons,
+  decisionHeldText,
   hasApproveWithNote,
   navLabel,
   noteGating,
@@ -22,6 +23,7 @@ import {
   resumeCorrectionText,
   resumeStatusText,
   reviewButtons,
+  reviewHeldText,
   rowMainAction,
   rowMenu,
   rowMeta,
@@ -284,6 +286,14 @@ test('resumeStatusText: the held message names the resulting status', () => {
   assert.equal(resumeStatusText('resume-only', 'ops', 1), 'Resumed · back to todo, waits on 1 card')
   assert.equal(predictedStatus(0), 'ready')
   assert.equal(predictedStatus(2), 'todo')
+})
+
+test('decisionHeldText and reviewHeldText: held decisions and reviews name the resulting status', () => {
+  assert.equal(decisionHeldText('Merge editions', 'librarian', 0), 'Merge editions · librarian will resume')
+  assert.equal(decisionHeldText('Approve', 'ops', 1), 'Approve · back to todo, waits on 1 card')
+  assert.equal(decisionHeldText('Approve', 'ops', 3), 'Approve · back to todo, waits on 3 cards')
+  assert.equal(reviewHeldText('Accept', 'accept', 'default'), 'Accept · card will be marked done')
+  assert.equal(reviewHeldText('Request changes', 'changes', 'default'), 'Request changes · back to default')
 })
 
 test('resumeCorrectionText: only when the returned status differs from the prediction', () => {
