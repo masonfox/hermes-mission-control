@@ -47,8 +47,8 @@
 
 ## 4. Reply field contrast
 
-- [ ] 4.1 Bring the harness to Hermes fidelity: copy the `--dt-input-border`, `--dt-composer-ring`, `--dt-card` and `.desktop-input-chrome` rules (dark, light and one preset skin) from Hermes v0.23.6 `apps/desktop/src/styles.css` into `scripts/harness/harness.css`, with a source comment. Make the stub `Textarea` use that class instead of its invented border. Verify: a harness screenshot of the current build shows the faint field (save it as `docs/visual-checks/before-reply-dark.png`).
-- [ ] 4.2 Add `scripts/visual/contrast.mjs` (design D4): it measures boundary vs surface, placeholder vs field, and focus vs rest for dark, light and skin, and exits non-zero on a miss. Verify: it fails on the current build.
+- [x] 4.1 Bring the harness to Hermes fidelity: copy the `--dt-input-border`, `--dt-composer-ring`, `--dt-card` and `.desktop-input-chrome` rules (dark, light and one preset skin) from Hermes v0.23.6 `apps/desktop/src/styles.css` into `scripts/harness/harness.css`, with a source comment. Make the stub `Textarea` use that class instead of its invented border. Verify: a harness screenshot of the current build shows the faint field (save it as `docs/visual-checks/before-reply-dark.png`).
+- [x] 4.2 Add `scripts/visual/contrast.mjs` (design D4): it measures boundary vs surface, placeholder vs field, and focus vs rest for dark, light and skin, and exits non-zero on a miss. Verify: it fails on the current build.
 - [ ] 4.3 Add the `data-mc-field` attribute and the page's scoped `<style>` (theme variables only), and render Send & resume and Send note always, disabled with the helper while empty. Tune the mix values until `contrast.mjs` passes in all three themes. Verify: `contrast.mjs` exits 0, the `i18n` and `page-actions` tests cover the disabled state and helper, and `biome ci` is clean.
 
 ## 5. Needs-you layout (frame 1 / frame 5)
@@ -71,8 +71,8 @@
 
 ## 7. Visual check deliverable
 
-- [ ] 7.1 Add pinned devDependencies `playwright-core` and `pdfjs-dist` and the `npm run visual` script. Add `scripts/visual/render-frames.mjs` and commit `docs/visual-checks/design/frame-{1,3,5}.png`. Verify: running it twice gives identical files, and `check:bundle` still reports only the SDK and React imports.
-- [ ] 7.2 Add harness scenarios `frame1`, `frame3` (round-2 sample data verbatim) and `live-fallback` (t_4853ea09, null reason, plus its 3061 ask on a second card). Verify: `tests/ts/harness-serve.test.ts` loads each scenario's summary, and the harness renders them without console errors.
+- [x] 7.1 Add pinned devDependencies `playwright-core` and `pdfjs-dist` and the `npm run visual` script. Add `scripts/visual/render-frames.mjs` and commit `docs/visual-checks/design/frame-{1,3,5}.png`. Verify: running it twice gives identical files, and `check:bundle` still reports only the SDK and React imports.
+- [x] 7.2 Add harness scenarios `frame1`, `frame3` (round-2 sample data verbatim) and `live-fallback` (t_4853ea09, null reason, plus its 3061 ask on a second card). Verify: `tests/ts/harness-serve.test.ts` loads each scenario's summary, and the harness renders them without console errors.
 - [ ] 7.3 Add `scripts/visual/capture.mjs` and commit the outputs: side-by-side images for frames 1 (desktop, busy, expanded), 3 (desktop, healthy) and 5 (phone, busy, expanded), plus live-fallback dark, light and skin. Verify: `npm run visual` regenerates them with no network and no Hermes login.
 - [ ] 7.4 Update `docs/visual-checks/README.md`: per frame, the remaining differences and why, and the table of what the SDK cannot do with the substitute used (design D7 list, confirmed or corrected). Verify: every substitute named in the table exists in `src/ui`.
 

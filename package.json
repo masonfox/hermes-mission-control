@@ -13,13 +13,16 @@
     "format": "biome format --write .",
     "check:bundle": "node scripts/check-bundle.mjs",
     "check": "npm run lint && npm run typecheck && npm test && npm run check:bundle",
-    "harness": "node scripts/harness/serve.mjs"
+    "harness": "node scripts/harness/serve.mjs",
+    "visual": "node scripts/visual/visual.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/node": "24.19.4",
     "@types/react": "19.1.12",
     "esbuild": "0.28.1",
+    "pdfjs-dist": "6.5.438",
+    "playwright-core": "1.65.2",
     "typescript": "5.9.2"
   }
 }

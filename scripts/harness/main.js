@@ -123,3 +123,38 @@ if (keys.length > 0) {
     at += 250
   }
 }
+
+// ?open=<card id> expands that Needs-you item by clicking it (the deepest element whose text contains the id, so the
+// click bubbles to the row head's own handler), once the item has rendered. It does not depend on row order or on
+// keyboard handling. When everything requested by ?open= and ?keys= has run, <html data-harness-ready="1"> is set, which
+// scripts/visual/capture.mjs and contrast.mjs wait for.
+function deepestWithText(text) {
+  const main = document.querySelector('.pane main') ?? document.querySelector('.pane')
+  if (!main) return null
+  let found = null
+  const walk = el => {
+    if (!el.textContent?.includes(text)) return
+    found = el
+    for (const child of el.children) walk(child)
+  }
+  walk(main)
+  return found
+}
+
+const open = params.get('open')
+const keysDone = 1500 + keys.length * 250
+async function settle() {
+  if (open) {
+    const until = Date.now() + 8000
+    let el = deepestWithText(open)
+    while (el === null && Date.now() < until) {
+      await new Promise(r => setTimeout(r, 100))
+      el = deepestWithText(open)
+    }
+    if (el === null) console.error(`[harness] ?open=${open}: no item with that id rendered`)
+    else el.click()
+  }
+  await new Promise(r => setTimeout(r, Math.max(0, keysDone - performance.now()) + 400))
+  document.documentElement.dataset.harnessReady = '1'
+}
+void settle()
