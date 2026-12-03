@@ -14,7 +14,7 @@ Product code is not started. Apply happens only after the joint decision in `dec
 ## 2. Repository and tooling (Hermes unified-package layout; see "Hermes plugin conventions")
 
 - [ ] 2.1 `plugin.yaml` (`requires_hermes: ">=0.22.0"`, no tools/hooks), `__init__.py` no-op `register`, `dashboard/manifest.json` (hidden tab, `entry`, `api`), `dashboard/dist/index.js` placeholder
-- [ ] 2.2 npm project with `package-lock.json`, TypeScript strict, local `sdk.d.ts`, esbuild script with the exact externals (`@hermes/plugin-sdk`, `react`, `react/jsx-runtime`) emitting `desktop/plugin.js` (committed, not minified), Biome, Node test runner, pytest
+- [ ] 2.2 npm project with `package-lock.json`, TypeScript strict, local `sdk.d.ts`, esbuild script with the exact externals (`@hermes/plugin-sdk`, `react`, `react/jsx-runtime`) emitting `desktop/plugin.js` (committed, minified as in meshy), Biome, Node test runner, pytest
 - [ ] 2.3 GitHub Actions: `npm ci`, `biome ci`, `tsc --noEmit`, Node tests, pytest, bundle-size check, **committed bundle equals fresh build**, `hermes plugins validate . --install-deps` (zero failures, zero warnings), `openspec validate`
 - [ ] 2.4 README: install (Git URL and `hermes://plugin/install` link), enabling both halves (enable Desktop once per browser/device; Hermes Desktop on a remote backend needs Install from Git with the Desktop target checked), the ask-block format, known limits (default board only; Webapp/Desktop only)
 

@@ -59,8 +59,12 @@ The only writes the plugin MAY cause are: answer a blocked card (decision commen
 - **WHEN** Mason sends a reply on a blocked card
 - **THEN** only a comment is added and the card stays blocked
 
+#### Scenario: Clarify polling
+- **WHEN** a clarify prompt was raised while the page was closed or without a socket
+- **THEN** the next poll finds it through the `open_requests` of each active session snapshot
+
 #### Scenario: Snapshot reads
-- **WHEN** a pending clarify request or a report's full text is needed for the open item
+- **WHEN** a report's full text is needed for the open item
 - **THEN** it is read through `session.resume` with `omit_messages`, because the list preview is 280 characters
 
 #### Scenario: Unlisted write

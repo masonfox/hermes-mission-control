@@ -64,7 +64,11 @@ For quiet jobs that file no Inbox item when their output is unchanged, the page 
 - **THEN** it is treated as a failure with a streak of at least one and follows the failure-threshold rule
 
 ### Requirement: Failure classification
-A job failure SHALL be classified as a quiet note or a Needs-you item by one rule, defined in one place and covered by tests: Needs you when the job's failure streak is two or more, or the streak is one or more and the job's run interval is 24 hours or longer; otherwise a quiet note. The run interval comes from the job's schedule (interval minutes; the gap between the next two fires of a cron expression; a one-time schedule counts as 24 hours or longer).
+A job failure SHALL be classified as a quiet note or a Needs-you item by one rule, defined in one place and covered by tests: Needs you at a streak of two or more, or one or more for a job whose run interval is 24 hours or longer; otherwise a quiet note.
+
+#### Scenario: Run interval source
+- **WHEN** the interval is needed
+- **THEN** it is the interval minutes, the gap between the two cron fires after the last run (or creation time) with the current time passed in, or 24 hours or longer for a one-time schedule
 
 #### Scenario: Two consecutive failures
 - **WHEN** a job's failure streak reaches two

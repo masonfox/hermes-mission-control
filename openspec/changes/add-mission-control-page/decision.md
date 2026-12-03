@@ -1,0 +1,53 @@
+# Decision record: add-mission-control-page (Stage 1 joint review)
+
+Date: 2026-12-03. Participants: dev (coordinator) and the Orca review agent (worktree `mc-review`).
+
+## Reviewed baseline
+
+| Revision | What it was | Orca verdict |
+|---|---|---|
+| 3b90ce4 | First proposal | not reviewed (superseded) |
+| b71cc5f | Mason's decisions 1 to 6, conventions | not reviewed (spike table pending) |
+| bfce721 | Spike results S1 to S5 recorded | **revise**, 5 blocking findings, 14 non-blocking |
+| 5945f45 | Revised for the 5 blocking findings | **revise**, 2 of 5 still open (clarify polling not in the spec, `decision.md` missing), 3 small alignment items |
+| (this commit) | Clarify polling in spec, cron interval and minify wording aligned, this file | see "Final verdicts" |
+
+Dev's own verdict on bfce721 agreed with `revise`: the review findings were checked against the files and are real (a reply write with no allow-list entry, a spec that excluded review cards right after including them, bot obligations in a parser spec, and a read contract that did not cover clarify discovery).
+
+## Evidence and test plan
+
+- `openspec validate add-mission-control-page --strict` passes on this revision.
+- Spikes (design.md "Spike results"): S1 PASS in the Webapp at desktop width and iPhone width, with `ctx.rest` reaching the Python half; Hermes Desktop on a remote backend needs Install from Git, with the Desktop switch enabled once per browser/device. S2 PASS. S3 PASS for approvals, PARTIAL for clarify (no list method; polled via `session.resume` snapshots). S4 PARTIAL (path confirmed, real turn not sent). S5 PASS.
+- Build-level verification lives in tasks group 7, including a live comparison against `kanban.db`, `jobs.json`, `inbox.list`, a zero-model-call proof, a read-only proof, end-to-end actions (including a real approval and a reply on a throwaway cron job), degradation drills, and a clean-profile install covering a fresh phone browser and Hermes Desktop against a remote backend.
+
+## Key assumptions and tradeoffs
+
+- Hermes plugin conventions win over `dev/default-stack`: unified package, TypeScript with esbuild (as meshy), committed minified `desktop/plugin.js`, zero `hermes plugins validate` warnings.
+- Writes go through the public `hermes kanban` CLI, not core imports (a private core import is a validation warning).
+- Open assumption R4: Desktop-against-remote parity is not yet proven; task 7.6 tests it.
+- Open assumption R6: a one-time schedule counts as 24 hours or longer, and a delivery failure counts as a streak of one (so repeated delivery failures on a frequent job stay a quiet note; known gap, accepted).
+- Clarify prompts raised while no viewer was attached are found on the next poll, not instantly.
+- A reply on a card with no buttons is a comment only; the card stays blocked until Mason decides.
+
+## Spike plugin: config changes and reverts
+
+| Change | Revert | Verified |
+|---|---|---|
+| Installed throwaway plugin `mc-spike` in `~/.hermes/plugins/mc-spike` | `hermes -p default plugins remove mc-spike` | directory gone; `hermes plugins list` has no mc-spike |
+| One line `mc-spike` added to `plugins.enabled` in `~/.hermes/config.yaml` | `hermes -p default plugins disable mc-spike` | `config.yaml` sha256 equals the recorded original (`6d35161b...e137a`), no diff |
+| Desktop copy created at `~/.hermes/desktop-plugins/mc-spike` (by the gateway) | deleted its two files and the directory | `desktop-plugins` now holds only `plan-usage` |
+
+No service was restarted. Spike report files are in the dev profile scratch directory only.
+
+## Final verdicts
+
+- Dev: see disposition.
+- Orca: recorded in the commit that follows this one if it differs from the disposition below.
+
+## Disposition
+
+**proceed**, once Orca confirms the final revision. If Orca's last verdict is not `proceed`, this file is amended with the remaining finding and the disposition becomes `revise`.
+
+## Remaining calls for Mason
+
+None blocking. Two things to know: Hermes Desktop on a remote backend needs a separate Install from Git step (documented in the README task), and rolling out the ask block to the bots is owned by default and is not part of this build.
