@@ -70,7 +70,16 @@ for (const name of ['busy', 'healthy', 'degraded', 'frame1', 'frame3', 'live-fal
     assert.ok(summary.value, 'summary is recognised')
     assert.equal(summary.dropped, 0)
     assert.equal(summary.value.kanban.ok, true)
-    if (name !== 'degraded') assert.equal(guardStateResponse(s.state).dropped, 0)
+    const state = guardStateResponse(s.state)
+    if (name === 'degraded') {
+      assert.equal(state.value.ok, false)
+      assert.equal(state.value.label, 'saved state unreadable')
+    } else {
+      assert.equal(state.dropped, 0)
+      assert.equal(state.value.ok, true)
+      // Every healthy scenario's last visit is 07:02 on the fixed day (NOW is 11:30).
+      assert.equal(state.value.state.last_visit_at, Math.floor(new Date(2026, 11, 3, 7, 2).getTime() / 1000))
+    }
     for (const c of summary.value.kanban.cards) assert.equal(typeof c.open_parents, 'number')
   })
 }
