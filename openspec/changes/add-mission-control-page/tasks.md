@@ -4,19 +4,19 @@ Product code is not started. Apply happens only after the joint decision in `dec
 
 ## 1. Spikes that retire the SDK unknowns (results in `design.md` "Spike results")
 
-- [ ] 1.1 S1: unified-package page route + nav entry in the browser Webapp (and phone width), `ctx.rest` reaching the Python half
-- [ ] 1.2 S2: profile reach: `host.profileRoutes()` / `host.requestProfile()` / `profile` parameter, `inbox.list` per profile
-- [ ] 1.3 S3: pending approvals/clarify discovery across profiles (R1)
-- [ ] 1.4 S4: replying into a finished inbox run (R2)
+- [x] 1.1 S1: unified-package page route + nav entry in the browser Webapp (and phone width), `ctx.rest` reaching the Python half
+- [x] 1.2 S2: profile reach: `host.profileRoutes()` / `host.requestProfile()` / `profile` parameter, `inbox.list` per profile
+- [x] 1.3 S3: pending approvals/clarify discovery across profiles (R1)
+- [x] 1.4 S4: replying into a finished inbox run (R2)
 - [x] 1.5 S5: core kanban write path for unblock + comment, accept review, request changes (R5); read-only connection
-- [ ] 1.6 Record findings in `design.md`; revise specs where a spike contradicted them (done: kanban read-only connection, plugin-host isolation, Webapp vs legacy dashboard, CLI write path, validate warnings)
+- [x] 1.6 Record findings in `design.md`; revise specs where a spike contradicted them (done: kanban read-only connection, plugin-host isolation, Webapp vs legacy dashboard, CLI write path, validate warnings)
 
 ## 2. Repository and tooling (Hermes unified-package layout; see "Hermes plugin conventions")
 
 - [ ] 2.1 `plugin.yaml` (`requires_hermes: ">=0.22.0"`, no tools/hooks), `__init__.py` no-op `register`, `dashboard/manifest.json` (hidden tab, `entry`, `api`), `dashboard/dist/index.js` placeholder
 - [ ] 2.2 npm project with `package-lock.json`, TypeScript strict, local `sdk.d.ts`, esbuild script with the exact externals (`@hermes/plugin-sdk`, `react`, `react/jsx-runtime`) emitting `desktop/plugin.js` (committed, not minified), Biome, Node test runner, pytest
 - [ ] 2.3 GitHub Actions: `npm ci`, `biome ci`, `tsc --noEmit`, Node tests, pytest, bundle-size check, **committed bundle equals fresh build**, `hermes plugins validate . --install-deps` (zero failures, zero warnings), `openspec validate`
-- [ ] 2.4 README: install (Git URL and `hermes://plugin/install` link), enabling both halves, the ask-block format, known limits (default board only; Webapp/Desktop only)
+- [ ] 2.4 README: install (Git URL and `hermes://plugin/install` link), enabling both halves (enable Desktop once per browser/device; Hermes Desktop on a remote backend needs Install from Git with the Desktop target checked), the ask-block format, known limits (default board only; Webapp/Desktop only)
 
 ## 3. Pure core (TypeScript, fully unit tested)
 
@@ -60,7 +60,7 @@ Product code is not started. Apply happens only after the joint decision in `dec
 - [ ] 7.3 Zero model calls and read-only proof (counted provider requests; 0444 test)
 - [ ] 7.4 End-to-end actions: note + approve, option choice, review accept, approval allow, report reply (on a throwaway cron job), undo cancel, snooze visible on a second device
 - [ ] 7.5 Degradation drills: profile gateway down, missing `jobs.json`, corrupt `state.json`, free-text block reason
-- [ ] 7.6 Install from the public repo on a clean profile; enable both halves; no error toast; `hermes plugins validate` zero warnings
+- [ ] 7.6 Install from the public repo on a clean profile; enable both halves; also a fresh phone browser and Hermes Desktop against a remote backend; no error toast; `hermes plugins validate` zero warnings
 
 ## 8. Release
 
