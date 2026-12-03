@@ -25,6 +25,7 @@ export function card(over: Partial<NeedsYouCard> = {}): NeedsYouCard {
     reason: 'Something to decide.',
     review_summary_full: null,
     session_id: null,
+    open_parents: 0,
     ...over
   }
 }

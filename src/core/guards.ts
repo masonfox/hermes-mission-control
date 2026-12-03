@@ -88,7 +88,9 @@ export function guardNeedsYouCard(v: unknown): NeedsYouCard | null {
     since: v.since,
     reason: strOrNull(v.reason),
     review_summary_full: strOrNull(v.review_summary_full),
-    session_id: strOrNull(v.session_id)
+    session_id: strOrNull(v.session_id),
+    // Additive field: an older backend omits it (treated as 0, i.e. a resume predicts ready).
+    open_parents: isNum(v.open_parents) && v.open_parents > 0 ? Math.floor(v.open_parents) : 0
   }
 }
 

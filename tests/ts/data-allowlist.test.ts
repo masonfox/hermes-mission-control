@@ -353,6 +353,16 @@ test('each write function calls exactly its one allow-listed method', async () =
     name: 'POST /cards/t_1/review',
     params: { event_id: 5, action: 'accept' }
   })
+  await only(() => a.resumeCard('t_1', { event_id: 4, text: 'go' }), {
+    kind: 'rest',
+    name: 'POST /cards/t_1/resume',
+    params: { event_id: 4, text: 'go' }
+  })
+  await only(() => a.resumeCard('t_1', { event_id: 4 }), {
+    kind: 'rest',
+    name: 'POST /cards/t_1/resume',
+    params: { event_id: 4 }
+  })
   // prompt.submit is refused (no call) while the run is still going or text is empty.
   f.calls.length = 0
   await assert.rejects(a.submitReply('default', { session_id: 'r1', running: true }, 'x', 'u'))
@@ -362,6 +372,32 @@ test('each write function calls exactly its one allow-listed method', async () =
   await a.setRead('ops', 'r1', true)
   assert.equal(typeof f.calls[0]?.route, 'object')
   assert.deepEqual([...WRITE_METHODS].sort(), ['approval.respond', 'inbox.read', 'prompt.submit'])
+})
+
+/** Every write the plugin may cause (mission-control-data-access "Allow-listed write actions only"). */
+const ALLOWED_WRITES = [
+  'answerCard',
+  'putState',
+  'replyCard',
+  'respondApproval',
+  'resumeCard',
+  'reviewCard',
+  'setRead',
+  'submitReply'
+]
+const ALLOWED_CARD_ROUTES = ['answer', 'reply', 'resume', 'review']
+
+test('no write outside the allow-list: the action set and the card routes are exactly the listed ones', () => {
+  const f = fakes()
+  const a = createActions({ host: f.host, rest: f.rest, routeFor: r => r })
+  assert.deepEqual(Object.keys(a).sort(), ALLOWED_WRITES)
+  const src = readFileSync('src/data/actions.ts', 'utf8')
+  const routes = [...src.matchAll(/card\(id, '([a-z-]+)'\)/g)].map(m => m[1]).sort()
+  assert.deepEqual(routes, ALLOWED_CARD_ROUTES)
+  // complete, archive and block are never reachable from the page.
+  for (const verb of ['complete', 'archive', 'block', 'delete']) {
+    assert.ok(!routes.includes(verb), verb)
+  }
 })
 
 test('the data layer and UI never name a forbidden gateway method or the raw bridge', () => {

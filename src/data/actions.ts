@@ -25,6 +25,18 @@ export interface ReviewBody {
   note?: string
 }
 
+/** Send & resume (text) or Resume without reply (no text): comment once since the block event, then unblock. */
+export interface ResumeBody {
+  event_id: number | null
+  text?: string
+}
+
+/** What POST /cards/{id}/resume returns: the card status after the unblock (ready, or todo with open parents). */
+export interface ResumeResult {
+  ok: boolean
+  card?: { id: string; status: string }
+}
+
 export const WRITE_METHODS = Object.freeze(['approval.respond', 'inbox.read', 'prompt.submit'] as const)
 
 const FOREGROUND = { spawnPriority: 'foreground' } as const
@@ -45,6 +57,7 @@ export interface Actions {
   answerCard: (cardId: string, body: AnswerBody) => Promise<unknown>
   replyCard: (cardId: string, body: { event_id: number | null; text: string }) => Promise<unknown>
   reviewCard: (cardId: string, body: ReviewBody) => Promise<unknown>
+  resumeCard: (cardId: string, body: ResumeBody) => Promise<ResumeResult>
 }
 
 export function createActions(opts: { host: HostLike; rest: RestLike; routeFor: (profile: Route) => Route }): Actions {
@@ -76,6 +89,7 @@ export function createActions(opts: { host: HostLike; rest: RestLike; routeFor: 
     putState: op => rest<StateResponse>('/state', { method: 'PUT', body: op }),
     answerCard: (id, body) => rest(card(id, 'answer'), { method: 'POST', body }),
     replyCard: (id, body) => rest(card(id, 'reply'), { method: 'POST', body }),
-    reviewCard: (id, body) => rest(card(id, 'review'), { method: 'POST', body })
+    reviewCard: (id, body) => rest(card(id, 'review'), { method: 'POST', body }),
+    resumeCard: (id, body) => rest<ResumeResult>(card(id, 'resume'), { method: 'POST', body })
   }
 }

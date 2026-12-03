@@ -57,6 +57,8 @@ export interface NeedsYouCard {
   reason: string | null
   review_summary_full: string | null
   session_id: string | null
+  /** Parent cards not done (contract v1, additive): >0 means a resume returns the card to todo. 0 when absent. */
+  open_parents: number
 }
 
 export interface ActiveCard {
