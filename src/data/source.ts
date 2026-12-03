@@ -122,6 +122,7 @@ export function createDataSource(opts: {
     const sessions = activeG?.value ?? []
     if (active.status === 'rejected') errors.push(`session.active_list: ${errorText(active.reason)}`)
     else if (activeG?.invalid) errors.push('session.active_list: invalid response')
+    else if ((activeG?.dropped ?? 0) > 0) errors.push(`session.active_list: ${activeG?.dropped} invalid items`)
 
     const waiting: WaitingSession[] = await Promise.all(
       sessions
@@ -135,7 +136,8 @@ export function createDataSource(opts: {
             )
             if (g.invalid) errors.push('approval.pending: invalid response')
             else if (g.dropped > 0) errors.push(`approval.pending: ${g.dropped} invalid items`)
-            approvals = g.invalid ? null : g.value
+            // A nonempty list with no usable row does not establish that there are no approvals.
+            approvals = g.invalid || (g.value.length === 0 && g.dropped > 0) ? null : g.value
           } catch (e) {
             errors.push(`approval.pending: ${errorText(e)}`)
             approvals = null

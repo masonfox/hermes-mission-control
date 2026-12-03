@@ -165,11 +165,12 @@ test('inbox.list items get the profile and keep the contract fields', () => {
   })
 })
 
-test('session.active_list rows keep known statuses only', () => {
+test('session.active_list rows keep known statuses only; only malformed rows count as dropped', () => {
   const r = guardActiveList({
     sessions: [
       { id: 'a', title: 'Chat', source: 'desktop', status: 'waiting', last_active: 5, started_at: 1, message_count: 3 },
       { id: 'b', status: 'sleeping' },
+      { id: 42, status: 'waiting' },
       { id: 'c', status: 'idle', title: null, model: 'x' }
     ]
   })

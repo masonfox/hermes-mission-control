@@ -543,3 +543,54 @@ test('the real plugin entry points (background badge refresh, events, page mount
   assert.ok(!run.calls.some(c => c.kind === 'rest' && !c.name.startsWith('GET ')), 'a REST write happened')
   page.unmount()
 })
+
+test('dropped session rows are a gap; a wholly dropped approval list stays unknown (no fabricated Clarify)', async () => {
+  let now = NOW_S * 1000
+  let mode: 'ok' | 'bad' = 'ok'
+  const f = fakes()
+  const base = f.host.requestProfile
+  f.host.requestProfile = (route, method, params, timeout, options) => {
+    const p = typeof route === 'string' ? route : route.profile
+    if (mode === 'bad' && p === 'ops' && method === 'session.active_list') {
+      return Promise.resolve({ sessions: [{ id: 42, status: 'waiting' }] } as never)
+    }
+    if (mode === 'bad' && p === 'default' && method === 'session.active_list') {
+      return Promise.resolve({ sessions: [{ id: 'default_s', status: 'sleeping' }] } as never)
+    }
+    if (mode === 'bad' && p === 'dev' && method === 'approval.pending') {
+      return Promise.resolve({ approvals: [{}] } as never)
+    }
+    if (mode === 'bad' && p === 'librarian' && method === 'approval.pending') {
+      return base(route, method, params, timeout, options).then(
+        r => ({ approvals: [...(r as { approvals: unknown[] }).approvals, {}] }) as never
+      )
+    }
+    return base(route, method, params, timeout, options)
+  }
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => now })
+  await ds.loadGateway()
+  mode = 'bad'
+  now += 120_000
+  const gateway = await ds.loadGateway()
+  const by = (p: string) => gateway.profiles.find(x => x.profile === p)
+  // A malformed session row is a gap with the older last-good time, not a healthy empty waiting list.
+  assert.equal(by('ops')?.ok, false)
+  assert.equal(by('ops')?.lastGoodAt, NOW_S)
+  // A nonempty approval list with no usable row: unknown, never a confirmed empty list.
+  assert.equal(by('dev')?.ok, false)
+  assert.equal(by('dev')?.waiting[0]?.approvals, null)
+  // A partial drop keeps the valid approval.
+  assert.equal(by('librarian')?.ok, false)
+  assert.equal(by('librarian')?.waiting[0]?.approvals?.length, 1)
+  // An unsupported status is not malformed: still healthy.
+  assert.equal(by('default')?.ok, true)
+  const m = buildPage({
+    now: NOW_S + 120,
+    summary: null,
+    state: null,
+    gateway,
+    lastVisitAt: null,
+    filter: { bot: null, query: '' }
+  })
+  assert.ok(!m.needsYou.some(i => i.bot === 'dev'))
+})
