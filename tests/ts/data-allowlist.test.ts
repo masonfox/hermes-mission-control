@@ -8,6 +8,7 @@ import { createActions, WRITE_METHODS } from '../../src/data/actions.ts'
 import type { HostLike, RestLike, Route } from '../../src/data/host.ts'
 import { createDataSource, FALLBACK_PROFILES, READ_METHODS } from '../../src/data/source.ts'
 import { readJson } from './helpers.ts'
+import { runPlugin } from './plugin-run.ts'
 
 interface Call {
   kind: 'rpc' | 'rest'
@@ -510,4 +511,35 @@ test('malformed gateway responses and failed approval lookups are gaps, never he
   assert.ok(m.reports.some(r => r.bot === 'librarian'))
   assert.ok(m.reportsGaps.some(g => g.startsWith("Can't reach ops")))
   assert.doesNotMatch(m.headline, /^Nothing needs you/)
+})
+
+test('the real plugin entry points (background badge refresh, events, page mount and refetch) read only the allow-list', async () => {
+  const f = fakes()
+  const run = await runPlugin({
+    requestProfile: (route, method, params) => f.host.requestProfile(route as Route, method, params),
+    rest: (path, o) => f.rest(path, o),
+    profileRoutes: async () => ((await f.host.profileRoutes?.()) ?? []) as unknown[]
+  })
+  // Closed page: the first and a later background refresh.
+  await run.advance(2_000)
+  await run.advance(60_000)
+  // Open the page (its own queries), then gateway events and explicit refetches of every query.
+  const page = run.mountPage()
+  await run.flush()
+  for (const type of ['sessions.changed', 'approval.request', 'clarify.request', 'cron.changed']) {
+    run.emit(type, { session_id: 'ops_w1', payload: {} })
+  }
+  await run.advance(3_000)
+  for (let i = 0; i < 5; i++) {
+    await run.queryClient.invalidateQueries()
+    await run.flush()
+  }
+  assert.ok(run.R.allNodes(page.tree()).length > 0)
+  const names = new Set(run.calls.map(c => c.name))
+  for (const n of ['GET /summary', 'GET /state', 'inbox.list', 'session.active_list', 'approval.pending'])
+    assert.ok(names.has(n), `never read ${n}`)
+  for (const n of names) assert.ok(READ_SET.has(n), `unexpected call while mounting/refreshing: ${n}`)
+  for (const c of run.calls) assert.doesNotMatch(c.name, MODELISH, c.name)
+  assert.ok(!run.calls.some(c => c.kind === 'rest' && !c.name.startsWith('GET ')), 'a REST write happened')
+  page.unmount()
 })
