@@ -1,5 +1,7 @@
 // Shared helpers for the visual-check scripts (render-frames, capture, contrast).
 // Finds a Chromium without downloading anything: PLAYWRIGHT_CHROMIUM_PATH, else the Playwright browser cache.
+// Chromium runs with its sandbox on. MC_VISUAL_NO_SANDBOX=1 turns it off, only for hosts that cannot run the
+// sandbox (e.g. some containers or root on Linux).
 
 import { existsSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -67,6 +69,7 @@ export async function launch() {
   return chromium.launch({
     executablePath: findChromium(),
     headless: true,
+    chromiumSandbox: process.env.MC_VISUAL_NO_SANDBOX !== '1',
     args: ['--font-render-hinting=none', '--disable-lcd-text', '--force-color-profile=srgb', '--hide-scrollbars']
   })
 }
