@@ -26,6 +26,12 @@ kr = load("kanban_read")
 SIDE_FILES = {"kanban.db-wal", "kanban.db-shm"}
 # open mode -> new files a reader may leave behind (WAL absent at the start)
 ALLOWED_NEW = {"ro": SIDE_FILES, "query_only": SIDE_FILES, "immutable": set()}
+# The writable ``query_only`` fallback needs checkpoint-on-close control (absent on Python 3.11); tests that need
+# a real ``query_only`` connection are skipped without it, and the fail-closed path is covered by simulation below.
+HAS_CKPT_CONTROL = hasattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE") and hasattr(sqlite3.Connection, "setconfig")
+needs_ckpt_control = pytest.mark.skipif(not HAS_CKPT_CONTROL,
+                                        reason="sqlite3 cannot disable checkpoint-on-close (Python 3.11): "
+                                               "the query_only fallback is never opened")
 
 
 def _assert_new_files(root, before, after, mode):
@@ -151,6 +157,7 @@ def _macos_refusal(uri):
     raise sqlite3.OperationalError("unable to open database file")
 
 
+@needs_ckpt_control
 def test_query_only_fallback_refuses_writes(hermes_root, monkeypatch):
     """Simulate macOS: ``mode=ro`` refuses an idle WAL database; the fallback is a ``query_only`` connection."""
     monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
@@ -174,6 +181,7 @@ def test_query_only_fallback_refuses_writes(hermes_root, monkeypatch):
     assert set(os.listdir(hermes_root)) - {"kanban.db", "cron", "profiles"} <= SIDE_FILES
 
 
+@needs_ckpt_control
 def test_query_only_fallback_never_checkpoints_committed_wal_frames(hermes_root, monkeypatch, tmp_path):
     """A ``-wal`` with committed frames and no open connection: the fallback, as the last connection to close,
     would checkpoint them into the main file, so it is refused (a labeled gap) and nothing changes."""
@@ -281,6 +289,7 @@ def _wal_stat_raising(monkeypatch, error):
     monkeypatch.setattr(kr.Path, "exists", exists)
 
 
+@needs_ckpt_control
 def test_wal_removed_during_the_fallback_preflight_is_treated_as_absent(hermes_root, monkeypatch):
     monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
     _no_side_files(hermes_root)
@@ -289,6 +298,7 @@ def test_wal_removed_during_the_fallback_preflight_is_treated_as_absent(hermes_r
     assert kanban["ok"] is True and kanban["open_mode"] == "query_only"
 
 
+@needs_ckpt_control
 def test_wal_stat_failure_during_the_fallback_preflight_is_a_labeled_gap(hermes_root, monkeypatch):
     monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
     _no_side_files(hermes_root)
@@ -322,6 +332,30 @@ def test_no_writable_fallback_without_checkpoint_on_close_control(hermes_root, m
     (hermes_root / "kanban.db-wal").write_bytes(b"")
     kanban = reads.build_summary(NOW)["kanban"]
     assert kanban["ok"] is False and kanban["open_mode"] is None and "WAL" in kanban["error"]
+
+
+@pytest.mark.parametrize("wal", [None, "empty", "frames"])
+@pytest.mark.parametrize("writable_dir", [True, False])
+def test_fail_closed_without_checkpoint_on_close_control(hermes_root, monkeypatch, wal, writable_dir):
+    """Runs on every Python: with checkpoint control removed (as on 3.11), a writable directory is always a gap
+    and nothing changes; a read-only directory uses ``immutable=1`` only when no ``-wal`` exists."""
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    monkeypatch.delattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE", raising=False)
+    monkeypatch.setattr(kr, "_dir_writable", lambda directory: writable_dir)
+    db = hermes_root / "kanban.db"
+    wal_path = hermes_root / "kanban.db-wal"
+    _no_side_files(hermes_root)
+    if wal is not None:
+        wal_path.write_bytes(b"" if wal == "empty" else b"WAL frame bytes" * 4)
+    before = _snapshot(hermes_root)
+    kanban = reads.build_summary(NOW)["kanban"]
+    if not writable_dir and wal is None:
+        assert kanban["ok"] is True and kanban["open_mode"] == "immutable"
+    else:
+        assert kanban["ok"] is False and kanban["open_mode"] is None and kanban["cards"] == []
+        assert ("writable directory" if writable_dir else "WAL") in kanban["error"]
+    after = _snapshot(hermes_root)
+    assert after == before and after["kanban.db"] == (_sha(db), os.stat(db).st_mtime_ns)
 
 
 def test_snapshot_sees_new_empty_directories(hermes_root):
