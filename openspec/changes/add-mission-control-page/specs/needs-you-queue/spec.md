@@ -6,7 +6,7 @@ The Needs you section: the decision-ready queue of items that are waiting specif
 ## ADDED Requirements
 
 ### Requirement: Inclusion rule
-An item SHALL appear in Needs you if and only if it is: a card in blocked status whose block kind is needs_input, capability, or absent (all of these wait on a person); a card in review status; a pending approval or clarify prompt; or a failed job at the failure threshold. Every other card MUST NOT appear, including dependency, transient, and scheduled waits and any card not in blocked status.
+An item SHALL appear in Needs you if and only if it is: a card in blocked status whose block kind is needs_input, capability, or absent (all of these wait on a person); a card in review status; a pending approval or clarify prompt; or a failed job at the failure threshold. Every other card MUST NOT appear, including dependency, transient, and scheduled waits and any card that is neither blocked nor in review.
 
 #### Scenario: Needs-input card
 - **WHEN** a card is blocked with kind needs_input
@@ -66,7 +66,15 @@ When a Decision carries two or more options, the item SHALL show one button per 
 - **THEN** it shows the reason text, a reply box, and "Open thread", and no decision buttons
 
 ### Requirement: Reply box and note gating
-The reply box SHALL start empty with only the placeholder "Reply to <bot>…". "Approve with note" SHALL be disabled until the box contains non-whitespace text, and the interface SHALL say so (helper text "Type a note to enable"). A Send action SHALL appear only once text is typed and sends the text as a reply without deciding. Typed text SHALL be attached to whichever option is chosen.
+The reply box SHALL start empty with only the placeholder "Reply to <bot>…". "Approve with note" SHALL be disabled until the box contains non-whitespace text, and the interface SHALL say so (helper text "Type a note to enable"). A Send action SHALL appear only once text is typed, and typed text SHALL be attached to whichever option is chosen.
+
+#### Scenario: Send on a card with no buttons
+- **WHEN** Mason types text on a fallback card and presses Send
+- **THEN** it is added as a comment, and the card is neither decided nor unblocked
+
+#### Scenario: Either/or decision
+- **WHEN** the ask is not yes/no
+- **THEN** the note is attached to the chosen option, and "Approve with note" appears only for a yes/no ask
 
 #### Scenario: Empty box
 - **WHEN** a decision is expanded and nothing has been typed
@@ -85,7 +93,7 @@ A decision or review action SHALL be held for 10 seconds before it is sent, with
 
 #### Scenario: Page closed during the window
 - **WHEN** Mason leaves the page during the 10 seconds
-- **THEN** the pending action is sent once at the end of the window or cancelled by an explicit undo, never duplicated
+- **THEN** the pending action is sent immediately (leaving the page flushes it) unless Mason pressed undo first, and is never duplicated
 
 ### Requirement: Snooze
 Mason SHALL be able to snooze a Needs-you item until later today, tomorrow, or next week. Snooze SHALL hide the item and remove it from the headline and badge counts until the time passes, and SHALL NOT change the card or session. The snooze SHALL be stored server-side in the plugin's own state file (see `mission-control-data-access`), so every device sees the same snoozes.
@@ -125,7 +133,7 @@ Nobody retries a failed run: the scheduler runs the job again at its next time. 
 - **THEN** it is classified as a failure streak of one
 
 ### Requirement: Run interval of a job
-The run interval used by the failure threshold SHALL come from the job's schedule: the length of an interval schedule, the gap between the next two fire times of a cron schedule, and 24 hours or longer for a one-time schedule.
+The run interval used by the failure threshold SHALL come from the job's schedule: the length of an interval schedule, the gap between the two fire times that follow the job's last run (or its creation time when it has never run), computed by a pure function that takes `now` as an argument, and 24 hours or longer for a one-time schedule.
 
 #### Scenario: Interval schedule
 - **WHEN** a job runs every 240 minutes

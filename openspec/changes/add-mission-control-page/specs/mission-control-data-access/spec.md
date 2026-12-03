@@ -6,7 +6,7 @@ How Mission Control obtains its data and performs actions: the sources and calls
 ## ADDED Requirements
 
 ### Requirement: Permitted read sources
-The page SHALL read only from: the shared kanban database (tasks, links, events, runs), each profile's scheduled-job state file, and per-profile gateway calls `inbox.list`, `approval.pending`, `session.active_list`, and session listing, plus the plugin's own small state file (next requirement). Page data (cards, reports, jobs, approvals) SHALL NOT be copied into any database or file of the plugin.
+The page SHALL read only from: the shared kanban database (tasks, links, events, runs), each profile's scheduled-job state file, and per-profile gateway calls `inbox.list`, `approval.pending`, `session.active_list`, session listing, and `session.resume` with `omit_messages` (snapshot reads), plus the plugin's own small state file. Page data (cards, reports, jobs, approvals) SHALL NOT be copied into any database or file of the plugin.
 
 #### Scenario: Data inventory
 - **WHEN** the plugin is reviewed
@@ -31,7 +31,7 @@ The state file SHALL be written only by the backend's state route, one allow-lis
 - **THEN** the page renders with no snoozes or archives, labels "saved state unreadable", and a later write replaces it with valid content
 
 ### Requirement: Read paths cannot write
-Every read path SHALL open the kanban database through a read-only connection (SQLite `mode=ro`), SHALL read job-state files without locking or rewriting them, and SHALL use only list or get gateway calls. A read request MUST NOT modify any file, row, session, or read state (the plugin's state file is written only by the allow-listed state route, never by a read).
+Every read path SHALL open the kanban database through a read-only connection (SQLite `mode=ro`), SHALL read job-state files without locking or rewriting them, and SHALL use only list, get, or snapshot-resume gateway calls. A read request MUST NOT modify any file, row, session, or read state (the plugin's state file is written only by the allow-listed state route, never by a read).
 
 #### Scenario: Read-only filesystem
 - **WHEN** the backend read routes run against a database file and job-state files made read-only
@@ -49,7 +49,19 @@ Rendering and refreshing the page MUST NOT invoke any language-model, embedding,
 - **THEN** the count is zero
 
 ### Requirement: Allow-listed write actions only
-The only writes the plugin MAY cause are: answer a blocked card (a decision comment plus unblock), accept or request changes on a review card, `approval.respond`, `clarify.respond`, `inbox.read` (mark read or unread), `prompt.submit` to continue a report, and the update of its own state file (snooze, archive, last-visit). Each SHALL be a user-initiated action.
+The only writes the plugin MAY cause are: answer a blocked card (decision comment plus unblock), reply to a blocked card (comment only), accept or request changes on a review card, `approval.respond`, `clarify.respond`, `inbox.read`, `prompt.submit` to continue a report, and the update of its own state file. Each SHALL be user-initiated, except the last-visit update.
+
+#### Scenario: Last-visit update
+- **WHEN** Mason leaves the page or the tab becomes hidden (visibilitychange, with pagehide as a backup)
+- **THEN** the last-visit time is sent, and if it never fires the previous baseline stays
+
+#### Scenario: Reply without deciding
+- **WHEN** Mason sends a reply on a blocked card
+- **THEN** only a comment is added and the card stays blocked
+
+#### Scenario: Snapshot reads
+- **WHEN** a pending clarify request or a report's full text is needed for the open item
+- **THEN** it is read through `session.resume` with `omit_messages`, because the list preview is 280 characters
 
 #### Scenario: Unlisted write
 - **WHEN** code attempts any other mutation

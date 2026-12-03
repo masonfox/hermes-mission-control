@@ -39,9 +39,10 @@ Product code is not started. Apply happens only after the joint decision in `dec
 
 ## 5. Python backend, write paths (allow-list)
 
+- [ ] 5.1b `POST /cards/{id}/reply`: comment only via `hermes kanban comment` (no unblock); the reply and the decision are separate calls so a retry after a failed unblock does not repeat the comment (the answer route sends comment then unblock and treats an existing identical `DECISION:` comment as done); verify the comment author shown on the card
 - [ ] 5.1 `POST /cards/{id}/answer`: stale-event conflict check, `hermes kanban comment` with the `DECISION:` text, `hermes kanban unblock` once (idempotent)
 - [ ] 5.2 `POST /cards/{id}/review`: accept via `hermes kanban complete`; request changes via `hermes kanban comment` then `hermes kanban reopen-review` (the human path; `request-changes` is the reviewer-run verb and does not apply to a card sitting in review)
-- [ ] 5.3 `PUT /state`: one allow-listed operation per call (snooze, unsnooze, archive, unarchive, set last-visit), schema-validated, lock + re-read + temp-file + fsync + `os.replace`
+- [ ] 5.3 `PUT /state`: one allow-listed operation per call (snooze, unsnooze, archive, unarchive, set last-visit), schema-validated, inter-process file lock (separate profile plugin hosts) + re-read + temp-file + fsync + `os.replace`; prune snoozes that expired and entries for cards that are done or gone so the size limit is never reached
 - [ ] 5.4 Test that unlisted mutating calls fail the suite; test interrupted-write and corrupt-file behavior
 
 ## 6. Desktop/web half
@@ -57,7 +58,7 @@ Product code is not started. Apply happens only after the joint decision in `dec
 
 - [ ] 7.1 Live comparison: page vs hand count from `kanban.db`, `jobs.json`, `inbox.list` at the same moment (recorded)
 - [ ] 7.2 Six-fix checklist with named tests or recorded visual checks, desktop and phone width
-- [ ] 7.3 Zero model calls and read-only proof (counted provider requests; 0444 test)
+- [ ] 7.3 Zero model calls and read-only proof (counted provider requests; 0444 test on a checkpointed copy or with `immutable=1`, asserting the main database file is unchanged, since WAL readers touch `-shm`)
 - [ ] 7.4 End-to-end actions: note + approve, option choice, review accept, approval allow, report reply (on a throwaway cron job), undo cancel, snooze visible on a second device
 - [ ] 7.5 Degradation drills: profile gateway down, missing `jobs.json`, corrupt `state.json`, free-text block reason
 - [ ] 7.6 Install from the public repo on a clean profile; enable both halves; also a fresh phone browser and Hermes Desktop against a remote backend; no error toast; `hermes plugins validate` zero warnings

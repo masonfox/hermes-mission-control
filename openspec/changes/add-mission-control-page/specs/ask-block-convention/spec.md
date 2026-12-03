@@ -6,7 +6,11 @@ A lightweight convention that lets a bot attach a structured question, options, 
 ## ADDED Requirements
 
 ### Requirement: Ask block format
-A bot blocking a card with kind needs_input SHALL begin the block reason with an ask block of labeled lines (a reason without one still works through the fallback below): `ASK:` (one-line question), optional `OPTIONS:` (options separated by ` | `, each `key=Label`), optional `RECOMMEND:` (an option key, or yes/no), optional `WHY:` (one sentence), then a blank line and free-text detail. Labels are case-insensitive and keys are lowercase kebab-case.
+The parser SHALL recognize an ask block at the start of a block reason on a card blocked with kind needs_input, capability, or no kind. The labeled lines are `ASK:`, optional `OPTIONS:`, optional `RECOMMEND:`, optional `WHY:`, then a blank line and free-text detail.
+
+#### Scenario: Label syntax
+- **WHEN** a reason uses `OPTIONS: key=Label | key=Label`, `RECOMMEND:` with an option key or yes/no, and `WHY:` with one sentence
+- **THEN** labels match case-insensitively, keys are lowercase kebab-case, and a reason without an ask block uses the free-text fallback
 
 #### Scenario: Either/or ask
 - **WHEN** the reason starts with `ASK: Merge or keep both editions?`, `OPTIONS: keep-both=Keep both, link as related | merge=Merge editions`, `RECOMMEND: keep-both`
@@ -41,9 +45,13 @@ When Mason chooses an option, the plugin SHALL add a comment on the card of the 
 - **WHEN** Mason chooses "Keep both" and types a note
 - **THEN** the card gets a comment `DECISION: keep-both (Keep both, link as related)` plus the note, and is unblocked once
 
-### Requirement: Bot adoption
-The format SHALL be documented in this repository as the parser contract. Rolling it out (writing it into the shared instructions each bot loads when blocking a card, and making bots read the latest `DECISION:` comment on resume) is owned by the chief of staff (default profile) and is outside this repository's tasks. Adoption MUST NOT require any change to the kanban schema or hermes-agent.
+### Requirement: Parser contract and adoption
+The format SHALL be documented in this repository as the parser contract, and an ask block with `ASK:` but neither `OPTIONS:` nor `RECOMMEND:` SHALL render as the question with the reply box (no buttons). Adoption MUST NOT require any change to the kanban schema or hermes-agent.
 
-#### Scenario: Bot resumes
-- **WHEN** a bot is respawned on an unblocked card with a `DECISION:` comment
+#### Scenario: Rollout ownership
+- **WHEN** bots need to write ask blocks and read the latest `DECISION:` comment on resume
+- **THEN** that rollout is owned by the chief of staff (default profile) and is outside this repository's tasks
+
+#### Scenario: Resume convention (informative, not tested here)
+- **WHEN** a bot is respawned on an unblocked card with a `DECISION:` comment (behavior owned and verified by the chief of staff, not by this repository)
 - **THEN** it acts on the chosen key without re-asking
