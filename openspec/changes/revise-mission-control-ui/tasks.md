@@ -8,19 +8,19 @@
   - the live fixture: keys a/b/c, the exact three labels from the spec, a recommended, rationale "Upload leaves 244…", why longer than 240 characters kept
   - every scenario in `specs/ask-block-convention`: out-of-sequence marker, gap, empty option, five letters, `A)` and `1.` styles, bare letter, `(B)`, letter with no option, "Approve it"
   - `decisionComment('a', label)` equal to the spec's live DECISION line
-- [ ] 1.4 Document the lettered form wherever the ask-block parser contract is documented (README "Ask block" section and `docs/contract.md`), with the rule text from proposal.md. Verify: the doc's rule matches the spec requirement text.
+- [x] 1.4 Document the lettered form wherever the ask-block parser contract is documented (README "Ask block" section and `docs/contract.md`), with the rule text from proposal.md. Verify: the doc's rule matches the spec requirement text.
 
 ## 2. Backend: resume route and open parents
 
-- [ ] 2.1 Add `open_parents` (count of parents not done, same query family as `_open_parent_children`) to each Needs-you card in `dashboard/kanban_read.py` / `reads.py`, and add the field to `docs/contract.md` and `src/core/types.ts`. Verify: pytest cases for no parents, one open parent plus one done parent (=1), and the read-only proofs in `test_readonly.py` still pass.
-- [ ] 2.2 Implement `actions.resume(task_id, body)` (design D2): body `{event_id, text?}`, the re-check, comment-once-since-event, then unblock, and the `_result` status. Add the `POST /cards/{card_id}/resume` route in `plugin_api.py`. Verify: `tests/py/test_actions.py` covers each case below against the fake CLI, and the real-CLI integration test on a temp board shows `ready`, and `todo` with an open parent.
+- [x] 2.1 Add `open_parents` (count of parents not done, same query family as `_open_parent_children`) to each Needs-you card in `dashboard/kanban_read.py` / `reads.py`, and add the field to `docs/contract.md` and `src/core/types.ts`. Verify: pytest cases for no parents, one open parent plus one done parent (=1), and the read-only proofs in `test_readonly.py` still pass.
+- [x] 2.2 Implement `actions.resume(task_id, body)` (design D2): body `{event_id, text?}`, the re-check, comment-once-since-event, then unblock, and the `_result` status. Add the `POST /cards/{card_id}/resume` route in `plugin_api.py`. Verify: `tests/py/test_actions.py` covers each case below against the fake CLI, and the real-CLI integration test on a temp board shows `ready`, and `todo` with an open parent.
   - with text, and without text
   - stale 409
   - comment fails (no unblock run)
   - unblock fails (502 `step: unblock`, comment present)
   - retry after a failed unblock (no second comment)
   - invalid bodies (extra key, NUL, too long, non-int event_id)
-- [ ] 2.3 Update the static and route tests (`test_static.py`, `test_routes.py`) so `resume` is an allowed POST that reaches only `comment`/`unblock` and no GET reaches it. Update `docs/contract.md` with the route table row and error shapes. Verify: pytest is green and the contract row matches the implementation.
+- [x] 2.3 Update the static and route tests (`test_static.py`, `test_routes.py`) so `resume` is an allowed POST that reaches only `comment`/`unblock` and no GET reaches it. Update `docs/contract.md` with the route table row and error shapes. Verify: pytest is green and the contract row matches the implementation.
 
 ## 3. Core: actions, view-model and chips
 

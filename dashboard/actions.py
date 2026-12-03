@@ -197,6 +197,18 @@ def reply(task_id: str, body) -> dict:
     return _result(task_id)
 
 
+def resume(task_id: str, body) -> dict:
+    """Send & resume (``text``) or Resume without reply (no or empty ``text``): the optional comment, then
+    ``unblock``. A retry after a failed unblock finds the identical comment since the block event and skips it."""
+    body = _check_body(body, {"event_id", "text"}, {"event_id"})
+    text = _text(body.get("text"), "text")
+    check = _check(task_id, "blocked", body["event_id"], (text,) if text else ())
+    if text and not check["existing"][text]:
+        _comment(task_id, text)
+    _step("unblock", "unblock", task_id)
+    return _result(task_id)
+
+
 def review(task_id: str, body) -> dict:
     body = _check_body(body, {"event_id", "action", "note"}, {"event_id", "action"})
     action = body["action"]

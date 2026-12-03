@@ -224,13 +224,15 @@ def _recent_done(conn: sqlite3.Connection, since: int) -> list[dict]:
         offset += RECENT_DONE_MAX
 
 
-def _open_parent_children(conn: sqlite3.Connection) -> set[str]:
+def _open_parent_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    """``{child id: number of its parents that are not finished}`` (done or archived parents, and links to a
+    missing parent, do not count). A child is gated exactly when it is a key here."""
     if not _columns(conn, "task_links"):
-        return set()
+        return {}
     rows = conn.execute(
-        "SELECT l.child_id FROM task_links l LEFT JOIN tasks p ON p.id = l.parent_id "
-        "WHERE p.id IS NOT NULL AND p.status NOT IN ('done', 'archived')")
-    return {r[0] for r in rows}
+        "SELECT l.child_id, COUNT(*) FROM task_links l LEFT JOIN tasks p ON p.id = l.parent_id "
+        "WHERE p.id IS NOT NULL AND p.status NOT IN ('done', 'archived') GROUP BY l.child_id")
+    return {r[0]: r[1] for r in rows}
 
 
 def latest_event(conn: sqlite3.Connection, task_id: str, kinds: tuple[str, ...]) -> dict | None:
@@ -329,7 +331,7 @@ def bucket_of(task: dict, open_parent: bool) -> str | None:
     return None
 
 
-def _needs_you_card(conn: sqlite3.Connection, task: dict) -> dict:
+def _needs_you_card(conn: sqlite3.Connection, task: dict, open_parents: int = 0) -> dict:
     created = _int_or_none(task.get("created_at"))
     if task["status"] == "blocked":
         event = latest_block_event(conn, task["id"])
@@ -357,6 +359,7 @@ def _needs_you_card(conn: sqlite3.Connection, task: dict) -> dict:
         "reason": reason,
         "review_summary_full": full,
         "session_id": session or _run_session(conn, task["id"]),
+        "open_parents": open_parents,
     }
 
 
@@ -382,7 +385,7 @@ def read_board(conn: sqlite3.Connection, now: int) -> dict:
 
 def _read_board(conn: sqlite3.Connection, now: int) -> dict:
     tasks = _tasks(conn)
-    gated = _open_parent_children(conn)
+    gated = _open_parent_counts(conn)
     totals = dict.fromkeys(BUCKETS, 0)
     bots: dict[str, dict] = {}
     cards: list[dict] = []
@@ -405,7 +408,7 @@ def _read_board(conn: sqlite3.Connection, now: int) -> dict:
             entry = bots.setdefault(bot, {**dict.fromkeys(BUCKETS, 0), "active": []})
             entry[bucket] += 1
         if bucket in ("blocked_person", "review"):
-            cards.append(_needs_you_card(conn, task))
+            cards.append(_needs_you_card(conn, task, gated.get(task["id"], 0)))
         elif bucket in ("running", "ready") and bot is not None:
             since = (_int_or_none(task.get("started_at")) if bucket == "running" else None) \
                 or event_times.get(task["id"]) or _int_or_none(task.get("created_at")) or 0

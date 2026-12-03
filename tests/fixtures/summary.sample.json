@@ -16,7 +16,8 @@
         "since": 1795731600,
         "reason": "ASK: Merge or keep both editions?\nOPTIONS: keep-both=Keep both, link as related | merge=Merge editions\nRECOMMEND: keep-both\nWHY: The Essential Kierkegaard is an anthology containing Fear and Trembling.\n\nTwo records share an ISBN prefix.",
         "review_summary_full": null,
-        "session_id": null
+        "session_id": null,
+        "open_parents": 0
       },
       {
         "id": "t_7a9e0b11",
@@ -28,7 +29,8 @@
         "since": 1795904400,
         "reason": "Preview done, nothing merged. Awaiting Mason's approval per group.",
         "review_summary_full": null,
-        "session_id": "20261129_090000_aa11"
+        "session_id": "20261129_090000_aa11",
+        "open_parents": 0
       },
       {
         "id": "t_5c1d2e30",
@@ -40,7 +42,8 @@
         "since": 1795990800,
         "reason": "Need Mason to grant snapshot access on the NAS.",
         "review_summary_full": null,
-        "session_id": null
+        "session_id": null,
+        "open_parents": 0
       },
       {
         "id": "t_4a4b4c4d",
@@ -52,7 +55,8 @@
         "since": 1796073600,
         "reason": "RECOMMEND: accept",
         "review_summary_full": "RECOMMEND: accept\nAdded GET /health; 12 tests pass.",
-        "session_id": null
+        "session_id": null,
+        "open_parents": 0
       },
       {
         "id": "t_9f8e7d6c",
@@ -64,7 +68,8 @@
         "since": 1796073600,
         "reason": "worker crashed 3 times",
         "review_summary_full": null,
-        "session_id": "20261201_070000_bb22"
+        "session_id": "20261201_070000_bb22",
+        "open_parents": 0
       }
     ],
     "bots": {

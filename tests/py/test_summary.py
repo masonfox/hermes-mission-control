@@ -91,6 +91,48 @@ def test_event_ids_are_the_latest_block_and_review_events(summary, hermes_root):
     assert cards["t_4a4b4c4d"]["event_id"] == review
 
 
+def test_open_parents_default_to_zero(summary):
+    """No Needs-you card on the fixture board has a parent link (t_3b3fb006 is a parent, not a child)."""
+    cards = summary()["kanban"]["cards"]
+    assert cards and all(c["open_parents"] == 0 for c in cards)
+
+
+def test_open_parents_count_only_unfinished_parents(summary, hermes_root):
+    """One todo parent + one done parent = 1; an archived parent and a link to a missing card do not count."""
+    conn = sqlite3.connect(hermes_root / "kanban.db")
+    conn.executemany("INSERT INTO task_links (parent_id, child_id) VALUES (?, ?)", [
+        ("t_0c0d0e0f", "t_7a9e0b11"),  # todo
+        ("t_5e6f7a8b", "t_7a9e0b11"),  # done
+        ("t_dead0001", "t_7a9e0b11"),  # archived
+        ("t_gone0000", "t_7a9e0b11"),  # missing
+        ("t_8e41c2a0", "t_4a4b4c4d"),  # running parent of the review card
+        ("t_c0ffee00", "t_4a4b4c4d"),  # triage
+    ])
+    conn.commit()
+    conn.close()
+    kanban = summary()["kanban"]
+    counts = {c["id"]: c["open_parents"] for c in kanban["cards"]}
+    assert counts == {"t_3b3fb006": 0, "t_7a9e0b11": 1, "t_5c1d2e30": 0, "t_4a4b4c4d": 2, "t_9f8e7d6c": 0}
+    # a blocked card stays in blocked_person whatever its parents; the todo gating is unchanged
+    assert kanban["totals"]["blocked_person"] == 4 and kanban["totals"]["waiting_cards_time"] == 3
+
+
+def test_open_parents_without_a_links_table(hermes_root):
+    kr = load("kanban_read")
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE tasks (id, title, status, block_kind, created_at)")
+    conn.execute("CREATE TABLE task_events (id INTEGER PRIMARY KEY, task_id, kind, payload, created_at)")
+    conn.execute("CREATE TABLE task_comments (id INTEGER PRIMARY KEY, task_id, body)")
+    conn.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, task_id, outcome, summary, metadata)")
+    conn.execute("INSERT INTO tasks VALUES ('t_1', 'x', 'blocked', NULL, ?)", (NOW,))
+    try:
+        board = kr.read_board(conn, NOW)
+    finally:
+        conn.close()
+    assert [c["open_parents"] for c in board["cards"]] == [0]
+
+
 def test_recent_done(summary):
     recent = summary()["kanban"]["recent_done"]
     assert recent == [{"id": "t_5e6f7a8b", "title": "Summarize weekly reading", "assignee": "librarian",

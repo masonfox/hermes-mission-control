@@ -136,3 +136,40 @@ def test_answer_reply_and_review_against_the_real_cli(board):
     shown = show(card)
     assert (shown["comments"][-1]["author"], shown["comments"][-1]["body"]) == ("mason", "Changes requested")
     assert shown["events"][-1]["kind"] == "review_reopened" and shown["task"]["assignee"] == "dev"
+
+
+def test_resume_against_the_real_cli(board):
+    """revise-mission-control-ui D2: comment then unblock; ``ready`` with no open parent, ``todo`` with one; the
+    summary's ``open_parents`` predicts which; a retry after success is stale and writes nothing."""
+    reads_card = lambda card: next(c for c in kanban_read.summary(board / "kanban.db", 0)["cards"]  # noqa: E731
+                                   if c["id"] == card)
+
+    # Send & resume, no parents -> ready
+    card = create("MC integration: resume")
+    cli("block", card, "--kind", "needs_input", "Free-text question for Mason.")
+    assert reads_card(card)["open_parents"] == 0
+    blocked = event_id(board, card)
+    result = actions.resume(card, {"event_id": blocked, "text": "-go ahead, merge group 2"})
+    assert result == {"ok": True, "card": {"id": card, "status": "ready"}}
+    shown = show(card)
+    assert [(c["author"], c["body"]) for c in shown["comments"] if c["author"] == "mason"] == [
+        ("mason", "-go ahead, merge group 2")]
+    assert shown["events"][-1]["kind"] == "unblocked"
+    with pytest.raises(actions.ActionError) as info:
+        actions.resume(card, {"event_id": blocked, "text": "-go ahead, merge group 2"})
+    assert info.value.status == 409
+    assert len([c for c in show(card)["comments"] if c["author"] == "mason"]) == 1
+
+    # Resume without reply, one open parent and one done parent -> todo, no comment
+    parent = create("MC integration: open parent")
+    done_parent = create("MC integration: done parent")
+    cli("complete", done_parent, "--result", "done for the test")
+    card = create("MC integration: resume gated")
+    cli("block", card, "Waiting on Mason.")
+    cli("link", parent, card)
+    cli("link", done_parent, card)
+    assert show(card)["task"]["status"] == "blocked"
+    assert reads_card(card)["open_parents"] == 1
+    result = actions.resume(card, {"event_id": event_id(board, card)})
+    assert result == {"ok": True, "card": {"id": card, "status": "todo"}}
+    assert [c for c in show(card)["comments"] if c["author"] == "mason"] == []

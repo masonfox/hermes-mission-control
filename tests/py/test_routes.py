@@ -22,7 +22,7 @@ def test_router_is_exported_with_sync_handlers(api):
     routes = {(r.path, tuple(sorted(r.methods))) for r in api.router.routes}
     assert routes == {("/summary", ("GET",)), ("/state", ("GET",)), ("/state", ("PUT",)),
                       ("/cards/{card_id}/answer", ("POST",)), ("/cards/{card_id}/reply", ("POST",)),
-                      ("/cards/{card_id}/review", ("POST",))}
+                      ("/cards/{card_id}/resume", ("POST",)), ("/cards/{card_id}/review", ("POST",))}
     import inspect
 
     assert not any(inspect.iscoroutinefunction(r.endpoint) for r in api.router.routes)
@@ -102,3 +102,27 @@ def test_cli_failure_is_502(client, hermes_root, fake_cli, monkeypatch):
     review = _event_id(hermes_root, "t_4a4b4c4d", "review_requested")
     response = client.post("/cards/t_4a4b4c4d/review", json={"event_id": review, "action": "accept"})
     assert response.status_code == 502 and response.json()["step"] == "complete"
+
+
+def test_resume_route(client, hermes_root, fake_cli, monkeypatch):
+    blocked = _event_id(hermes_root, "t_7a9e0b11", "blocked")
+    response = client.post("/cards/t_7a9e0b11/resume", json={"event_id": blocked, "text": " Go ahead. "})
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "card": {"id": "t_7a9e0b11", "status": "blocked"}}  # fake CLI
+    assert fake_cli.argvs() == [
+        ["kanban", "--board", "default", "comment", "t_7a9e0b11", "--author", "mason", "--", "Go ahead."],
+        ["kanban", "--board", "default", "unblock", "t_7a9e0b11"]]
+    assert client.post("/cards/t_7a9e0b11/resume", json={"event_id": blocked}).status_code == 200
+    assert fake_cli.argvs()[-1] == ["kanban", "--board", "default", "unblock", "t_7a9e0b11"]
+    stale = client.post("/cards/t_7a9e0b11/resume", json={"event_id": blocked + 999})
+    assert stale.status_code == 409
+    assert stale.json() == {"error": "stale", "status": "blocked", "event_id": blocked}
+    assert client.post("/cards/t_nope0000/resume", json={"event_id": 1}).json() == {"error": "not_found"}
+    invalid = client.post("/cards/t_7a9e0b11/resume", json={"event_id": blocked, "extra": 1})
+    assert invalid.status_code == 422 and invalid.json()["error"] == "invalid"
+    assert client.get("/cards/t_7a9e0b11/resume").status_code == 405
+    monkeypatch.setenv("MC_FAKE_FAIL", "unblock")
+    failed = client.post("/cards/t_7a9e0b11/resume", json={"event_id": blocked, "text": "Go ahead."})
+    assert failed.status_code == 502
+    assert {k: failed.json()[k] for k in ("error", "step", "code")} == {"error": "cli_failed", "step": "unblock",
+                                                                      "code": 1}
