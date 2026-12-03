@@ -30,7 +30,7 @@
   - the post-send correction text when the returned status differs
   - `rowMainAction(item)`: Decision buttons, Reply, Accept/Request changes, Allow/Deny, Open thread
   - `rowMenu(item)`: Resume without reply for blocked cards only
-- [ ] 3.3 Add the pure `src/core/text-chips.ts` tokenizer (design D5) with `tests/ts/text-chips.test.ts`. Verify by `npm test`:
+- [x] 3.3 Add the pure `src/core/text-chips.ts` tokenizer (design D5) with `tests/ts/text-chips.test.ts`. Verify by `npm test`:
   - live WHY: one path chip ending `.epub`, `invalid_format` as a code chip
   - `~/x/y`, `C:\a\b`, backticks
   - trailing punctuation excluded
