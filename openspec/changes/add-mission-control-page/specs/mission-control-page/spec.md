@@ -41,15 +41,15 @@ The headline SHALL be assembled from a fixed template using counts and names fro
 - **THEN** the headline reads "Nothing needs you. N cards finished since 7:02 AM." with the last-visit time in the page time format
 
 #### Scenario: Broken but not on Mason
-- **WHEN** nothing needs Mason and a job has failed with its retry still pending or failed twice
-- **THEN** the headline reads "Nothing needs you, but <job> has failed <n> times."
+- **WHEN** nothing needs Mason and a job has failed but is below the Needs-you failure threshold
+- **THEN** the headline reads "Nothing needs you, but <job> has failed <n> time(s)."
 
 #### Scenario: Offline source
 - **WHEN** a data source is unavailable
 - **THEN** the headline says which source is missing instead of claiming "Nothing needs you"
 
 ### Requirement: Since-last-visit line
-The page SHALL show "Since you were here at <time>" with counts of new decisions, new reports, and cards done since the previous visit. The baseline time SHALL stay fixed for the duration of one visit and advance when Mason leaves the page.
+The page SHALL show "Since you were here at <time>" with counts of new decisions, new reports, and cards done since the previous visit. The baseline time SHALL stay fixed for the duration of one visit and advance when Mason leaves the page. The last-visit time SHALL be stored server-side in the plugin's state file so it is shared across devices.
 
 #### Scenario: Return visit
 - **WHEN** Mason opens the page after an earlier visit at 7:02 AM

@@ -1,53 +1,56 @@
 # Tasks
 
-Nothing below is started. Apply happens only after Mason and the chief of staff review this proposal. Each task group ends with a commit.
+Product code is not started. Apply happens only after the joint decision in `decision.md` is `proceed`. Each task group ends with a commit.
 
-## 1. Spikes that retire the SDK unknowns (do first)
+## 1. Spikes that retire the SDK unknowns (results in `design.md` "Spike results")
 
-- [ ] 1.1 Create a throwaway "hello" unified package; confirm the page route and nav entry load in Hermes Desktop and in the web dashboard, and that `host.profileRoutes()` lists default, ops, dev, and librarian in both (R3, R4)
-- [ ] 1.2 Prove pending approvals/clarify discovery across profiles via `session.list` + `approval.pending` + events; record coverage and gaps (R1)
-- [ ] 1.3 Prove continuing a finished inbox run inline via `prompt.submit` (and whether a session resume is needed first) from the plugin; else commit to "Open thread" fallback (R2)
-- [ ] 1.4 Confirm the core kanban function names for unblock, add comment, complete-from-review, and request-changes that the Kanban plugin's routes use (R5)
-- [ ] 1.5 Confirm retry semantics with the default bot and decide the retry rule (A1, R6)
-- [ ] 1.6 Record findings in `design.md`; revise specs where a spike contradicts them
+- [ ] 1.1 S1: unified-package page route + nav entry in the browser Webapp (and phone width), `ctx.rest` reaching the Python half
+- [ ] 1.2 S2: profile reach: `host.profileRoutes()` / `host.requestProfile()` / `profile` parameter, `inbox.list` per profile
+- [ ] 1.3 S3: pending approvals/clarify discovery across profiles (R1)
+- [ ] 1.4 S4: replying into a finished inbox run (R2)
+- [x] 1.5 S5: core kanban write path for unblock + comment, accept review, request changes (R5); read-only connection
+- [ ] 1.6 Record findings in `design.md`; revise specs where a spike contradicted them (done: kanban read-only connection, plugin-host isolation, Webapp vs legacy dashboard, CLI write path, validate warnings)
 
-## 2. Repository and tooling
+## 2. Repository and tooling (Hermes unified-package layout; see "Hermes plugin conventions")
 
-- [ ] 2.1 pnpm workspace with TypeScript strict, Biome, Vitest, esbuild bundle to a single `desktop/plugin.js` with externals `@hermes/plugin-sdk`, `react`, `react/jsx-runtime`
-- [ ] 2.2 Python package layout: `plugin.yaml`, `dashboard/manifest.json`, `dashboard/plugin_api.py`, pytest
-- [ ] 2.3 GitHub Actions: pnpm install, `biome ci`, `tsc --noEmit`, Vitest, pytest, bundle-size check, `openspec validate`
-- [ ] 2.4 README: install, enabling both halves, limits
+- [ ] 2.1 `plugin.yaml` (`requires_hermes: ">=0.22.0"`, no tools/hooks), `__init__.py` no-op `register`, `dashboard/manifest.json` (hidden tab, `entry`, `api`), `dashboard/dist/index.js` placeholder
+- [ ] 2.2 npm project with `package-lock.json`, TypeScript strict, local `sdk.d.ts`, esbuild script with the exact externals (`@hermes/plugin-sdk`, `react`, `react/jsx-runtime`) emitting `desktop/plugin.js` (committed, not minified), Biome, Node test runner, pytest
+- [ ] 2.3 GitHub Actions: `npm ci`, `biome ci`, `tsc --noEmit`, Node tests, pytest, bundle-size check, **committed bundle equals fresh build**, `hermes plugins validate . --install-deps` (zero failures, zero warnings), `openspec validate`
+- [ ] 2.4 README: install (Git URL and `hermes://plugin/install` link), enabling both halves, the ask-block format, known limits (default board only; Webapp/Desktop only)
 
 ## 3. Pure core (TypeScript, fully unit tested)
 
-- [ ] 3.1 Types and Zod schemas for the backend payload, Inbox items, and cron job state
+- [ ] 3.1 Types and hand-written guards for the backend payload, Inbox items, cron job state, and `state.json`
 - [ ] 3.2 Ask-block parser (limits, fallback, `DECISION:` comment builder) with table-driven tests from `ask-block-convention`
-- [ ] 3.3 Inclusion classifier (needs_input, review, approvals/clarify, failed-after-retry; dependency/time/untyped out) with one test per row, plus "one event, one home" property test
-- [ ] 3.4 Retry classification, stale (>48 h), ordering
+- [ ] 3.3 Inclusion classifier (blocked: needs_input, capability, untyped in; dependency, transient, scheduled, non-blocked out; review, approvals/clarify, failures at threshold in) with one test per row, plus an "one event, one home" property test
+- [ ] 3.4 Failure classification (streak, interval, delivery_failed handling, once schedules), stale (>48 h), ordering
 - [ ] 3.5 Headline template (busy, singular, healthy, broken-not-on-Mason, offline source) and since-last-visit counts
 - [ ] 3.6 Time and duration formatters (12-hour, weekday only when not today, no 24-hour output ever)
-- [ ] 3.7 Totals builder (waiting-on-you equals Needs-you card count; unclassified only when present)
+- [ ] 3.7 Totals builder (waiting-on-you equals the Needs-you card count; no "unclassified" figure exists)
+- [ ] 3.8 English message bundle and `ctx.i18n.register` wiring (`usePluginI18n`)
 
 ## 4. Python backend, read paths
 
-- [ ] 4.1 `GET /summary`: read-only kanban queries via `connect()` in `mode=ro`; per-bot counts, active cards, recent done, Needs-you candidates with block event id and reason
-- [ ] 4.2 Cron health reader for each profile's `jobs.json` (tolerant, read-only, labeled gaps)
-- [ ] 4.3 Read-only guarantee tests: 0444 database, hash/mtime unchanged, no new files; static check that no GET handler reaches a write call
-- [ ] 4.4 Fixtures built from sanitized live shapes (blocked needs_input, untyped, dependency, review, scheduled)
+- [ ] 4.1 `GET /summary`: stdlib `sqlite3` `mode=ro` queries on `<root>/kanban.db`; per-bot counts, active cards, recent done, Needs-you candidates with block event id and reason
+- [ ] 4.2 Cron health reader for each profile's `jobs.json` under the root home (tolerant, read-only, labeled gaps; no `jobs.json` is "no scheduled jobs"); run interval via `croniter`
+- [ ] 4.3 `GET /state`: read the state file, treat missing/invalid as empty and label it
+- [ ] 4.4 Read-only guarantee tests: 0444 database, hash/mtime unchanged, no new files; static check that no GET handler reaches a write call
+- [ ] 4.5 Fixtures built from sanitized live shapes (blocked needs_input, capability, untyped, dependency, transient, review, scheduled, todo with stale kind)
 
 ## 5. Python backend, write paths (allow-list)
 
-- [ ] 5.1 `POST /cards/{id}/answer`: stale-event conflict check, `DECISION:` comment, unblock once (idempotent)
-- [ ] 5.2 `POST /cards/{id}/review`: accept or request changes via the core functions confirmed in 1.4
-- [ ] 5.3 Test that unlisted mutating calls fail the suite
+- [ ] 5.1 `POST /cards/{id}/answer`: stale-event conflict check, `hermes kanban comment` with the `DECISION:` text, `hermes kanban unblock` once (idempotent)
+- [ ] 5.2 `POST /cards/{id}/review`: accept via `hermes kanban complete`; request changes via `hermes kanban comment` then `hermes kanban reopen-review` (the human path; `request-changes` is the reviewer-run verb and does not apply to a card sitting in review)
+- [ ] 5.3 `PUT /state`: one allow-listed operation per call (snooze, unsnooze, archive, unarchive, set last-visit), schema-validated, lock + re-read + temp-file + fsync + `os.replace`
+- [ ] 5.4 Test that unlisted mutating calls fail the suite; test interrupted-write and corrupt-file behavior
 
 ## 6. Desktop/web half
 
 - [ ] 6.1 Route, nav entry with count badge, page shell, search, bot filter, keyboard model, theme-variable styling, phone layout
-- [ ] 6.2 Needs you: item types, option buttons (recommended filled), yes/no, Allow/Deny, Accept/Request changes, Failed, reply box, note gating with helper text, Send-on-typed, snooze, 10-second undo
-- [ ] 6.3 In flight: bot rows, split totals, waiting-on-you filter link, quiet failure note, cron health line and expansion, collapsed-when-healthy
-- [ ] 6.4 Reports: list, unread bold + dot, open in place, empty reply box with placeholder, continue, mark unread, archive and show-archived
-- [ ] 6.5 Refresh: shared query client, ≥15 s polling, event invalidation, labeled-gap rendering when a source is down
+- [ ] 6.2 Needs you: item types, option buttons (recommended filled), yes/no, Allow/Deny, Accept/Request changes, Failed, reply box, note gating with helper text, Send-on-typed, snooze (server-side), 10-second undo
+- [ ] 6.3 In flight: bot rows, split totals, waiting-on-you filter link, quiet failure note ("failed <time> · next run <time>"), cron health line and expansion, collapsed-when-healthy
+- [ ] 6.4 Reports: list, unread bold + dot, open in place, empty reply box with placeholder, continue (resume then submit), mark unread, archive and show-archived (server-side)
+- [ ] 6.5 Refresh: shared query client, ≥15 s polling, event invalidation, labeled-gap rendering when a source is down; approvals discovery per profile via `session.active_list` + `approval.pending`
 - [ ] 6.6 Focus vs expanded visual treatments verified in light, dark, and one custom skin
 
 ## 7. Verification (build-level DONE MEANS)
@@ -55,19 +58,15 @@ Nothing below is started. Apply happens only after Mason and the chief of staff 
 - [ ] 7.1 Live comparison: page vs hand count from `kanban.db`, `jobs.json`, `inbox.list` at the same moment (recorded)
 - [ ] 7.2 Six-fix checklist with named tests or recorded visual checks, desktop and phone width
 - [ ] 7.3 Zero model calls and read-only proof (counted provider requests; 0444 test)
-- [ ] 7.4 End-to-end actions: note + approve, option choice, review accept, approval allow, report reply, undo cancel
-- [ ] 7.5 Degradation drills: profile gateway down, missing `jobs.json`, free-text block reason
-- [ ] 7.6 Install from the public repo on a clean profile; enable both halves; no error toast
+- [ ] 7.4 End-to-end actions: note + approve, option choice, review accept, approval allow, report reply (on a throwaway cron job), undo cancel, snooze visible on a second device
+- [ ] 7.5 Degradation drills: profile gateway down, missing `jobs.json`, corrupt `state.json`, free-text block reason
+- [ ] 7.6 Install from the public repo on a clean profile; enable both halves; no error toast; `hermes plugins validate` zero warnings
 
 ## 8. Release
 
 - [ ] 8.1 Tag v0.1.0; README install link (`hermes://plugin/install?repo=masonfox/hermes-mission-control`)
 - [ ] 8.2 Archive this OpenSpec change after merge (Mason's call)
 
-## 9. Bot adoption of the ask block (separate from rendering; needs the owners' agreement)
+## 9. Bot adoption of the ask block: handled by default (not tracked in this repo)
 
-- [ ] 9.1 Write the shared instruction snippet and decide where each bot loads it
-- [ ] 9.2 Add the resume rule (read newest `DECISION:` comment)
-- [ ] 9.3 Add the `RECOMMEND: accept|changes` first line to the review-request convention
-- [ ] 9.4 Update librarian/ops cron prompts that open cards for Mason to emit the ask block
-- [ ] 9.5 Optional: draft a hermes-agent proposal for a first-class `ask` field on `kanban_block`
+The chief of staff (default profile) owns rolling out the ask-block convention to the bots, per Mason's 2026-12-03 decision. This repository supplies only the parser contract (`specs/ask-block-convention`). For reference, default's rollout covers: the shared instruction snippet for all four bots, the resume rule (read the newest `DECISION:` comment), the `RECOMMEND: accept|changes` first line in review requests, the librarian/ops cron prompts, and the optional `ask` field proposal. Mission Control does not wait for any of it: cards without an ask block render through the fallback.

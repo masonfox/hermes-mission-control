@@ -53,7 +53,7 @@ An open report SHALL offer a reply box labeled "Continue with <bot>", empty with
 - **THEN** reply is disabled with an explanation and "Open thread →" remains available
 
 ### Requirement: Archive
-The Inbox has no archive state, so Archive SHALL mark the report read and hide it from this page's list using client-side storage. It SHALL NOT delete the session or change the native Inbox, where the report stays listed as read. A "Show archived" control SHALL restore hidden reports.
+The Inbox has no archive state, so Archive SHALL mark the report read and hide it from this page's list using the plugin's server-side state file (so phone and desktop agree). It SHALL NOT delete the session or change the native Inbox, where the report stays listed as read. A "Show archived" control SHALL restore hidden reports.
 
 #### Scenario: Archive
 - **WHEN** Mason archives a report

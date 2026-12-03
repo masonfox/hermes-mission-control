@@ -2,38 +2,52 @@
 
 ## Context
 
-Facts verified in the hermes-agent source on the Mac mini (not assumed):
+Facts verified in the hermes-agent source on the Mac mini (v0.23.6) and against the live install, not assumed:
 
-- **Desktop plugin SDK** (`website/docs/developer-guide/desktop-plugin-sdk.md`): a page is `ROUTES_AREA` with `data.path` and a `render`; a nav row is `SIDEBAR_NAV_AREA`. A disk plugin is one uncompiled ESM file that may import only `@hermes/plugin-sdk`, `react`, `react/jsx-runtime`. The plugin ships as a unified package: `plugin.yaml`, `dashboard/manifest.json` + `plugin_api.py` (FastAPI `router`, mounted at `/api/plugins/<id>/`), and `desktop/plugin.js`. Both halves are opt-in: the desktop half is toggled in Capabilities, the Python half needs `plugins.enabled`. The backend runs in the gateway process, so it can import hermes-agent modules. `ctx.rest` is scoped to the plugin's own namespace, `ctx.socket` is a no-op on OAuth remotes, and `host.profileRoutes()` + `host.requestProfile()` reach other profiles' gateways.
-- **Inbox** (`cron/inbox.py`, `gateway/session_inbox.py`): a filed run is its own session, marked `cron_inbox` with job id, name, delivery time, and a 280-character preview, and unread through the session's read watermark. `inbox.list` (≤200 items) and `inbox.read` are per-profile; a message submitted to a finished inbox run is converted once into an interactive chat (`continue_if_inbox`), allowed from the `gui` surface, which Desktop and the web app both are.
-- **Kanban** (`hermes_cli/kanban_db.py`): one shared `~/.hermes/kanban.db`, `connect()` can open `?mode=ro`. Statuses include running, ready, todo, blocked, review, scheduled, done, archived. A block has a typed `block_kind` (`dependency`, `needs_input`, `capability`, `transient`, or NULL for legacy); a `dependency` block is routed to `todo`, never `blocked`. The block reason is free text in the `blocked` event payload. Live board today: `blocked`+needs_input 2, blocked untyped 4, todo+needs_input 1.
-- **Cron job state** (`<profile>/cron/jobs.json`): per job `last_run_at`, `last_status`, `last_error`, `last_delivery_error`, `failure_streak`, `next_run_at`, `deliver`, `monitor_script`. Diff-gated jobs run an agent and file an Inbox item only when the monitor output changes, so quiet runs leave neither an Inbox item nor a session row.
-- **Gateway contract**: `approval.pending` (per session), `approval.respond`, `clarify.respond`, `prompt.submit`, `session.list`, and the events `approval.request`/`approval.cancelled`/`cron.changed`.
+- **Desktop plugin SDK** (`website/docs/developer-guide/desktop-plugin-sdk.md`): a page is `ROUTES_AREA` with `data.path` and a `render`; a nav row is `SIDEBAR_NAV_AREA`. A disk plugin is one uncompiled ESM file that may import only `@hermes/plugin-sdk`, `react`, `react/jsx-runtime`. The plugin ships as a unified package: `plugin.yaml`, `dashboard/manifest.json` + `dashboard/plugin_api.py` (FastAPI `router`, mounted at `/api/plugins/<id>/`), and `desktop/plugin.js`. Both halves are opt-in: the desktop half is toggled in Capabilities, the Python half needs `plugins.enabled`. `ctx.rest` is scoped to the plugin's own namespace, `ctx.socket` is a no-op on OAuth remotes, and `host.profileRoutes()` + `host.requestProfile()` reach other profiles' gateways.
+- **Which browser surface exists today**: the legacy "Web Dashboard" (`hermes dashboard`, its own unrelated `window.__HERMES_PLUGIN_SDK__` plugin system) no longer runs on this machine. `ai.hermes.dashboard.plist` is disabled and port 9119 is served by the gateway's **Webapp**, the browser version of Hermes Desktop (`hermes webapp --status` reports "Serving at http://127.0.0.1:9119"). The Webapp runs the same renderer as Desktop and loads desktop plugin halves through the server (`hermes_cli/web_routers/desktop_plugins.py`, the "browser bridge" in `apps/desktop/src/lib/browser-desktop-plugins.ts`; the server copies each unified package's `desktop/` half into `<root>/desktop-plugins/<id>/` itself). "Web dashboard" in this document and in the specs therefore means the Webapp; the legacy dashboard SDK is out of scope.
+- **Plugin backend isolation**: `hermes plugins validate` reports "Isolation: runs in the plugin host (plugins.isolation: host); dashboard backend API is served through the plugin host (buffered responses)". The backend half is therefore a separate process, not the gateway process. It cannot see gateway in-memory state (pending approvals), it has no websockets (secondary-profile plugin hosts return 501), and `broadcast_plugin_event` does not apply. Anything session-shaped is read from the page through gateway RPC; the backend is for files and the kanban database.
+- **Inbox** (`cron/inbox.py`, `gateway/session_inbox.py`): a filed run is its own session, marked `cron_inbox` with job id, name, delivery time, and a 280-character preview, and unread through the session's read watermark. `inbox.list` (`InboxListParams(profile?, limit=50)`) and `inbox.read` are per-profile and accept a `profile` parameter. A message submitted to a finished inbox run is converted once into an interactive chat (`continue_if_inbox`), allowed from the `gui` surface.
+- **Kanban** (`hermes_cli/kanban_db.py`): one shared `~/.hermes/kanban.db`. Statuses include running, ready, todo, blocked, review, scheduled, done, archived. A block has a typed `block_kind` (`dependency`, `needs_input`, `capability`, `transient`, or NULL for legacy). The block reason is free text in the `blocked` event payload. **`kanban_db.connect()` has no read-only mode** (only a delegation "fenced" path opens `mode=ro`); a read-only connection must be opened with SQLite directly. Live board at spike time: blocked + needs_input 2, blocked + untyped 4, todo + needs_input 1 (a stale kind), todo + untyped 4, scheduled 2, running 1.
+- **Cron job state** (`<profile>/cron/jobs.json`): per job `schedule` (`{kind: cron, expr}`, `{kind: interval, minutes}`, or `{kind: once, run_at}`), `last_run_at`, `last_status`, `last_error`, `last_delivery_error`, `failure_streak`, `next_run_at`, `deliver`, `monitor_script`. A delivery failure sets `last_status = delivery_failed` and leaves `failure_streak` untouched. Live: default (5 jobs), librarian (3), ops (1); the `dev` profile has no `jobs.json`. Diff-gated jobs run an agent and file an Inbox item only when the monitor output changes.
+- **Gateway contract** (`tui_gateway/contracts/`): `approval.pending {session_id}` (per live session), `approval.respond`, `clarify.respond`, `prompt.submit`, `session.list`, `session.active_list {profile?}`, `session.resume`, `inbox.list`, `inbox.read`, and the events `approval.request`, `approval.settled`, `approval.cancelled`, `clarify.request`, `clarify.settled`, `cron.changed`.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Answer "what needs me, and is everything else moving?" at a glance, in under a minute, in Desktop, web, and phone browser.
+- Answer "what needs me, and is everything else moving?" at a glance, in under a minute, in Desktop, the Webapp, and a phone browser.
 - Make Needs-you items decision-ready: question, options, recommendation, and a one-click answer that bots can act on unambiguously.
-- Keep the page a pure lens: no new data store, no model calls, every write routed through the same core path the native UI uses.
+- Keep the page a pure lens: no database of page data, no model calls, every write routed through the same public path the native UI uses. The one plugin-owned artifact is a small state file for snoozes, archives, and last visit.
 
 **Non-Goals:**
 - Replacing the native Inbox or the kanban board; changing hermes-agent, the kanban schema, or cron.
 - AI-written summaries, push notifications, editing cards beyond the allow-listed actions, multi-user support.
 - Showing cron jobs whose delivery is not the Inbox (other delivery targets keep their own channels).
+- Rolling the ask-block convention out to the bots (owned by the chief of staff; see D5).
 
 ## Decisions
 
-### D1. Already-made decisions (recorded, not reopened)
+### D1. Decisions already made (recorded, not reopened)
 
 | # | Decision | Where it lands |
 |---|---|---|
 | 1 | Keep the native Inbox; Reports come from `inbox.list`/`inbox.read` and the continue path | `reports-feed`, `mission-control-data-access` |
-| 2 | Read-only aggregation of kanban.db plus each profile's sessions/inbox; no new DB; no model calls | `mission-control-data-access` |
+| 2 | Read-only aggregation of kanban.db plus each profile's sessions/inbox; no model calls; no copy of page data | `mission-control-data-access` |
 | 3 | Headline built from a template | `mission-control-page` (Template headline) |
-| 4 | Failure = quiet In-flight note while retry pending; moves to Needs you after retry also fails; one home per event | `in-flight-rollup`, `needs-you-queue` |
-| 5 | Needs you = needs_input cards, review cards, pending approvals/clarify, failed-after-retry; not dependency/time blocks | `needs-you-queue` (Inclusion rule) |
+| 4 | Failures: a quiet In-flight note below the threshold, a Needs-you item at or above it (see D6); one event, one home. Nobody retries a failed run | `in-flight-rollup`, `needs-you-queue` |
+| 5 | Needs you = every card `blocked` on a person (needs_input, capability, untyped), review cards, pending approvals/clarify, failed jobs at the threshold; not dependency/transient/scheduled | `needs-you-queue` (Inclusion rule) |
 | 6 | Cards shown as "Card title (t_id)", id dim and smaller | `mission-control-page` (Card naming) |
+
+### D1b. Mason's decisions of 2026-12-03 (folded in by this revision)
+
+| # | Decision | Where it lands |
+|---|---|---|
+| M1 | Needs you includes every card that is `blocked` waiting on a person: block kind needs_input, capability, and NULL (untyped). Excludes dependency and transient. Untyped/free-text items use the fallback (question, reply, Open thread, no buttons). The "unclassified" total is removed (redundant) | `needs-you-queue`, `in-flight-rollup` (Board totals) |
+| M2 | Failed runs stay out of Reports (one event, one home) | `reports-feed`, D6 |
+| M3 | A failure moves to Needs you when `failure_streak` >= 2, or `failure_streak` >= 1 for a job whose interval is >= 24 h. Otherwise a quiet note on the bot's In-flight row, worded "next run <time>", never "retrying" | `needs-you-queue`, `in-flight-rollup`, D6 |
+| M4 | The ask-block convention is adopted; the chief of staff (default) owns rolling it out to the bots. `ask-block-convention` stays as the parser contract. Bot instruction changes leave this repo's tasks | D5, `tasks.md` ("Handled by default") |
+| M5 | Follow Hermes plugin conventions completely; Hermes wins over `dev/default-stack` | "Hermes plugin conventions", D8 |
+| M6 | Snooze, archive, and last-visit state are stored server-side in one small JSON file under the plugin's data dir, so phone and desktop agree. It is the only plugin-owned state; writes are allow-listed and atomic | D4, D7, `mission-control-data-access` (Plugin state file), R8 |
 
 ### D2. The six fixes on the round-2 mockups
 
@@ -48,27 +62,27 @@ Facts verified in the hermes-agent source on the Mac mini (not assumed):
 
 ### D3. Architecture: two halves, one thin contract
 
-- **Python half** (`dashboard/plugin_api.py`): `GET /summary` returns, in one JSON payload, the kanban-derived data (Needs-you cards, review cards, per-bot counts, board totals, active cards, recently done) and the cron job health per profile. It imports `hermes_cli.kanban_db`, opens `connect()` in `mode=ro`, and reads each profile's `jobs.json` with plain read-only file reads. Handlers are sync `def` (thread pool) so they never block the gateway event loop.
-- **Write routes** are a separate router module (`actions.py`), the only code allowed to mutate: `POST /cards/{id}/answer` (decision comment + unblock), `POST /cards/{id}/review` (accept or request changes). They call the same core kanban functions the Kanban plugin's PATCH route uses and re-check the card's block event id first (conflict if stale). A static test asserts no GET handler can import or reach them.
-- **Desktop half** (`desktop/plugin.js`): authored as TypeScript/React, bundled by esbuild into one ESM file (automatic JSX runtime, `@hermes/plugin-sdk`, `react`, `react/jsx-runtime` as externals) because a disk plugin cannot import other files. It calls `ctx.rest('/summary')`, and per profile route `host.requestProfile(route, 'inbox.list')`, `approval.pending`, and `session.list`. Gateway RPC is used for anything session-shaped; the backend is used for anything kanban- or file-shaped. Queries go through the shared React Query client with a ≥15 s interval plus invalidation on `cron.changed` and plugin events, and polling alone suffices when sockets are unavailable.
-- **Pure core**: classification (inclusion rules, retry pending vs failed, stale), the headline template, the ask-block parser, and time formatting are pure functions with unit tests, shared by the UI and covered by fixtures built from the live shapes above.
+- **Python half** (`dashboard/plugin_api.py`, runs in the plugin host): `GET /summary` returns, in one JSON payload, the kanban-derived data (Needs-you cards, review cards, per-bot counts, board totals, active cards, recently done) and cron job health per profile. Kanban is read through a SQLite `mode=ro` URI connection opened directly with the standard library on `<root>/kanban.db` (see S5: `connect()` cannot be read-only). Each profile's `jobs.json` is a plain read-only file read from the root Hermes home (`get_default_hermes_root()`) so the answer is the same whichever profile is selected. Cron intervals use `croniter` (a Hermes core dependency). Handlers are sync `def` (thread pool).
+- **Write routes** are a separate module (`actions.py`), the only code allowed to mutate: `POST /cards/{id}/answer` (decision comment, then unblock), `POST /cards/{id}/review` (accept, or request changes), `PUT /state` (snooze/archive/last-visit). Card writes shell out to the public `hermes kanban` verbs (`comment`, `unblock`, `complete`, `reopen-review`; see S5) after re-checking the card's block event id (conflict if stale). A static test asserts no GET handler can import or reach `actions.py`.
+- **Desktop half** (`desktop/plugin.js`): authored as TypeScript/React, bundled by esbuild into one committed ESM file (see "Hermes plugin conventions"). It calls `ctx.rest('/summary')` and, per profile, gateway RPC: `inbox.list`, `session.active_list`, `approval.pending`, `session.list`. Gateway RPC is used for anything session-shaped; the backend for anything kanban- or file-shaped. Queries go through the shared React Query client at no less than 15 s plus invalidation on `cron.changed`, `approval.request`/`clarify.request`, and polling alone suffices when sockets are unavailable.
+- **Pure core**: classification (inclusion rules, failure threshold, stale), the headline template, the ask-block parser, and time formatting are pure functions with unit tests, shared by the UI and covered by fixtures built from the live shapes above.
 
 ### D4. Data sources and read-only guarantees
 
 | Data | Source | Access | Guarantee |
 |---|---|---|---|
-| Cards, status, block kind, block reason, review, links, events, recent done | `~/.hermes/kanban.db` | `kanban_db.connect()` with `mode=ro` URI | Test against a read-only (0444) copy: queries succeed, file hash and mtime unchanged |
-| Cron health (last run, status, delivery error, failure streak, next run) | `<profile>/cron/jobs.json` | read-only file read, tolerant JSON parse | Never locks, never rewrites; missing/invalid file becomes a labeled gap |
-| Reports | `inbox.list` per profile | gateway RPC, read | Same data and read state as the native Inbox |
-| Pending approvals/clarify | `approval.pending` per live session, plus `approval.request`/`clarify` events | gateway RPC/events, read | Redacted command as supplied by the gateway |
-| Which sessions are live | `session.list` per profile | gateway RPC, read | List only |
-| Last-visit time, snoozes, archived reports | `ctx.storage` (client) | local | Never leaves the browser/app; never shared |
+| Cards, status, block kind, block reason, review, links, events, recent done | `<root>/kanban.db` | stdlib `sqlite3` with a `file:...?mode=ro` URI | Test against a read-only (0444) copy: queries succeed, file hash and mtime unchanged (S5 confirmed on the live WAL database) |
+| Cron health (last run, status, delivery error, failure streak, schedule, next run) | `<profile>/cron/jobs.json` for each profile under the root home | read-only file read, tolerant JSON parse | Never locks, never rewrites; missing/invalid file becomes a labeled gap; a profile with no `jobs.json` (today: dev) is "no scheduled jobs", not "unavailable" |
+| Reports | `inbox.list {profile}` per profile | gateway RPC, read | Same data and read state as the native Inbox |
+| Pending approvals/clarify | `session.active_list` per profile, then `approval.pending {session_id}`; `approval.request`/`clarify.request` events; open requests from `session.resume` only when the user opens an item | gateway RPC/events, read | Redacted command as supplied by the gateway |
+| Which sessions are live | `session.active_list {profile}` | gateway RPC, read | List only |
+| Snoozes, archived reports, last-visit time | `<root>/plugin-data/hermes-mission-control/state.json` | backend `GET /state` (read), `PUT /state` (allow-listed write) | Server-side, shared by all devices; schema-validated; atomic replace (temp file in the same directory, fsync, `os.replace`); the only plugin-owned data |
 
-Writes (allow-list, all user-initiated, all via core paths): answer card, review accept/request changes, `approval.respond`, `clarify.respond`, `inbox.read`, `prompt.submit`. Nothing else may write, enforced by a test that greps the backend and fails on unlisted mutating calls.
+Writes (allow-list, all user-initiated): answer card, review accept/request changes, `approval.respond`, `clarify.respond`, `inbox.read`, `prompt.submit`, and `PUT /state`. Nothing else may write, enforced by a test that greps the backend and fails on unlisted mutating calls.
 
-### D5. Answer to the open question: where recommendation and options come from
+### D5. Where recommendation and options come from, and who rolls it out
 
-**Recommendation: a plain-text "ask block" convention in the existing block reason, with graceful fallback.** No schema change, no core change, no model call.
+**Plain-text "ask block" convention in the existing block reason, with graceful fallback.** No schema change, no core change, no model call.
 
 ```
 ASK: Merge or keep both editions?
@@ -79,68 +93,96 @@ WHY: The Essential Kierkegaard is an anthology containing Fear and Trembling; th
 (free-text detail for the thread...)
 ```
 
-Rules (full text in `ask-block-convention`): the leading labeled lines are parsed; `OPTIONS` is absent for a yes/no question (`RECOMMEND: yes|no`); at most four options; invalid anything → free text. Mason's answer is written back as a card comment `DECISION: keep-both (Keep both, link as related)` plus any note, then the card is unblocked, so the bot gets a machine-readable answer instead of parsing chat.
+Rules (full text in `ask-block-convention`): the leading labeled lines are parsed; `OPTIONS` is absent for a yes/no question (`RECOMMEND: yes|no`); at most four options; anything invalid becomes free text. Mason's answer is written back as a card comment `DECISION: keep-both (Keep both, link as related)` plus any note, then the card is unblocked, so the bot gets a machine-readable answer instead of parsing chat.
 
-**Fallback** for today's free-text reasons (every existing block reason is free text): the card still appears; the first sentence is the question; there are no decision buttons and no recommendation; Mason gets reply + Open thread. We never guess options from prose.
+**Fallback** for free-text reasons (every existing block reason, including all four live untyped ones): the card still appears; the first sentence is the question; there are no decision buttons and no recommendation; Mason gets reply + Open thread. We never guess options from prose.
 
-**What the bots must change** (a follow-up task group, not part of rendering):
-1. **All four bots** (default, ops, dev, librarian): load a shared instruction snippet ("when you block with `needs_input`, start the reason with the ask block") — put it in the kanban worker/orchestrator guidance each profile already loads, or a small shared skill the profiles pin.
-2. **Resume rule**: on respawn, read the newest `DECISION:` comment on the card and act on it without re-asking.
-3. **Review cards**: when requesting review, state the recommended verdict in the `kanban_request_review` summary as `RECOMMEND: accept|changes` on its first line so a Review item can show a recommendation.
-4. **Librarian/ops cron prompts** that open cards for Mason (e.g. series-audit, ingest checks): emit the ask block in the card body they file.
-5. **Default (chief of staff)**: groomer and triage should stop treating `needs_input` as stale and may re-ask in ask-block form when it re-blocks.
-6. **Optional core follow-up** (separate proposal to hermes-agent, not required): a first-class structured `ask` field on `kanban_block`. The convention is forward compatible, since the parser reads the field first when it exists.
+**Adoption (decision M4):** the convention is adopted. This repository owns the parser contract (`ask-block-convention`) and nothing else. The chief of staff (default profile) owns rolling it out to the bots, which is no longer in this repo's tasks. Handled by default, for reference: (1) a shared instruction snippet that all four bots load when they block on Mason; (2) the resume rule, reading the newest `DECISION:` comment on respawn without re-asking; (3) a `RECOMMEND: accept|changes` first line in the `kanban_request_review` summary so Review items can show a recommendation; (4) the librarian and ops cron prompts that open cards for Mason; (5) the groomer/triage stop treating needs_input as stale; (6) an optional core proposal for a first-class `ask` field on `kanban_block`, forward compatible because the parser reads such a field first when it exists. Until that lands, every card still renders through the fallback.
 
 Alternatives rejected: a new kanban column (touches the vendor schema and every bot at once), a model call to extract options (violates decision 2), parsing options out of prose (brittle and presents guesses as decisions).
 
-### D6. Cron health and reports without double-counting (from the chief of staff's note)
+### D6. Cron health and reports without double-counting; the failure rule
 
 Most jobs are diff-gated by a `monitor_script`: an Inbox item exists only when output changed. Therefore:
 - **Reports = runs that filed an Inbox item.** No "no changes" rows exist or are synthesized.
 - **Health ("last checked", next run) lives in In flight**, read from `jobs.json`, one compact line per bot, expandable per job. It is not repeated in Reports.
-- **Failures**: a failed run is a failure event, so its home is In flight (retry pending) then Needs you (retry failed). A run with `last_status` error is therefore excluded from Reports even if it filed an item. This deliberately differs from the round-2 mockup, which showed "ops infra scout · run failed" as a Reports row; that violates one event, one home. Flagged for Mason's review below.
-- **Retry classification (assumption A1)**: retry pending = `failure_streak` of 1; retry failed = `failure_streak` of 2 or more. The mockup says the chief of staff is retrying, but today's evidence shows the scheduler re-running the job on its next fire, not a tracked retry card. If default does track retries as cards, replace the rule with that signal; the rule is one tested function.
+- **Failed runs stay out of Reports** (M2, confirmed). A run with a failing `last_status` is excluded from Reports even if it filed an item. This deliberately differs from the round-2 mockup, which showed "ops infra scout · run failed" as a Reports row; that violates one event, one home.
+- **The failure rule (M3), one pure function**: let `streak` = `failure_streak`, raised to 1 when `last_status` is `delivery_failed` and `failure_streak` is 0; let `interval` = the schedule's period (`interval` kind: its minutes; `cron` kind: the gap between the next two fire times via `croniter`; `once` kind: treated as 24 h or longer). Needs you when `streak >= 2` or (`streak >= 1` and `interval >= 24 h`); otherwise a quiet note "failed <time> · next run <time>" on the owning bot's row. There is no retry concept: the scheduler runs the job again at its next time, so "retrying" wording is removed everywhere. Live schedules: 7 interval jobs (10 and 240 minutes), 13 cron jobs (daily, weekly, and `0 7-22 * * *` hourly), 3 once jobs; so one daily-job failure surfaces at once while one 10-minute failure stays quiet.
 
 ### D7. UI construction
 
 - SDK UI kit only (`Button`, `Badge`, `StatusDot`, `Kbd`, `SearchField`, `Popover`/`DropdownMenu` for Snooze, `EmptyState`, `Codicon`) with theme variables (`var(--ui-*)`); no hard-coded colors, so light, dark, and custom skins work. Amber = stale only; accent = waiting on you; red = failure.
+- Strings go through the plugin i18n door (`ctx.i18n.register` with an English bundle, `usePluginI18n` in components) so the UI is translatable and English-first, as the catalog expects.
 - Focus vs expanded: focus = 2 px left accent bar + `:focus-visible` ring (keyboard only); expanded = filled `--ui-*` tint background + rotated chevron, no bar.
 - Time: one formatter (`Intl.DateTimeFormat`, 12-hour, no leading zero, weekday only when not today) and one duration formatter (m/h/d).
 - Undo: the action is queued client-side for 10 s with a visible Undo and sent once; leaving the page flushes it exactly once (or cancels on explicit Undo).
-- Snooze/archive/last-visit state is `ctx.storage` only. Because it is client-local, snoozes do not follow Mason between devices (documented limit).
+- **Snooze, archive, and last-visit state are server-side** (M6): the page reads them from `GET /state` with the summary and writes them with `PUT /state`. Optimistic UI, rolled back and toasted if the write fails. `ctx.storage` is not used for this state, so phone and desktop agree.
 
-### D8. Stack and deviations from `dev/default-stack` (for early alignment)
+### D8. Stack: Hermes plugin conventions win over `dev/default-stack`
 
-Kept: TypeScript strict, Vitest, pnpm, Biome, Zod (validating backend payloads and the ask-block parse result), GitHub Actions CI (install, `biome ci`, `tsc --noEmit`, Vitest, plus pytest for the Python half). 
+What was found is recorded in "Hermes plugin conventions" below. Summary of the resulting stack:
 
-Deviations, with reason and recommendation (recommend accepting all):
+Kept from `dev/default-stack`: TypeScript strict, GitHub Actions CI, Biome (formatting/lint, not part of any Hermes convention, so no conflict).
 
-| Default | Deviation | Reason |
+Changed because Hermes conventions win:
+
+| Default | Now | Reason |
 |---|---|---|
-| TanStack Start/Router, Vite app | None. Plugin renders inside the host's router; esbuild bundles one ESM file | Disk plugins load a single file with an import allowlist |
-| SQLite + Drizzle | None | Decision 2: no new database |
-| Tailwind | None; SDK UI kit + theme variables | Hard-coded styling breaks skins; Tailwind classes are not available to a plugin |
-| Docker-ready / GHCR publish | None | Installed as a plugin folder, not a service. CI builds the plugin artifact instead |
-| Better Auth | None | Authenticated by the host's dashboard/Desktop auth gate |
-| (added) Python 3 + pytest | Python half for kanban/job-state reads | Needed to read kanban.db and `jobs.json` inside the gateway |
+| pnpm | npm with `package-lock.json` | Every TS+esbuild reference plugin (meshy, elevenlabs-music) uses npm and a committed lockfile |
+| Vitest | Node's built-in test runner (`node --experimental-strip-types --test`) for the pure TS core, plus pytest for Python | Same reference plugins; the core is pure functions, so no DOM test runner is needed. Component checks are the recorded visual checks in the build-level DONE MEANS |
+| Zod validating payloads | Small hand-written type guards | A runtime dependency would be bundled into `plugin.js` and read by catalog reviewers; reference plugins ship no validation library |
+| TanStack Start/Router, Vite app | None | Plugin renders inside the host's router; esbuild bundles one ESM file |
+| SQLite + Drizzle | None | Decision 2: no database of page data (state file only) |
+| Tailwind | None; SDK UI kit and theme variables | Hard-coded styling breaks skins |
+| Docker / GHCR publish | None | Installed as a plugin, not a service |
+| Better Auth | None | Authenticated by the host's own sign-in |
+| (added) Python 3 + pytest | Python half | Reads kanban.db and `jobs.json` |
+
+## Hermes plugin conventions
+
+Researched (2026-12-03) in: `plugin-catalog/` (2,789 entries) and `website/docs/developer-guide/plugins/{index,catalog-submission,public-api}.md` and `desktop-plugin-sdk.md` in the hermes-agent checkout on the Mac mini; the NousResearch/hermes-official-plugins repository (the catalog's official tier: 26 entries, all from this repository); NousResearch/hermes-example-plugins; and NousResearch/hermes-labs-plugins (none of its plugins ships a desktop half, so it is not a reference for this). Reference plugins used, with what was copied from each:
+
+| Reference | What it shows |
+|---|---|
+| `hermes-official-plugins/elevenlabs-music` | Unified package with a built desktop half: `plugin.yaml`, `__init__.py`, `dashboard/{manifest.json,dist/index.js,plugin_api.py}`, `desktop/plugin.js` (built), `src/*.tsx`, `sdk.d.ts`, `package.json` + `package-lock.json`, `tsconfig.json`, `tests/`, `LICENSE`, `README.md`. Its `dashboard/dist/index.js` is a placeholder that registers an empty page "because the dashboard still loads the entry" |
+| `hermes-official-plugins/meshy` | Same layout; the build script is `esbuild src/plugin.tsx --bundle --format=esm --platform=browser --jsx=automatic --minify --legal-comments=none --external:@hermes/plugin-sdk --external:react --external:react/jsx-runtime --outfile=desktop/plugin.js`; `typecheck` is `tsc --noEmit` with strict mode and a local `sdk.d.ts` mapped through `paths`; tests are `node --experimental-strip-types --test` |
+| `hermes-official-plugins/memory-wiki` and `hermes-security` | A UI-only unified package whose desktop half registers a page and nav row and shares the backend router at `/api/plugins/<id>/`; `plugin.yaml` carries `requires_hermes`, `tags`, empty `provides_tools`/`provides_hooks`, with a comment explaining that `register()` intentionally registers nothing |
+| `hermes-official-plugins/accent-picker` | The plain-JS end of the spectrum: a small desktop-only plugin, hand-written `plugin.js` (about 11 KB) with a `package.json` |
+
+Conventions adopted, each checked against these:
+
+1. **Layout**: unified package at the repository root (repository = plugin, installable by `hermes plugins install masonfox/hermes-mission-control` and the `hermes://plugin/install?repo=...` link): `plugin.yaml`; `__init__.py` with a no-op `register(ctx)`; `dashboard/manifest.json` with `name`, `label`, `icon`, `version`, `tab: {path: "/hermes-mission-control", hidden: true}`, `entry: "dist/index.js"`, `api: "plugin_api.py"`; `dashboard/dist/index.js` (placeholder); `dashboard/plugin_api.py`; `desktop/plugin.js` (built output, committed); `src/` (TypeScript/React); `sdk.d.ts`; `package.json` + `package-lock.json`; `tsconfig.json`; `tests/`; `LICENSE`; `README.md`.
+2. **Manifest**: `plugin.yaml` with `name`, `version`, `description`, `requires_hermes: ">=0.22.0"` (SemVer floor, never a CalVer date), `tags`, `provides_tools: []`, `provides_hooks: []`, no tools or hooks registered, so the capability probe passes. The hidden dashboard tab exists only to mount the backend, exactly like elevenlabs-music and meshy.
+3. **Validation**: `hermes plugins validate . --install-deps` must print zero failures and zero warnings; CI runs it. Spike S1 found the warnings a naive backend triggers: importing `hermes_cli.kanban_db` raises "private core import (catalog rule 9)"; `window.hermesDesktop` raises a desktop-surface warning. A trial package that used only `sqlite3`, `subprocess` (public `hermes kanban` verbs), `croniter`, `hermes_constants`, and `plugins.plugin_storage` validated with no warnings. Therefore: no `hermes_cli.*` imports in the backend; no raw bridge in the frontend.
+4. **Build step**: TypeScript + esbuild is the established convention for any non-trivial desktop half (meshy, elevenlabs-music); plain-JS `plugin.js` is the convention only for small ones (accent-picker, memory-wiki). Mission Control is a full page with a pure core and many components, so it follows meshy: TypeScript strict, esbuild with the exact externals above, and the **built `desktop/plugin.js` committed**, because the catalog pins a commit and installs never build. `--minify` is omitted (the bundle is small, and catalog rule 17 and reviewers prefer readable source); CI fails if the committed bundle differs from a fresh build.
+5. **State**: runtime state never lives in the plugin directory (update/remove deletes it). The sanctioned place is the per-plugin data root `<hermes home>/plugin-data/<name>/` (`plugins.plugin_storage.plugin_data_dir`). Because Mission Control is one cross-profile page and `plugin_data_dir` follows the active profile, the backend uses the same layout pinned to the root home, so state does not fork when Mason switches profile (see D4 and R8).
+6. **i18n**: the plugin registers an English bundle with `ctx.i18n.register` and reads strings through `usePluginI18n(id)`; the catalog is "English-first".
+7. **Theming**: SDK UI kit and `var(--ui-*)` theme variables only; never hard-coded colors; no injected styles; `ctx.setInterval`/`ctx.addEventListener` rather than bare globals.
+8. **SDK surface only**: no `eval`, no `import()` outside the SDK/React, no DOM reach-in (`data-slot` queries), no raw `window.hermesDesktop`. Opt-in by default (`defaultEnabled: false`) with the Python half gated by `plugins.enabled`.
+9. **Distribution**: public repository; a catalog entry (`plugin-catalog/hermes-mission-control.yaml` in hermes-agent) is optional and is not part of this change (human-merged PR with a pinned SHA, rule 1); installable meanwhile by Git URL.
+
+## Spike results
+
+Run on the live Hermes on the Mac mini on 2026-12-03 with a throwaway unified package `mc-spike` (installed to `~/.hermes/plugins/mc-spike`, enabled with one `plugins.enabled` line, hot-mounted by the gateway with no restart, and removed afterwards; every config change and its revert is listed in `decision.md`). Evidence is quoted from tool output; where a result depends on an authenticated browser session it is marked and the evidence source is named.
+
+<!-- SPIKE-TABLE -->
 
 ## Risks / Trade-offs
 
-- **R1. Approvals/clarify discovery across profiles.** `approval.pending` takes a `session_id`; there is no verified "all pending across profiles" call. Plan: subscribe to `approval.request`/clarify events and poll `approval.pending` for live sessions from `session.list`. Spike task 1.2 must prove coverage or the item type ships best-effort with a labeled gap.
-- **R2. Inline report reply.** `prompt.submit` params for a finished inbox run, and whether the session must be resumed first, are not verified. Fallback is "Open thread →" via `host.openSession`. Spike task 1.3.
-- **R3. Cross-profile RPC.** `host.requestProfile` on a profile with no running gateway fails fast with backoff; the page labels it unavailable rather than hanging. Whether all four profiles have routes in the web dashboard (not just Desktop) is unverified.
-- **R4. Web dashboard parity.** The SDK describes Desktop; the plugin spec says it runs in the web app via the same renderer. Unverified for plugin loading on the dashboard and for `host.requestProfile` there. Spike task 1.1.
-- **R5. Write path for kanban actions.** The core function names for unblock, complete-from-review, and request-changes must be confirmed so the backend delegates rather than reimplements. Task 1.4.
-- **R6. Retry semantics (A1)** may not match how the chief of staff retries. Confirm with default before building.
-- **R7. Packaging/bundling**: loader allows only three specifiers and has a 10 s module-evaluation deadline; a large bundle must stay small and side-effect free.
-- **R8. Snooze and archive are device-local.** Accepted for v1.
-- **R9. `capability` blocks.** Decision 5 names `needs_input` only, yet a live card blocked with kind `capability` (honcho restart: Mason must run commands) is also waiting on Mason. Shipped as specified (excluded, counted in waiting-on-cards/time), which under-reports. See the review points.
-- **R10. Untyped blocks** (4 live cards) are invisible to Needs you by rule; the "unclassified" total keeps them from being hidden entirely.
+- **R1. Approvals/clarify discovery across profiles.** There is no single "all pending" call. Plan: `session.active_list {profile}` for each profile, then `approval.pending {session_id}` per live session, plus the `approval.request`/`clarify.request` events for immediacy; a clarify prompt's body is available through `session.resume` (`open_requests`) only when the user opens the item. See S3.
+- **R2. Inline report reply.** Continuing a finished run requires an attached viewer: `session.resume {session_id}` then `prompt.submit {session_id, text}` from a `gui` surface (the Webapp and Desktop both qualify); the first reply converts the run into an interactive chat. Verified by source; the live end-to-end test belongs to build task 7.4 on a throwaway job because it runs a real turn on a real bot. Fallback is "Open thread →" via `host.openSession`. See S4.
+- **R3. Cross-profile RPC.** `host.requestProfile` on a profile with no running gateway fails fast with backoff; the page labels it unavailable rather than hanging. See S2.
+- **R4. Surface parity.** Resolved by S1 as far as the evidence reaches; see the table.
+- **R5. Write path for kanban actions.** Resolved: the public `hermes kanban` verbs (S5).
+- **R6. Failure rule.** Resolved by decision M3; the rule is one pure function (D6). Residual: `once` schedules are treated as 24 hours or longer (a one-off failure is never rerun) and delivery failures count as a streak of 1; both are assumptions logged in `decision.md`.
+- **R7. Packaging/bundling**: the loader allows only three specifiers and has a 10 s module-evaluation deadline; the bundle must stay small and side-effect free. Committed bundle is verified against a fresh build in CI.
+- **R8. Snooze, archive, and last-visit state live server-side** (M6): one JSON file, schema-validated, atomically replaced, in the root home's `plugin-data/hermes-mission-control/`. Risks: a concurrent write from two devices (last write wins on the whole file is unacceptable for lists, so `PUT /state` is a merge of one allow-listed operation under a lock and re-reads before writing); a corrupt file (treated as empty and labeled); the file is plugin-owned data and survives `hermes plugins update`/`remove` by design.
+- **R9. `capability` blocks**: resolved by M1; they are Decision items in the fallback form (no live capability-blocked card right now, the honcho card has since been resolved).
+- **R10. Untyped blocks** (4 live cards): resolved by M1; they are in Needs you in the fallback form, so the live page will open with six Decision items, four of them fallback cards. The chief of staff's ask-block rollout is what turns them into buttons.
+- **R11. Plugin-host isolation**: the backend is a separate process with buffered responses; no websockets, no gateway in-memory access. The design already keeps session-shaped reads on the page; the cost is that backend `GET /summary` is request/response only, which the polling design already assumes.
+- **R12. Subprocess writes**: card actions spawn `hermes kanban ...` (tens of milliseconds each, user-initiated, at most one per click after a 10 s undo window); failure surfaces as a conflict/error toast and nothing is written twice because the stale-event check runs first.
+- **R13. Multiple kanban boards**: only the default board is read in v1 (`<root>/kanban.db`); boards created later are not shown. Labeled in the README.
 
-## Open points for Mason and the chief of staff to review
+## Open points
 
-1. **Capability blocks (R9)**: include `block_kind=capability` in Needs you? Recommendation: yes, as a "Needs your hands" Decision variant with Open thread only, because the live honcho card proves they are waiting on Mason. Needs a decision since decision 5 lists needs_input only.
-2. **Failed runs excluded from Reports (D6)** differs from the mockup row. Recommendation: keep excluded.
-3. **Retry rule (A1)**: confirm with default.
-4. **Ask-block adoption owner**: who updates the four bots' instructions, and does the Review recommendation line (D5.3) go into the `kanban_request_review` convention.
-5. **Stack deviations (D8)**: confirm.
+None blocking. Resolved by Mason's 2026-12-03 decisions: capability blocks (M1), failed runs in Reports (M2), the retry rule (M3), the ask-block owner (M4), the stack (M5). Items for the build log: the `once`-schedule and delivery-failure assumptions (R6), and the optional catalog entry (convention 9).

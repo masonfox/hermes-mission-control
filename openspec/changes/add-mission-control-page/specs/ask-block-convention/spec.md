@@ -28,7 +28,7 @@ The parser SHALL be pure and deterministic, read only the leading labeled lines,
 - **THEN** the item shows no option buttons and falls back to reply and Open thread
 
 ### Requirement: Free-text fallback
-A needs_input block whose reason has no ask block SHALL still appear in Needs you, showing the first sentence of the reason as the question, no recommendation, no decision buttons, and a reply box and "Open thread". It MUST NOT guess options from prose.
+A blocked card (needs_input, capability, or untyped) whose reason has no ask block SHALL still appear in Needs you, showing the first sentence of the reason as the question, no recommendation, no decision buttons, and a reply box and "Open thread". It MUST NOT guess options from prose.
 
 #### Scenario: Legacy reason
 - **WHEN** the reason is "Preview done, nothing merged. Awaiting Mason's approval per group."
@@ -42,7 +42,7 @@ When Mason chooses an option, the plugin SHALL add a comment on the card of the 
 - **THEN** the card gets a comment `DECISION: keep-both (Keep both, link as related)` plus the note, and is unblocked once
 
 ### Requirement: Bot adoption
-The format SHALL be documented in the repository and written into the shared instructions each bot loads when blocking a card, and bots SHALL read the latest `DECISION:` comment on resume. Adoption MUST NOT require any change to the kanban schema or hermes-agent.
+The format SHALL be documented in this repository as the parser contract. Rolling it out (writing it into the shared instructions each bot loads when blocking a card, and making bots read the latest `DECISION:` comment on resume) is owned by the chief of staff (default profile) and is outside this repository's tasks. Adoption MUST NOT require any change to the kanban schema or hermes-agent.
 
 #### Scenario: Bot resumes
 - **WHEN** a bot is respawned on an unblocked card with a `DECISION:` comment

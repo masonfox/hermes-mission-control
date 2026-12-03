@@ -6,14 +6,32 @@ How Mission Control obtains its data and performs actions: the sources and calls
 ## ADDED Requirements
 
 ### Requirement: Permitted read sources
-The page SHALL read only from: the shared kanban database (tasks, links, events, runs), each profile's scheduled-job state file, and per-profile gateway calls `inbox.list`, `approval.pending`, and session listing. It SHALL NOT create or use any database or file of its own for page data.
+The page SHALL read only from: the shared kanban database (tasks, links, events, runs), each profile's scheduled-job state file, and per-profile gateway calls `inbox.list`, `approval.pending`, `session.active_list`, and session listing, plus the plugin's own small state file (next requirement). Page data (cards, reports, jobs, approvals) SHALL NOT be copied into any database or file of the plugin.
 
 #### Scenario: Data inventory
 - **WHEN** the plugin is reviewed
-- **THEN** every read maps to one of the permitted sources and no plugin-owned data store exists
+- **THEN** every read maps to one of the permitted sources, and the only plugin-owned persistent data is the state file
+
+### Requirement: Plugin state file
+The plugin SHALL keep its own small state in exactly one JSON file at `<root hermes home>/plugin-data/hermes-mission-control/state.json`, resolved from the root Hermes home (not the active profile's home) so every device and profile selection sees the same file. It holds only Mason's snoozes, archived-report keys, and last-visit time. The browser SHALL NOT keep any of this state.
+
+#### Scenario: Phone and desktop agree
+- **WHEN** Mason snoozes an item or archives a report on one device
+- **THEN** another device shows the same state on its next refresh
+
+### Requirement: State writes are allow-listed, validated, and atomic
+The state file SHALL be written only by the backend's state route, one allow-listed operation per call, validated against a schema (unknown keys and oversized values refused), and replaced atomically: write a temporary file in the same directory, flush and fsync, then rename over the old file. A missing, unreadable, or invalid file SHALL be treated as empty, labeled on the page, and never block rendering.
+
+#### Scenario: Atomic replace
+- **WHEN** a write is interrupted partway
+- **THEN** the previous state file is intact and no partial file is read
+
+#### Scenario: Corrupt state file
+- **WHEN** the state file contains invalid JSON
+- **THEN** the page renders with no snoozes or archives, labels "saved state unreadable", and a later write replaces it with valid content
 
 ### Requirement: Read paths cannot write
-Every read path SHALL open the kanban database in read-only mode, SHALL read job-state files without locking or rewriting them, and SHALL use only list or get gateway calls. A read request MUST NOT modify any file, row, session, or read state.
+Every read path SHALL open the kanban database through a read-only connection (SQLite `mode=ro`), SHALL read job-state files without locking or rewriting them, and SHALL use only list or get gateway calls. A read request MUST NOT modify any file, row, session, or read state (the plugin's state file is written only by the allow-listed state route, never by a read).
 
 #### Scenario: Read-only filesystem
 - **WHEN** the backend read routes run against a database file and job-state files made read-only
@@ -31,7 +49,7 @@ Rendering and refreshing the page MUST NOT invoke any language-model, embedding,
 - **THEN** the count is zero
 
 ### Requirement: Allow-listed write actions only
-The only writes the plugin MAY cause are: answer a blocked card (a decision comment plus unblock), accept or request changes on a review card, `approval.respond`, `clarify.respond`, `inbox.read` (mark read or unread), and `prompt.submit` to continue a report. Each SHALL be a user-initiated action that delegates to the same core function or gateway method the native UI uses.
+The only writes the plugin MAY cause are: answer a blocked card (a decision comment plus unblock), accept or request changes on a review card, `approval.respond`, `clarify.respond`, `inbox.read` (mark read or unread), `prompt.submit` to continue a report, and the update of its own state file (snooze, archive, last-visit). Each SHALL be a user-initiated action.
 
 #### Scenario: Unlisted write
 - **WHEN** code attempts any other mutation
@@ -40,6 +58,13 @@ The only writes the plugin MAY cause are: answer a blocked card (a decision comm
 #### Scenario: Stale action
 - **WHEN** Mason acts on a card that is no longer blocked with the same block event as shown
 - **THEN** the backend refuses with a conflict, the page refreshes, and nothing is written
+
+### Requirement: Writes use public Hermes verbs
+Card actions SHALL go through the public `hermes kanban` command-line verbs (`comment`, `unblock`, `complete`, `reopen-review`), and session actions through the gateway methods the native UI uses. The backend MUST NOT import Hermes-internal kanban modules or write SQL, so that `hermes plugins validate` reports no private-import warning.
+
+#### Scenario: Review accept
+- **WHEN** Mason accepts a review card
+- **THEN** the backend runs `hermes kanban complete` for that card and writes nothing by any other path
 
 ### Requirement: Profile coverage and identity
 The page SHALL cover profiles default, ops, dev, and librarian, taken from the registered profile routes, and SHALL attribute every item to its bot. A profile that has no route or is unreachable SHALL be reported as unavailable on its In-flight row.
@@ -63,7 +88,7 @@ When any source fails, the affected section SHALL show a labeled gap with the so
 - **THEN** that bot's cron line shows "job state unavailable" and the headline does not claim healthy
 
 ### Requirement: Single installable package
-The plugin SHALL ship as one package containing the Python backend and the desktop/web half, installable from the public repository, with both halves disabled until the user enables them.
+The plugin SHALL ship as one Hermes unified package (`plugin.yaml`, `dashboard/manifest.json`, `dashboard/plugin_api.py`, `desktop/plugin.js`) installable from the public repository, SHALL pass `hermes plugins validate` with zero failures and zero warnings, and SHALL have both halves disabled until the user enables them.
 
 #### Scenario: Fresh install
 - **WHEN** the package is installed

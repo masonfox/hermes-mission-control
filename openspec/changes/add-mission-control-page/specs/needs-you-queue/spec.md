@@ -6,23 +6,31 @@ The Needs you section: the decision-ready queue of items that are waiting specif
 ## ADDED Requirements
 
 ### Requirement: Inclusion rule
-An item SHALL appear in Needs you if and only if it is one of: a kanban card with status blocked and block kind needs_input; a card in review status; a pending approval or clarify prompt; or a failure whose retry has also failed. Cards blocked on another card (dependency) or on time (scheduled or waiting) MUST NOT appear.
+An item SHALL appear in Needs you if and only if it is: a card in blocked status whose block kind is needs_input, capability, or absent (all of these wait on a person); a card in review status; a pending approval or clarify prompt; or a failed job at the failure threshold. Every other card MUST NOT appear, including dependency, transient, and scheduled waits and any card not in blocked status.
 
 #### Scenario: Needs-input card
 - **WHEN** a card is blocked with kind needs_input
 - **THEN** it appears as a Decision item
 
-#### Scenario: Dependency block
-- **WHEN** a card waits on a parent card or a future time
+#### Scenario: Capability block
+- **WHEN** a card is blocked with kind capability (for example, Mason must run commands or grant access)
+- **THEN** it appears as a Decision item in the fallback form, with the reason, a reply box, and "Open thread", and no decision buttons unless its reason carries an ask block
+
+#### Scenario: Untyped (legacy) block
+- **WHEN** a card is blocked and has no block kind
+- **THEN** it appears as a Decision item in the fallback form (question from the first sentence of the reason, reply box, "Open thread", no buttons)
+
+#### Scenario: Dependency or transient block
+- **WHEN** a card is blocked with kind dependency or transient, or waits on a parent card or a future time
 - **THEN** it does not appear in Needs you
+
+#### Scenario: Stale kind on a non-blocked card
+- **WHEN** a card has a block kind of needs_input but its status is todo
+- **THEN** it does not appear in Needs you (status decides; kind alone does not)
 
 #### Scenario: Review card
 - **WHEN** a card is in review status
 - **THEN** it appears as a Review item
-
-#### Scenario: Untyped block
-- **WHEN** a blocked card has no block kind
-- **THEN** it does not appear in Needs you and is counted as unclassified in the In-flight totals
 
 ### Requirement: One home per event
 Each event SHALL appear in exactly one place on the page. An item in Needs you MUST NOT also appear as a note in In flight or as a row in Reports, and the same card MUST NOT appear twice in Needs you.
@@ -80,11 +88,15 @@ A decision or review action SHALL be held for 10 seconds before it is sent, with
 - **THEN** the pending action is sent once at the end of the window or cancelled by an explicit undo, never duplicated
 
 ### Requirement: Snooze
-Mason SHALL be able to snooze a Needs-you item until later today, tomorrow, or next week. Snooze SHALL hide the item and remove it from the headline and badge counts until the time passes, and SHALL NOT change the card or session.
+Mason SHALL be able to snooze a Needs-you item until later today, tomorrow, or next week. Snooze SHALL hide the item and remove it from the headline and badge counts until the time passes, and SHALL NOT change the card or session. The snooze SHALL be stored server-side in the plugin's own state file (see `mission-control-data-access`), so every device sees the same snoozes.
 
 #### Scenario: Snooze to tomorrow
 - **WHEN** Mason snoozes an item until tomorrow
 - **THEN** it leaves Needs you, the counts drop by one, and it returns with its original wait time tomorrow
+
+#### Scenario: Snooze follows Mason across devices
+- **WHEN** Mason snoozes an item on his desktop and then opens Mission Control on his phone
+- **THEN** the item is hidden there too until the snooze time passes
 
 ### Requirement: Stale marking
 An item waiting more than 48 hours SHALL be marked stale and sorted above non-stale items of the same type; ties SHALL sort oldest first.
@@ -93,16 +105,39 @@ An item waiting more than 48 hours SHALL be marked stale and sorted above non-st
 - **WHEN** a 5-day item and a 1-day item are both Decisions
 - **THEN** the 5-day item is listed first and marked "waiting 5d · stale"
 
-### Requirement: Failed item after retry fails
-A failure SHALL enter Needs you only after the retry has also failed, as a Failed item with the action "Open thread". While a retry is pending the failure SHALL be shown only as a quiet note in In flight.
+### Requirement: Failed item at the failure threshold
+Nobody retries a failed run: the scheduler runs the job again at its next time. A failed job SHALL enter Needs you as a Failed item (action "Open thread") when its failure streak is two or more, or when its streak is one or more and its run interval is 24 hours or longer. Below that threshold the failure SHALL appear only as a quiet note on the owning bot's In-flight row.
 
-#### Scenario: Retry pending
-- **WHEN** a job has failed once and its retry has not yet failed
-- **THEN** it appears only as a note on that bot's In-flight row
+#### Scenario: Frequent job fails once
+- **WHEN** a job that runs every 10 minutes has a failure streak of one
+- **THEN** it appears only as a quiet note on that bot's In-flight row, reading "failed <time> · next run <time>"
 
-#### Scenario: Retry failed
-- **WHEN** the retry has also failed
+#### Scenario: Frequent job keeps failing
+- **WHEN** the same job's failure streak reaches two
 - **THEN** the note leaves In flight and a Failed item appears in Needs you with "Open thread"
+
+#### Scenario: Daily or weekly job fails once
+- **WHEN** a job that runs daily or weekly has a failure streak of one
+- **THEN** a Failed item appears in Needs you at once, because its next run is a day or more away
+
+#### Scenario: Delivery failure
+- **WHEN** a job's last status is a delivery failure while its failure streak is zero
+- **THEN** it is classified as a failure streak of one
+
+### Requirement: Run interval of a job
+The run interval used by the failure threshold SHALL come from the job's schedule: the length of an interval schedule, the gap between the next two fire times of a cron schedule, and 24 hours or longer for a one-time schedule.
+
+#### Scenario: Interval schedule
+- **WHEN** a job runs every 240 minutes
+- **THEN** its run interval is 4 hours
+
+#### Scenario: Weekly cron schedule
+- **WHEN** a job's cron expression fires once a week
+- **THEN** its run interval is 7 days
+
+#### Scenario: One-time schedule
+- **WHEN** a job is scheduled once
+- **THEN** its run interval counts as 24 hours or longer
 
 ### Requirement: Calm empty state
 When Needs you has no items the section SHALL state "Nothing needs you" plainly and SHALL NOT use alarm styling.

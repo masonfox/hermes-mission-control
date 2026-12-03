@@ -24,24 +24,31 @@ When a bot has items in Needs you, its row SHALL end with "<n> waiting on you" i
 - **THEN** the row reads "Idle · 3 waiting on you" and activating the link filters Needs you to librarian
 
 ### Requirement: Board totals that cannot contradict Needs you
-The In-flight header SHALL show board totals as a small dim line in which "waiting on you" and "waiting on cards or time" are separate figures, for example "0 waiting on you · 6 waiting on cards/time · 4 todo · 2 scheduled · 101 done". The word "blocked" MUST NOT be used unqualified. The waiting-on-you figure SHALL equal the Needs-you card count, and an "unclassified" figure SHALL appear only when untyped blocked cards exist.
+The In-flight header SHALL show board totals as a small dim line in which "waiting on you" and "waiting on cards or time" are separate figures, for example "0 waiting on you · 6 waiting on cards/time · 4 todo · 2 scheduled · 101 done". The word "blocked" MUST NOT be used unqualified. The waiting-on-you figure SHALL equal the number of kanban cards in Needs you, and "waiting on cards/time" SHALL count only dependency, transient, and scheduled waits.
 
 #### Scenario: Nothing needs Mason
-- **WHEN** Needs you is empty and six cards are blocked on other cards or time
+- **WHEN** Needs you is empty and six cards are waiting on other cards or time
 - **THEN** the headline says "Nothing needs you" and the totals show "0 waiting on you · 6 waiting on cards/time"
 
 #### Scenario: Consistency
 - **WHEN** the totals are rendered
 - **THEN** their waiting-on-you figure equals the number of card items in Needs you
 
-### Requirement: Quiet failure note while retrying
-While a failed job's retry is pending, the owning bot's row SHALL show one quiet note with a small red dot, for example "infra scout failed 11:00 AM · retrying". The note SHALL NOT appear in Needs you or Reports, and SHALL disappear when the retry succeeds.
+### Requirement: No unclassified figure
+Untyped (legacy) blocked cards are waiting on a person and SHALL be counted as waiting on you, so the totals MUST NOT contain an "unclassified" figure.
 
-#### Scenario: Retry pending
-- **WHEN** ops infra scout failed at 11:00 AM and has not yet failed again
-- **THEN** the ops row shows "infra scout failed 11:00 AM · retrying" and the headline does not count it as needing Mason
+#### Scenario: Untyped blocks are not hidden
+- **WHEN** four cards are blocked with no block kind and two are blocked with needs_input
+- **THEN** the totals show "6 waiting on you" and no "unclassified" figure appears
 
-#### Scenario: Retry succeeds
+### Requirement: Quiet failure note below the threshold
+When a job has failed but is below the Needs-you failure threshold (see `needs-you-queue`), the owning bot's row SHALL show one quiet note with a small red dot that states when it failed and when it runs next, for example "infra scout failed 11:00 AM · next run 3:00 PM". The wording SHALL NOT say "retrying", because nobody retries a failed run; the scheduler just runs the job again. The note SHALL NOT appear in Needs you or Reports, and SHALL disappear after the next successful run.
+
+#### Scenario: Below threshold
+- **WHEN** the ops infra scout (every 240 minutes) failed at 11:00 AM and has not failed again
+- **THEN** the ops row shows "infra scout failed 11:00 AM · next run 3:00 PM" and the headline does not count it as needing Mason
+
+#### Scenario: Next run succeeds
 - **WHEN** the next run succeeds
 - **THEN** the note is removed
 
@@ -54,14 +61,22 @@ For quiet jobs that file no Inbox item when their output is unchanged, the page 
 
 #### Scenario: Delivery error
 - **WHEN** a job's last delivery failed
-- **THEN** it is treated as a failure and follows the retry-pending and retry-failed rules
+- **THEN** it is treated as a failure with a streak of at least one and follows the failure-threshold rule
 
-### Requirement: Retry classification
-A job failure SHALL be classified as retry pending when the job's consecutive failure count is one and its next run is scheduled, and as retry failed when the count is two or more. The classification rule SHALL be defined in one place and covered by tests.
+### Requirement: Failure classification
+A job failure SHALL be classified as a quiet note or a Needs-you item by one rule, defined in one place and covered by tests: Needs you when the job's failure streak is two or more, or the streak is one or more and the job's run interval is 24 hours or longer; otherwise a quiet note. The run interval comes from the job's schedule (interval minutes; the gap between the next two fires of a cron expression; a one-time schedule counts as 24 hours or longer).
 
 #### Scenario: Two consecutive failures
-- **WHEN** a job's consecutive failure count reaches two
-- **THEN** the failure is classified retry failed and moves to Needs you
+- **WHEN** a job's failure streak reaches two
+- **THEN** the failure moves to Needs you
+
+#### Scenario: One failure of a daily job
+- **WHEN** a daily job has a failure streak of one
+- **THEN** the failure is a Needs-you item immediately
+
+#### Scenario: One failure of a frequent job
+- **WHEN** a job that runs more than once a day has a failure streak of one
+- **THEN** the failure is a quiet note on the bot's In-flight row
 
 ### Requirement: Collapsed by default when healthy
 When Needs you is empty, In flight SHALL render collapsed to one line per bot, and Reports SHALL remain visible.
