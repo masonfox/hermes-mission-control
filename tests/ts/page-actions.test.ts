@@ -560,3 +560,68 @@ test('a restored note that was edited is kept when the card shows a newer event'
   assert.ok(p.summaryReads() > before, 'the summary was not re-read')
   assert.equal(p.box()?.props.value, 'link them, and drop the old scan')
 })
+
+test('a note restored after a partial failure survives search hiding the card; the same choice re-sends the same body', async () => {
+  let fail = true
+  const p = await mountPage({
+    write: async () => {
+      if (fail) throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+      return { ok: true, card: { id: 't_3b3fb006', status: 'ready' } }
+    }
+  })
+  p.expand('t_3b3fb006')
+  p.type('link them')
+  clickNode(p.button('Keep both, link as related'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.equal(p.box()?.props.value, 'link them')
+  const search = () => p.nodes().find(n => n.type === 'SearchField') as HostNode
+  ;(search().props.onChange as (v: string) => void)('no card matches this zzzz')
+  await p.run.flush()
+  assert.equal(p.head('t_3b3fb006'), undefined, 'search did not hide the card')
+  ;(search().props.onClear as () => void)()
+  await p.run.flush()
+  if (p.box() === undefined) p.expand('t_3b3fb006')
+  assert.equal(p.box()?.props.value, 'link them')
+  fail = false
+  clickNode(p.button('Keep both, link as related'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  const writes = p.cardWrites()
+  assert.equal(writes.length, 2)
+  assert.equal(writes[1]?.name, writes[0]?.name)
+  assert.deepEqual(writes[1]?.params, writes[0]?.params)
+})
+
+test('Undo of a held re-choice never restores a saved note once the card shows a newer event', async () => {
+  let newer = false
+  const p = await mountPage({
+    summary: s => {
+      const c = s.kanban.cards.find(x => x.id === 't_3b3fb006')
+      if (c !== undefined && newer) c.event_id = 999
+    },
+    write: async () => {
+      throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+    }
+  })
+  p.expand('t_3b3fb006')
+  p.type('link them')
+  clickNode(p.button('Keep both, link as related'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.equal(p.box()?.props.value, 'link them')
+  // Choose again: the restored note is consumed into the held action.
+  clickNode(p.button('Keep both, link as related'))
+  assert.equal(p.box()?.props.value ?? '', '')
+  newer = true
+  const before = p.summaryReads()
+  await p.run.queryClient.invalidateQueries({ queryKey: KEYS.summary })
+  await p.run.flush()
+  assert.ok(p.summaryReads() > before, 'the summary was not re-read')
+  clickNode(p.button('Undo'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.equal(p.cardWrites().length, 1)
+  if (p.box() === undefined) p.expand('t_3b3fb006')
+  assert.equal(p.box()?.props.value ?? '', '')
+})

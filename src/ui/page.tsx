@@ -139,6 +139,20 @@ export function MissionControlPage() {
     [now, summaryQ.data, stateQ.data, gatewayQ.data, baseline, bot, query, t]
   )
 
+  // Each card item's current event from the last successful board read, before search, bot filter and snoozes.
+  // A failed board read keeps the previous value: an unreadable board never says a card changed or is gone.
+  const boardOk = summaryQ.data?.ok === true && summaryQ.data.summary.kanban.ok === true
+  const cardEvents = useRef<ReadonlyMap<string, number | null>>(new Map())
+  const boardEvents = useMemo(() => {
+    if (!boardOk) return null
+    const m = new Map<string, number | null>()
+    for (const i of [...model.classified.needsYou, ...model.classified.snoozed]) {
+      if (i.kind === 'decision' || i.kind === 'review') m.set(i.key, i.card.event_id)
+    }
+    return m
+  }, [boardOk, model.classified])
+  if (boardEvents !== null) cardEvents.current = boardEvents
+
   // Nav badge and the background refresh hand-off.
   useEffect(() => {
     if (!model.loading) mc.setBadge(model.badgeCount)
@@ -172,8 +186,12 @@ export function MissionControlPage() {
     })
   }, [])
   // The typed text a held write consumed: put back (into an empty box only) on Undo, when the write changed
-  // nothing, or when only the move after the saved comment failed.
-  const restoreDraft = useRef<(key: string, text: string | undefined, eventId?: number | null) => void>(() => undefined)
+  // nothing, or when only the move after the saved comment failed. Only for the event it was written for: once
+  // the card shows another event (or is gone), the text is not carried into it. `saved` marks text already on
+  // the card (the partial-failure case).
+  const restoreDraft = useRef<(key: string, text: string | undefined, eventId: number | null, saved?: boolean) => void>(
+    () => undefined
+  )
   const sendCardWrite = useCallback(
     (action: HeldAction, id: string) => {
       const t = tRef.current
@@ -200,15 +218,15 @@ export function MissionControlPage() {
             // empty box, so choosing again rebuilds the identical body: the backend skips the comment it already
             // has and only moves the card.
             host.notify({ kind: 'error', message: t('needsYou.partialFailed') })
-            restoreDraft.current(id, action.draft, action.body.event_id)
+            restoreDraft.current(id, action.draft, action.body.event_id, true)
           }
         } else if (isConflict(e)) {
           host.notify({ kind: 'error', message: t('needsYou.staleChanged') })
-          restoreDraft.current(id, action.draft)
+          restoreDraft.current(id, action.draft, action.body.event_id)
         } else {
           // Comment step failed, or the route is missing on an older backend: nothing was written.
           host.notify({ kind: 'error', message: t('needsYou.sendFailed') })
-          restoreDraft.current(id, action.draft)
+          restoreDraft.current(id, action.draft, action.body.event_id)
         }
         settle()
       }
@@ -343,13 +361,15 @@ export function MissionControlPage() {
   // still unchanged, so choosing on the newer event never posts it again. Text typed over it is kept.
   const restoredFor = useRef(new Map<string, { eventId: number | null; text: string }>())
 
-  // Never overwrites text typed since the write was queued: only an empty box gets the consumed text back. With
-  // `eventId` (the partial-failure case), the restored text is recorded as belonging to that event.
-  restoreDraft.current = (key, text, eventId) => {
+  // Never overwrites text typed since the write was queued: only an empty box gets the consumed text back, and
+  // only while the card's current (unfiltered) event is the one the write was for. Saved text (the
+  // partial-failure case) is recorded as belonging to that event.
+  restoreDraft.current = (key, text, eventId, saved = false) => {
     if (text === undefined || text === '') return
+    if (!cardEvents.current.has(key) || cardEvents.current.get(key) !== eventId) return
     setDrafts(prev => {
       if ((prev.get(key) ?? '') !== '') return prev
-      if (eventId !== undefined) restoredFor.current.set(key, { eventId, text })
+      if (saved) restoredFor.current.set(key, { eventId, text })
       const next = new Map(prev)
       next.set(key, text)
       return next
@@ -357,15 +377,11 @@ export function MissionControlPage() {
   }
 
   useEffect(() => {
-    if (restoredFor.current.size === 0) return
+    // Only a successful board read decides: a card hidden by search or the bot filter keeps its restored text.
+    if (boardEvents === null || restoredFor.current.size === 0) return
     const stale: { key: string; text: string }[] = []
     for (const [key, r] of restoredFor.current) {
-      const vm = model.needsYou.find(i => i.key === key)
-      const current =
-        vm !== undefined && (vm.item.kind === 'decision' || vm.item.kind === 'review')
-          ? vm.item.card.event_id
-          : undefined
-      if (current === r.eventId) continue
+      if (boardEvents.has(key) && boardEvents.get(key) === r.eventId) continue
       restoredFor.current.delete(key)
       stale.push({ key, text: r.text })
     }
@@ -379,7 +395,7 @@ export function MissionControlPage() {
       }
       return next ?? prev
     })
-  }, [model.needsYou])
+  }, [boardEvents])
 
   const hold = useCallback(
     (itemKey: string, action: HeldAction, label: string, message?: string) => {
@@ -395,7 +411,9 @@ export function MissionControlPage() {
   const undo = useCallback(
     (itemKey: string) => {
       const held = runner.pending().find(p => p.id === itemKey)
-      if (runner.undo(itemKey)) restoreDraft.current(itemKey, held?.action.draft)
+      if (runner.undo(itemKey) && held !== undefined) {
+        restoreDraft.current(itemKey, held.action.draft, held.action.body.event_id)
+      }
     },
     [runner]
   )
