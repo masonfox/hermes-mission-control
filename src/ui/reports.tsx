@@ -73,13 +73,16 @@ function ReportRow(props: { vm: ReportVM }) {
   const { vm } = props
   const ctl = usePage()
   const head = (
-    <div style={{ display: 'flex', gap: 8 }}>
-      {vm.unread ? <span aria-label={ctl.t('reports.unread')} role="img" style={s.dotUnread} /> : null}
-      <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-        <div style={{ ...s.title, fontWeight: vm.unread ? 700 : 400 }}>{vm.title}</div>
-        <div style={s.meta}>
-          <span>{vm.botName}</span>
-          <span>{vm.delivered}</span>
+    // Aligned columns: a fixed unread-dot column, so read and unread titles start at the same position.
+    <div style={s.reportGrid}>
+      {vm.unread ? <span aria-label={ctl.t('reports.unread')} role="img" style={s.dotUnread} /> : <span />}
+      <div style={{ minWidth: 0 }}>
+        <div style={{ overflowWrap: 'anywhere' }}>
+          <span style={{ ...s.title, fontWeight: vm.unread ? 600 : 400 }}>{vm.title}</span>
+          <span style={{ ...s.small, color: color.tertiary }}>
+            {' · '}
+            {vm.botName} · {vm.delivered}
+          </span>
         </div>
         {vm.preview === '' ? null : (
           <div

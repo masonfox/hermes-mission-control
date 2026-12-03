@@ -37,7 +37,7 @@
   - a relative path `a/b` is not a chip
   - a 200-character no-extension run stops at whitespace
   - `ENOENT`, `HTTP 502`
-- [ ] 3.4 Route Send & resume, Send note and Resume without reply through the existing undo runner, with draft restore on Undo and on comment failure, and Retry resume on an unblock failure. Verify: `tests/ts/page-actions.test.ts`, with fake timers and a fake rest client, covers each case below.
+- [x] 3.4 Route Send & resume, Send note and Resume without reply through the existing undo runner, with draft restore on Undo and on comment failure, and Retry resume on an unblock failure. Verify: `tests/ts/page-actions.test.ts`, with fake timers and a fake rest client, covers each case below.
   - hold for 10 s, then exactly one POST
   - Undo means zero POSTs and the draft restored
   - flush on page leave sends once
@@ -53,21 +53,21 @@
 
 ## 5. Needs-you layout (frame 1 / frame 5)
 
-- [ ] 5.1 Make expansion single-item in `src/ui/page-ctl.tsx` / `page.tsx` (expanding one collapses the other; j/k does not expand). Verify: a page test shows two activations leave one expanded, and the j/k focus test still passes.
+- [x] 5.1 Make expansion single-item in `src/ui/page-ctl.tsx` / `page.tsx` (expanding one collapses the other; j/k does not expand). Verify: a page test shows two activations leave one expanded, and the j/k focus test still passes.
 - [ ] 5.2 Rebuild the collapsed row as the D5 grid (tag column, bold title with dim id, meta line with `Rec:`, right-aligned main action and ⋯; phone stacking). Remove the leading chevron and keep the right-edge chevron for the expanded state. Verify: page tests assert the main action fires the same held action as the expanded panel, ⋯ appears only on blocked cards, and the stale wait text alone uses `--ui-yellow`.
-- [ ] 5.3 Rebuild the expanded item:
+- [x] 5.3 Rebuild the expanded item:
   - left: question, lettered full options, clamped WHY/detail with More, the REPLY box and action row
   - right: the recommends panel with the bold recommendation, rationale, stacked buttons, Approve with note, Snooze and the undo note
   - fallback items in one column
   Verify: page tests for the fallback layout and the decision layout, and the undo note reads "You can undo for 10 seconds."
-- [ ] 5.4 Render chips from `text-chips.ts` in WHY, detail and failed-job errors, with copy-on-activate and the "Copied" toast, falling back to selecting the text. Verify: a page test copies the live path exactly through a fake clipboard, and the keyboard activation (Enter/Space) works.
-- [ ] 5.5 Update `src/i18n/en.ts` for every new string (Send & resume, Send note, Resume without reply, More actions, helper, held messages, failure messages, Copied, More/Less). Verify: `tests/ts/i18n.test.ts` passes, with no hard-coded user-visible strings in `src/ui`.
+- [x] 5.4 Render chips from `text-chips.ts` in WHY, detail and failed-job errors, with copy-on-activate and the "Copied" toast, falling back to selecting the text. Verify: a page test copies the live path exactly through a fake clipboard, and the keyboard activation (Enter/Space) works.
+- [x] 5.5 Update `src/i18n/en.ts` for every new string (Send & resume, Send note, Resume without reply, More actions, helper, held messages, failure messages, Copied, More/Less). Verify: `tests/ts/i18n.test.ts` passes, with no hard-coded user-visible strings in `src/ui`.
 
 ## 6. Page chrome, In flight and Reports alignment
 
-- [ ] 6.1 Add section headers (codicon plus accent uppercase label, In flight totals right-aligned or wrapped on phone), bordered section containers with thin row separators, and the page eyebrow with Board ↗ / Scheduled jobs ↗ links. Verify: page tests show no count pill in any header and the totals text is unchanged.
+- [x] 6.1 Add section headers (codicon plus accent uppercase label, In flight totals right-aligned or wrapped on phone), bordered section containers with thin row separators, and the page eyebrow with Board ↗ / Scheduled jobs ↗ links. Verify: page tests show no count pill in any header and the totals text is unchanged.
 - [ ] 6.2 Align In flight rows (dot | bot | activity | expand) and Report rows (unread dot | title block) as grids. Verify: the frame-1 harness screenshot shows the text columns aligned, and the existing in-flight and reports tests pass.
-- [ ] 6.3 Show bot names as lowercase profile names everywhere except the headline's sentence start. Verify: the `headline.test.ts` busy case still reads "Librarian is waiting on 3.", and a view-model test shows meta lines use "librarian".
+- [x] 6.3 Show bot names as lowercase profile names everywhere except the headline's sentence start. Verify: the `headline.test.ts` busy case still reads "Librarian is waiting on 3.", and a view-model test shows meta lines use "librarian".
 
 ## 7. Visual check deliverable
 

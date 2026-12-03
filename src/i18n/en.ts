@@ -28,7 +28,10 @@ export const en = {
     clearFilter: 'Clear filter',
     filterBy: (bot: string) => `Only ${bot}`,
     loading: 'Loading…',
-    searchLabel: 'Search Mission Control'
+    searchLabel: 'Search Mission Control',
+    eyebrow: 'Mission Control',
+    boardLink: 'Board ↗',
+    jobsLink: 'Scheduled jobs ↗'
   },
   sections: {
     needsYou: 'Needs you',
@@ -115,6 +118,8 @@ export const en = {
     copyManually: 'Press Ctrl+C to copy',
     copyChip: (text: string) => `Copy ${text}`,
     optionsHeading: 'Options',
+    rec: (label: string) => `Rec: ${label}`,
+    replyLabel: 'Reply',
     pendingSend: (action: string) => `${action} in 10 seconds`,
     replyPlaceholder: (bot: string) => `Reply to ${bot}…`,
     recommends: (bot: string) => `${bot} recommends`,

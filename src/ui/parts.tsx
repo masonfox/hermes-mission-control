@@ -8,8 +8,10 @@ import {
   DropdownMenuTrigger,
   Textarea
 } from '@hermes/plugin-sdk'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SNOOZE_CHOICES, snoozeUntil } from '../core/snooze.ts'
+import { tokenize } from '../core/text-chips.ts'
 import { formatClock } from '../core/time.ts'
 import { rowTreatment } from '../core/view-model.ts'
 import { usePage } from './page-ctl.tsx'
@@ -31,13 +33,25 @@ export function CardTitle(props: { title: string; id: string | null; weight?: nu
   )
 }
 
-/** A focusable row: head (always shown) and body (shown when expanded). Treatments come from rowTreatment(). */
-export function Row(props: { id: string; head: ReactNode; children?: ReactNode; lead?: ReactNode }) {
+/**
+ * A focusable row: head (always shown) and body (shown when expanded). Treatments come from rowTreatment(). There is
+ * no leading chevron: the expand chevron sits at the right edge (always for In flight / Reports rows, only while
+ * expanded for Needs-you rows, whose right edge holds the main action). `trail` holds right-aligned controls; their
+ * clicks never toggle the row.
+ */
+export function Row(props: {
+  id: string
+  head: ReactNode
+  children?: ReactNode
+  trail?: ReactNode
+  chevron?: 'always' | 'expanded'
+}) {
   const ctl = usePage()
   const expanded = ctl.isExpanded(props.id)
   const tr = rowTreatment({ focused: ctl.focusedId === props.id, keyboard: ctl.keyboard, expanded })
+  const showChevron = (props.chevron ?? 'always') === 'always' || expanded
   return (
-    <div style={{ ...s.row, ...tr.style }}>
+    <div data-mc-row="" style={{ ...s.row, ...tr.style }}>
       {/* biome-ignore lint/a11y/useSemanticElements: the row head holds its own links ("3 waiting on you"), and a <button> cannot contain buttons. */}
       <div
         aria-expanded={expanded}
@@ -54,9 +68,15 @@ export function Row(props: { id: string; head: ReactNode; children?: ReactNode; 
         style={s.rowHead}
         tabIndex={0}
       >
-        <Codicon name="chevron-right" size={14} style={s.chevron(tr.chevron)} />
-        {props.lead}
         <div style={s.rowBody}>{props.head}</div>
+        {props.trail === undefined ? null : (
+          // biome-ignore lint/a11y/noStaticElementInteractions: stops clicks on the row's own buttons from toggling it.
+          // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard activation of the inner buttons never reaches the row.
+          <div onClick={e => e.stopPropagation()} style={s.rowTrail}>
+            {props.trail}
+          </div>
+        )}
+        {showChevron ? <Codicon name="chevron-right" size={12} style={s.chevron(tr.chevron)} /> : null}
       </div>
       {expanded ? props.children : null}
     </div>
@@ -95,7 +115,7 @@ export function SnoozeMenu(props: { itemKey: string }) {
   )
 }
 
-/** The pending note for a held decision: "Keep both · sending in 10 seconds  [Undo]". */
+/** The held message with Undo: "Keep both · sending in 10 seconds", "Sent · librarian will resume". */
 export function PendingBar(props: { itemKey: string }) {
   const ctl = usePage()
   const label = ctl.pending.get(props.itemKey)
@@ -112,7 +132,7 @@ export function PendingBar(props: { itemKey: string }) {
   return (
     <div style={s.pending}>
       <Codicon name="clock" size={12} />
-      <span>{ctl.t('needsYou.pendingDecision', label)}</span>
+      <span>{label}</span>
       <Button
         onClick={e => {
           e.stopPropagation()
@@ -136,19 +156,25 @@ export function OpenThread(props: { sessionId: string | null; profile: string | 
   )
 }
 
-/** A reply box that starts empty (placeholder only); the caller decides what Send does and when it shows. */
+/**
+ * A reply box that starts empty (placeholder only); the caller decides what Send does. It carries
+ * `data-mc-field`, so the page's scoped style gives it a readable boundary and placeholder (design D4).
+ */
 export function ReplyBox(props: {
   value: string
   onChange: (v: string) => void
   placeholder: string
   label?: string
   disabled?: boolean
+  autoFocus?: boolean
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {props.label === undefined ? null : <span style={{ ...s.small, color: color.secondary }}>{props.label}</span>}
+      {props.label === undefined ? null : <span style={s.fieldLabel}>{props.label}</span>}
       <Textarea
         aria-label={props.label ?? props.placeholder}
+        autoFocus={props.autoFocus}
+        data-mc-field=""
         disabled={props.disabled}
         onChange={e => props.onChange(e.target.value)}
         placeholder={props.placeholder}
@@ -158,4 +184,87 @@ export function ReplyBox(props: {
       />
     </div>
   )
+}
+
+/**
+ * Text clamped to two lines with a "More" / "Less" control (needs-you-queue "Tamed item body"). The control shows
+ * only when the text actually overflows two lines, measured after layout (scrollHeight > clientHeight).
+ */
+export function Clamp(props: { children: ReactNode; style?: CSSProperties }) {
+  const ctl = usePage()
+  const [open, setOpen] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+  const ref = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (el === null || open) return
+    const sh = (el as { scrollHeight?: number }).scrollHeight
+    const ch = (el as { clientHeight?: number }).clientHeight
+    setOverflows(typeof sh === 'number' && typeof ch === 'number' && sh > ch + 1)
+  })
+  return (
+    <div style={props.style}>
+      <div ref={ref} style={open ? s.clampOpen : s.clamp}>
+        {props.children}
+      </div>
+      {overflows || open ? (
+        <button
+          aria-expanded={open}
+          onClick={e => {
+            e.stopPropagation()
+            setOpen(o => !o)
+          }}
+          style={s.link}
+          type="button"
+        >
+          {ctl.t(open ? 'actions.less' : 'actions.more')}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Text with absolute paths and error codes shown as monospace chips (core/text-chips.ts). A chip is a button:
+ * activating it (click, Enter or Space) copies its exact text and confirms with "Copied". The rest of the text is
+ * shown as written.
+ */
+export function ChipText(props: { text: string }) {
+  const ctl = usePage()
+  return (
+    <>
+      {tokenize(props.text).map((tok, i) =>
+        tok.kind === 'text' ? (
+          <span key={i}>{tok.value}</span>
+        ) : (
+          <button
+            aria-label={ctl.t('needsYou.copyChip', tok.value)}
+            data-mc-chip={tok.kind}
+            key={i}
+            onClick={e => {
+              e.stopPropagation()
+              const el = e.currentTarget as HTMLElement | null
+              ctl.copy(tok.value, () => selectText(el))
+            }}
+            style={s.chip}
+            title={ctl.t('needsYou.copyChip', tok.value)}
+            type="button"
+          >
+            {tok.value}
+          </button>
+        )
+      )}
+    </>
+  )
+}
+
+/** Selects an element's text so Ctrl+C copies it (the fallback when the clipboard API is unavailable). */
+function selectText(el: HTMLElement | null): void {
+  if (el === null || typeof window === 'undefined' || typeof window.getSelection !== 'function') return
+  const sel = window.getSelection()
+  if (sel === null || typeof document.createRange !== 'function') return
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  sel.removeAllRanges()
+  sel.addRange(range)
 }

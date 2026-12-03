@@ -45,24 +45,53 @@ export const s = {
     color: color.tertiary
   }),
   sinceLine: { flex: '1 1 auto', minWidth: 0, color: color.tertiary } as CSSProperties,
-  section: { margin: '0 0 24px' } as CSSProperties,
-  sectionHead: {
+  eyebrowRow: {
     display: 'flex',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: 12,
     flexWrap: 'wrap',
-    padding: '0 0 6px',
-    margin: '0 0 2px',
-    borderBottom: `1px solid ${color.stroke}`
+    margin: '0 0 6px',
+    fontSize: 12
   } as CSSProperties,
-  sectionTitle: {
-    fontSize: 12,
+  eyebrow: {
+    fontSize: 11,
     fontWeight: 600,
-    letterSpacing: 0.3,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
-    color: color.secondary,
+    color: color.tertiary
+  } as CSSProperties,
+  section: { margin: '0 0 24px' } as CSSProperties,
+  sectionHead: (narrow: boolean): CSSProperties => ({
+    display: 'flex',
+    flexDirection: narrow ? 'column' : 'row',
+    alignItems: narrow ? 'flex-start' : 'baseline',
+    justifyContent: 'space-between',
+    gap: narrow ? 2 : 12,
+    padding: '0 0 8px'
+  }),
+  sectionTitle: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    fontSize: 11,
+    fontWeight: 600,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: color.accent,
     margin: 0
+  } as CSSProperties,
+  sectionAside: (narrow: boolean): CSSProperties => ({
+    fontSize: 12,
+    color: color.tertiary,
+    textAlign: narrow ? 'left' : 'right',
+    minWidth: 0
+  }),
+  /** One bordered container per section; rows inside are separated by thin lines (the last one has none). */
+  sectionBox: {
+    border: `1px solid ${color.strokeStrong}`,
+    borderRadius: 6,
+    overflow: 'hidden'
   } as CSSProperties,
   dim: { color: color.tertiary } as CSSProperties,
   faint: { color: color.quaternary } as CSSProperties,
@@ -78,18 +107,60 @@ export const s = {
   row: {
     position: 'relative',
     borderBottom: `1px solid ${color.stroke}`,
-    borderRadius: 4,
     cursor: 'default'
   } as CSSProperties,
   rowHead: {
     display: 'flex',
     alignItems: 'flex-start',
     gap: 8,
-    padding: '9px 10px 9px 8px',
+    padding: '10px 12px',
     cursor: 'pointer',
     outline: 'none'
   } as CSSProperties,
   rowBody: { flex: '1 1 auto', minWidth: 0 } as CSSProperties,
+  rowTrail: { flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 6 } as CSSProperties,
+  /** In flight row: status dot | bot | activity (the expand chevron follows at the right edge). */
+  botGrid: (narrow: boolean): CSSProperties => ({
+    display: 'grid',
+    gridTemplateColumns: narrow ? '14px 64px minmax(0, 1fr)' : '14px 76px minmax(0, 1fr)',
+    columnGap: 6,
+    alignItems: 'baseline'
+  }),
+  /** Report row: unread dot | title block. */
+  reportGrid: { display: 'grid', gridTemplateColumns: '14px minmax(0, 1fr)', alignItems: 'baseline' } as CSSProperties,
+  fieldLabel: {
+    fontSize: 11,
+    fontWeight: 600,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: color.tertiary
+  } as CSSProperties,
+  clamp: {
+    display: '-webkit-box',
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: 'vertical',
+    overflow: 'hidden',
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+    color: color.secondary
+  } as CSSProperties,
+  clampOpen: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: color.secondary } as CSSProperties,
+  chip: {
+    display: 'inline',
+    font: 'inherit',
+    fontFamily: 'var(--font-mono, ui-monospace, monospace)',
+    fontSize: '0.92em',
+    color: color.primary,
+    background: 'var(--ui-inline-code-background)',
+    border: 'none',
+    borderRadius: 4,
+    padding: '0 4px',
+    margin: 0,
+    cursor: 'copy',
+    overflowWrap: 'anywhere',
+    wordBreak: 'break-all',
+    textAlign: 'left'
+  } as CSSProperties,
   title: {
     color: color.primary,
     fontWeight: 500,
@@ -116,10 +187,30 @@ export const s = {
     padding: '0 5px',
     lineHeight: '16px'
   } as CSSProperties,
+  /** Needs-you collapsed row (desktop): type tag | title + meta (the main action and ⋯ follow in the row trail). */
+  needsGrid: {
+    display: 'grid',
+    gridTemplateColumns: '84px minmax(0, 1fr)',
+    columnGap: 8,
+    alignItems: 'start'
+  } as CSSProperties,
+  metaLine: { fontSize: 12, color: color.tertiary, marginTop: 2, overflowWrap: 'anywhere' } as CSSProperties,
+  question: { color: color.primary, fontWeight: 500, overflowWrap: 'anywhere' } as CSSProperties,
+  optionList: { listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4 } as CSSProperties,
+  optionItem: {
+    display: 'grid',
+    gridTemplateColumns: '28px minmax(0, 1fr)',
+    color: color.secondary,
+    overflowWrap: 'anywhere'
+  } as CSSProperties,
+  optionKey: { color: color.tertiary, fontWeight: 600 } as CSSProperties,
+  recText: { color: color.primary, fontWeight: 600, overflowWrap: 'anywhere' } as CSSProperties,
+  /** Buttons stacked at full width in the recommends panel. */
+  stack: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6 } as CSSProperties,
   line: { color: color.secondary, marginTop: 3, whiteSpace: 'normal', overflowWrap: 'anywhere' } as CSSProperties,
   chevron: (deg: number): CSSProperties => ({
     flex: '0 0 auto',
-    marginTop: 2,
+    marginTop: 4,
     color: color.tertiary,
     transform: `rotate(${deg}deg)`,
     transition: 'transform 120ms ease'
@@ -128,7 +219,7 @@ export const s = {
     display: 'flex',
     flexDirection: narrow ? 'column' : 'row',
     gap: narrow ? 12 : 16,
-    padding: narrow ? '0 10px 12px 10px' : '0 12px 14px 30px'
+    padding: narrow ? '0 12px 12px 12px' : '4px 12px 14px 104px'
   }),
   col: { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 } as CSSProperties,
   recPanel: (narrow: boolean): CSSProperties => ({
@@ -140,7 +231,13 @@ export const s = {
     flexDirection: 'column',
     gap: 8
   }),
-  recHead: { fontSize: 12, fontWeight: 600, color: color.secondary } as CSSProperties,
+  recHead: {
+    fontSize: 11,
+    fontWeight: 600,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: color.tertiary
+  } as CSSProperties,
   actions: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' } as CSSProperties,
   text: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: color.secondary } as CSSProperties,
   code: {

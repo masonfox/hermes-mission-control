@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { KEYS } from '../../src/data/keys.ts'
 import type { HostNode } from './fakes/react.ts'
 import { readJson } from './helpers.ts'
+import { click as clickNode, mountPage } from './page-harness.ts'
 import { deferred, runPlugin } from './plugin-run.ts'
 
 function click(n: HostNode | undefined): void {
@@ -174,4 +175,197 @@ test('a pre-write summary refetch replaced mid-reconciliation never opens the ga
   await run.flush()
   assert.equal(merge().props.disabled, false)
   root.unmount()
+})
+
+// ── Send & resume, Send note, Resume without reply (revise-mission-control-ui task 3.4) ──
+// t_7a9e0b11 is a blocked librarian card with a prose reason (a fallback card: no decision buttons), event 20.
+
+const FALLBACK = 't_7a9e0b11'
+
+test('Send & resume is held 10 s with the resulting status, then posts exactly once', async () => {
+  const p = await mountPage()
+  p.expand(FALLBACK)
+  p.type('  Go with A, but keep the mobi until the EPUB is verified ')
+  clickNode(p.button('Send & resume'))
+  assert.ok(
+    p.nodes().some(n => p.text(n) === 'Sent · librarian will resume'),
+    'held message'
+  )
+  assert.ok(p.buttons('Undo').length > 0)
+  await p.run.advance(9_999)
+  assert.equal(p.cardWrites().length, 0)
+  await p.run.advance(1)
+  assert.deepEqual(
+    p.cardWrites().map(c => [c.name, c.params]),
+    [
+      [
+        `POST /cards/${FALLBACK}/resume`,
+        { event_id: 20, text: 'Go with A, but keep the mobi until the EPUB is verified' }
+      ]
+    ]
+  )
+  await p.run.advance(30_000)
+  assert.equal(p.cardWrites().length, 1)
+})
+
+test('Undo within 10 s writes nothing and puts the typed text back in the reply box', async () => {
+  const p = await mountPage()
+  p.expand(FALLBACK)
+  p.type('keep the mobi')
+  clickNode(p.button('Send & resume'))
+  assert.equal(p.box()?.props.value, '')
+  clickNode(p.button('Undo'))
+  await p.run.advance(20_000)
+  assert.equal(p.cardWrites().length, 0)
+  assert.equal(p.box()?.props.value, 'keep the mobi')
+})
+
+test('leaving the page during the hold flushes the held write once (decision.md condition b)', async () => {
+  const p = await mountPage()
+  p.expand(FALLBACK)
+  p.type('note for later')
+  clickNode(p.button('Send note'))
+  const doc = (globalThis as unknown as { document: EventTarget & { visibilityState: string } }).document
+  doc.visibilityState = 'hidden'
+  doc.dispatchEvent(new Event('visibilitychange'))
+  await p.run.flush()
+  assert.deepEqual(
+    p.cardWrites().map(c => [c.name, c.params]),
+    [[`POST /cards/${FALLBACK}/reply`, { event_id: 20, text: 'note for later' }]]
+  )
+  await p.run.advance(20_000)
+  doc.visibilityState = 'visible'
+  assert.equal(p.cardWrites().length, 1, 'sent twice')
+})
+
+test('Send note is held with "Sent · stays blocked" and posts only the comment', async () => {
+  const p = await mountPage()
+  p.expand(FALLBACK)
+  p.type('just a note')
+  clickNode(p.button('Send note'))
+  assert.ok(p.nodes().some(n => p.text(n) === 'Sent · stays blocked'))
+  await p.run.advance(10_000)
+  assert.deepEqual(
+    p.cardWrites().map(c => c.name),
+    [`POST /cards/${FALLBACK}/reply`]
+  )
+})
+
+test('Resume without reply from ⋯ is held and unblocks with no text', async () => {
+  const p = await mountPage()
+  const menu = p
+    .within(p.row(FALLBACK))
+    .find(n => n.type === 'DropdownMenuItem' && p.text(n) === 'Resume without reply')
+  assert.ok(menu !== undefined)
+  ;(menu.props.onSelect as () => void)()
+  assert.ok(p.nodes().some(n => p.text(n) === 'Resumed · librarian will pick it up'))
+  await p.run.advance(10_000)
+  assert.deepEqual(
+    p.cardWrites().map(c => [c.name, c.params]),
+    [[`POST /cards/${FALLBACK}/resume`, { event_id: 20 }]]
+  )
+})
+
+test('a 409 when the held resume is sent refreshes the queue and says the card changed', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw Object.assign(new Error('409: {"error":"stale"}'), { statusCode: 409 })
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go')
+  clickNode(p.button('Send & resume'))
+  const before = p.summaryReads()
+  await p.run.advance(10_000)
+  assert.ok(p.run.toasts.includes('This card changed since you opened it. The page has been refreshed.'))
+  assert.ok(p.summaryReads() > before, 'queue not refreshed')
+})
+
+test('502 at the comment step: "Could not send. Nothing was changed." and the text is back in the box', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw new Error('502: {"error":"cli_failed","step":"comment","detail":"boom"}')
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  assert.ok(p.run.toasts.includes('Could not send. Nothing was changed.'))
+  assert.equal(p.box()?.props.value, 'go with A')
+  assert.equal(p.buttons('Retry resume').length, 0)
+})
+
+test('502 at the unblock step: "Sent as a note · resume failed"; Retry resume posts the same body', async () => {
+  let fail = true
+  const p = await mountPage({
+    write: async () => {
+      if (fail) throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+      return { ok: true, card: { id: FALLBACK, status: 'ready' } }
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  assert.ok(p.run.toasts.includes('Sent as a note · resume failed'))
+  assert.ok(p.nodes().some(n => p.text(n) === 'Sent as a note · resume failed'))
+  fail = false
+  clickNode(p.button('Retry resume'))
+  await p.run.flush()
+  const writes = p.cardWrites()
+  assert.equal(writes.length, 2)
+  assert.deepEqual(writes[1]?.params, writes[0]?.params)
+  assert.equal(writes[1]?.name, `POST /cards/${FALLBACK}/resume`)
+  assert.equal(p.buttons('Retry resume').length, 0)
+})
+
+test('a returned status that contradicts the prediction is stated', async () => {
+  const p = await mountPage({ write: async () => ({ ok: true, card: { id: FALLBACK, status: 'todo' } }) })
+  p.expand(FALLBACK)
+  p.type('go')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  assert.ok(
+    p.run.toasts.some(m => /back to todo/.test(m)),
+    p.run.toasts.join(' | ')
+  )
+})
+
+test('an open parent predicts "back to todo" in the held message', async () => {
+  const p = await mountPage({
+    summary: s => {
+      const c = s.kanban.cards.find(x => x.id === FALLBACK)
+      if (c !== undefined) c.open_parents = 1
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go')
+  clickNode(p.button('Send & resume'))
+  assert.ok(p.nodes().some(n => p.text(n) === 'Sent · back to todo, waits on 1 card'))
+})
+
+test('send buttons are always shown on a blocked card, disabled with the helper until text is typed', async () => {
+  const p = await mountPage()
+  p.expand(FALLBACK)
+  assert.equal(p.button('Send & resume').props.disabled, true)
+  assert.equal(p.button('Send note').props.disabled, true)
+  assert.ok(p.nodes().some(n => p.text(n) === 'Type a reply to enable'))
+  assert.equal(p.button('Send & resume').props.variant, 'default', 'fallback: Send & resume is the filled primary')
+  assert.equal(p.button('Send note').props.variant, 'outline')
+  p.type('   ')
+  assert.equal(p.button('Send & resume').props.disabled, true)
+  p.type('ok')
+  assert.equal(p.button('Send & resume').props.disabled, false)
+  assert.equal(p.button('Send note').props.disabled, false)
+  assert.ok(!p.nodes().some(n => p.text(n) === 'Type a reply to enable'))
+})
+
+test('on a card with decision buttons both send actions are outlined', async () => {
+  const p = await mountPage()
+  p.expand('t_3b3fb006')
+  p.type('ok')
+  assert.equal(p.button('Send & resume').props.variant, 'outline')
+  assert.equal(p.button('Send note').props.variant, 'outline')
+  assert.equal(p.button('Keep both, link as related').props.variant, 'default')
 })

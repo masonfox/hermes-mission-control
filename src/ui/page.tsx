@@ -19,24 +19,24 @@ import {
 } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { botDisplayName } from '../core/headline.ts'
 import { PLUGIN_ID } from '../core/ids.ts'
 import type { GatewaySnapshot, StateSource, SummarySource } from '../core/page-model.ts'
 import { buildPage } from '../core/page-model.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import { snoozeUntil } from '../core/snooze.ts'
 import { createUndoRunner } from '../core/undo.ts'
-import { noteGating, recommendedDecision, replyBoxInitialState } from '../core/view-model.ts'
+import { noteGating, recommendedDecision, replyBoxInitialState, resumeCorrectionText } from '../core/view-model.ts'
 import type { StateOp } from '../data/actions.ts'
 import type { Route } from '../data/host.ts'
-import { isConflict } from '../data/host.ts'
+import { errorStep, isConflict } from '../data/host.ts'
 import { KEYS, POLL } from '../data/keys.ts'
 import { archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
 import { InFlightSection } from './in-flight.tsx'
 import { NeedsYouSection } from './needs-you.tsx'
-import type { HeldAction, PageCtl } from './page-ctl.tsx'
+import type { HeldAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
 import { PageCtx } from './page-ctl.tsx'
+import { PageStyle } from './page-style.tsx'
 import { ReportsSection } from './reports.tsx'
 import { color, s } from './styles.ts'
 
@@ -46,19 +46,30 @@ function isTyping(el: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
 }
 
+/** A section: codicon + accent uppercase label (no count pill), an optional dim aside (In flight totals: right-aligned
+ * on desktop, its own line on phone), and one bordered container whose rows are separated by thin lines. */
 function Section(props: {
+  icon: string
   title: string
+  narrow: boolean
   aside?: ReactNode
   children: ReactNode
   sectionRef?: (el: HTMLElement | null) => void
 }) {
   return (
     <section ref={props.sectionRef} style={s.section}>
-      <div style={s.sectionHead}>
-        <h2 style={s.sectionTitle}>{props.title}</h2>
-        {props.aside}
+      <div style={s.sectionHead(props.narrow)}>
+        <h2 style={s.sectionTitle}>
+          <Codicon name={props.icon} size={12} />
+          <span>{props.title}</span>
+        </h2>
+        {props.aside === undefined || props.aside === null ? null : (
+          <div style={s.sectionAside(props.narrow)}>{props.aside}</div>
+        )}
       </div>
-      {props.children}
+      <div data-mc-box="" style={s.sectionBox}>
+        {props.children}
+      </div>
     </section>
   )
 }
@@ -130,34 +141,76 @@ export function MissionControlPage() {
   const tRef = useRef(t)
   tRef.current = t
   const labels = useRef(new Map<string, string>())
+  const messages = useRef(new Map<string, string>())
   const [pending, setPending] = useState<ReadonlyMap<string, string>>(new Map())
+  const [failures, setFailures] = useState<ReadonlyMap<string, ResumeFailure>>(new Map())
+  const setFailure = useCallback((key: string, f: ResumeFailure | null) => {
+    setFailures(prev => {
+      if (f === null && !prev.has(key)) return prev
+      const next = new Map(prev)
+      if (f === null) next.delete(key)
+      else next.set(key, f)
+      return next
+    })
+  }, [])
+  // The typed text a held write consumed: put back on Undo, or when the write changed nothing.
+  const restoreDraft = useRef<(key: string, text: string | undefined) => void>(() => undefined)
+  const sendCardWrite = useCallback(
+    (action: HeldAction, id: string) => {
+      const t = tRef.current
+      // In flight until the write settles and a summary read that started after it has been published:
+      // controls stay disabled meanwhile, also across an unmount/remount (a remount never shows controls from
+      // the cached pre-write summary), and a cancelled or replaced refetch never opens the gate early. A
+      // failed re-read settles as a board gap, which shows no controls.
+      mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
+      const settle = () => void mc.reconcileSummary().finally(() => mc.inflight.remove(id))
+      const failed = (e: unknown) => {
+        if (isConflict(e)) {
+          host.notify({ kind: 'error', message: t('needsYou.staleChanged') })
+          restoreDraft.current(id, action.draft)
+        } else if (action.kind === 'resume' && action.body.text !== undefined && errorStep(e) === 'unblock') {
+          // The comment is on the card; only the unblock failed. Retry re-sends the same body: the backend skips
+          // the comment it already has and runs only the unblock.
+          host.notify({ kind: 'error', message: t('needsYou.resumeFailed') })
+          setFailure(id, { message: t('needsYou.resumeFailed'), retry: action })
+        } else {
+          // Comment step failed, or the route is missing on an older backend: nothing was written.
+          host.notify({ kind: 'error', message: t('needsYou.sendFailed') })
+          restoreDraft.current(id, action.draft)
+        }
+        settle()
+      }
+      switch (action.kind) {
+        case 'answer':
+          actions.answerCard(action.cardId, action.body).then(settle, failed)
+          return
+        case 'review':
+          actions.reviewCard(action.cardId, action.body).then(settle, failed)
+          return
+        case 'note':
+          actions.replyCard(action.cardId, action.body).then(settle, failed)
+          return
+        case 'resume':
+          setFailure(id, null)
+          actions.resumeCard(action.cardId, action.body).then(r => {
+            const fix = resumeCorrectionText(action.openParents, r?.card?.status, action.bot, t)
+            if (fix !== null) host.notify({ kind: 'info', message: fix })
+            settle()
+          }, failed)
+          return
+      }
+    },
+    [actions, mc, setFailure]
+  )
   const runner = useMemo(
     () =>
       createUndoRunner<HeldAction>({
         schedule: (fn, ms) => ctx.setTimeout(fn, ms),
         nowMs: () => Date.now(),
-        onChange: p => setPending(new Map(p.map(x => [x.id, labels.current.get(x.id) ?? '']))),
-        send: (action, id) => {
-          // In flight until the write settles and a summary read that started after it has been published:
-          // controls stay disabled meanwhile, also across an unmount/remount (a remount never shows controls from
-          // the cached pre-write summary), and a cancelled or replaced refetch never opens the gate early. A
-          // failed re-read settles as a board gap, which shows no controls.
-          mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
-          const settle = () => void mc.reconcileSummary().finally(() => mc.inflight.remove(id))
-          const write =
-            action.kind === 'answer'
-              ? actions.answerCard(action.cardId, action.body)
-              : actions.reviewCard(action.cardId, action.body)
-          write.then(settle).catch(e => {
-            host.notify({
-              kind: 'error',
-              message: isConflict(e) ? tRef.current('needsYou.staleChanged') : tRef.current('needsYou.sendFailed')
-            })
-            settle()
-          })
-        }
+        onChange: p => setPending(new Map(p.map(x => [x.id, messages.current.get(x.id) ?? '']))),
+        send: sendCardWrite
       }),
-    [ctx, actions, mc]
+    [ctx, sendCardWrite]
   )
   const [sending, setSending] = useState<ReadonlyMap<string, string>>(new Map())
   useEffect(() => {
@@ -193,16 +246,32 @@ export function MissionControlPage() {
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [keyboard, setKeyboard] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const [replyFocus, setReplyFocus] = useState<string | null>(null)
   const [snoozeOpen, setSnoozeOpen] = useState<string | null>(null)
   const rowEls = useRef(new Map<string, HTMLElement>())
   const rootRef = useRef<HTMLElement | null>(null)
   const needsYouRef = useRef<HTMLElement | null>(null)
 
-  const toggle = useCallback((id: string) => {
+  // Single expanded item (needs-you-queue): expanding a Needs-you item collapses any other Needs-you item. In
+  // flight and Reports rows keep expanding independently.
+  const needsYouKeys = useRef<ReadonlySet<string>>(new Set())
+  const expandOnly = useCallback((id: string, open: boolean) => {
     setExpanded(prev => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (needsYouKeys.current.has(id)) for (const k of needsYouKeys.current) if (k !== id) next.delete(k)
+      if (open) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  const toggle = useCallback((id: string) => {
+    setReplyFocus(null)
+    setExpanded(prev => {
+      const open = !prev.has(id)
+      const next = new Set(prev)
+      if (open && needsYouKeys.current.has(id)) for (const k of needsYouKeys.current) next.delete(k)
+      if (open) next.add(id)
+      else next.delete(id)
       return next
     })
   }, [])
@@ -237,27 +306,59 @@ export function MissionControlPage() {
     })
   }, [])
 
+  restoreDraft.current = (key, text) => {
+    if (text !== undefined && text !== '') setDraft(key, text)
+  }
+
   const hold = useCallback(
-    (itemKey: string, action: HeldAction, label: string) => {
-      // A decision/review for this item and event that is still being written cannot be queued again.
+    (itemKey: string, action: HeldAction, label: string, message?: string) => {
+      // A card write for this item and event that is still being written cannot be queued again.
       if (mc.inflight.has(itemKey, action.body.event_id)) return
       labels.current.set(itemKey, label)
+      messages.current.set(itemKey, message ?? tRef.current('needsYou.pendingDecision', label))
       runner.enqueue(itemKey, action)
     },
     [runner, mc]
   )
 
+  const undo = useCallback(
+    (itemKey: string) => {
+      const held = runner.pending().find(p => p.id === itemKey)
+      if (runner.undo(itemKey)) restoreDraft.current(itemKey, held?.action.draft)
+    },
+    [runner]
+  )
+
+  const retryResume = useCallback(
+    (itemKey: string) => {
+      const f = failures.get(itemKey)
+      if (f === undefined || mc.inflight.has(itemKey, f.retry.body.event_id)) return
+      labels.current.set(itemKey, tRef.current('actions.retryResume'))
+      sendCardWrite(f.retry, itemKey)
+    },
+    [failures, mc, sendCardWrite]
+  )
+
+  const copy = useCallback((text: string, select?: () => void) => {
+    const manual = () => {
+      select?.()
+      host.notify({ kind: 'info', message: tRef.current('needsYou.copyManually') })
+    }
+    const clip = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+    if (clip === undefined || typeof clip.writeText !== 'function') {
+      manual()
+      return
+    }
+    clip.writeText(text).then(() => host.notify({ kind: 'success', message: tRef.current('needsYou.copied') }), manual)
+  }, [])
+
   const snooze = useCallback(
     (itemKey: string, choice: SnoozeChoice) => {
       setSnoozeOpen(null)
-      setExpanded(prev => {
-        const next = new Set(prev)
-        next.delete(itemKey)
-        return next
-      })
+      expandOnly(itemKey, false)
       void stateOp({ op: 'snooze', key: itemKey, until: snoozeUntil(choice, Math.floor(Date.now() / 1000)) })
     },
-    [stateOp]
+    [stateOp, expandOnly]
   )
 
   const openThread = useCallback(
@@ -293,6 +394,8 @@ export function MissionControlPage() {
     [model, showArchived]
   )
 
+  needsYouKeys.current = new Set(model.needsYou.map(i => i.key))
+
   const failedSessions = useMemo(() => {
     const m = new Map<string, string>()
     for (const r of model.classified.failedRunReports) m.set(`job:${r.profile}:${r.job_id}`, r.session_id)
@@ -310,6 +413,12 @@ export function MissionControlPage() {
       setFocusedId(id)
       toggle(id)
     },
+    openReply: id => {
+      setFocusedId(id)
+      expandOnly(id, true)
+      setReplyFocus(id)
+    },
+    replyFocus,
     setFocused: setFocusedId,
     registerRow: (id, el) => {
       if (el === null) rowEls.current.delete(id)
@@ -319,16 +428,17 @@ export function MissionControlPage() {
     setSnoozeOpen,
     pending,
     sending,
+    failures,
+    retryResume,
     draft: key => drafts.get(key) ?? replyBoxInitialState().value,
     setDraft,
     hold,
-    undo: key => {
-      runner.undo(key)
-    },
+    undo,
     snooze,
     stateOp,
     archiveReport,
     openThread,
+    copy,
     toast,
     refresh,
     filterToBot
@@ -382,6 +492,7 @@ export function MissionControlPage() {
             {
               kind: 'answer',
               cardId: item.card.id,
+              draft: drafts.get(vm.key),
               body: {
                 event_id: item.card.event_id,
                 decision: b.decision,
@@ -399,6 +510,7 @@ export function MissionControlPage() {
             {
               kind: 'review',
               cardId: item.card.id,
+              draft: drafts.get(vm.key),
               body: { event_id: item.card.event_id, action: item.recommendation, ...withNote }
             },
             t(item.recommendation === 'accept' ? 'actions.accept' : 'actions.requestChanges')
@@ -421,7 +533,7 @@ export function MissionControlPage() {
       case 's':
         if (vm === undefined) return
         e.preventDefault()
-        setExpanded(prev => new Set(prev).add(vm.key))
+        expandOnly(vm.key, true)
         setSnoozeOpen(vm.key)
         return
     }
@@ -433,7 +545,7 @@ export function MissionControlPage() {
     return ctx.addEventListener(root, 'keydown', e => onKey.current(e as KeyboardEvent))
   }, [ctx])
 
-  const botLabel = bot === null ? t('page.allBots') : botDisplayName(bot)
+  const botLabel = bot === null ? t('page.allBots') : bot
 
   return (
     <PageCtx.Provider value={ctl}>
@@ -445,6 +557,18 @@ export function MissionControlPage() {
           style={s.page(narrow)}
           tabIndex={-1}
         >
+          <PageStyle />
+          <div style={s.eyebrowRow}>
+            <span style={s.eyebrow}>{t('page.eyebrow')}</span>
+            <span style={{ display: 'flex', gap: 14 }}>
+              <button onClick={() => host.navigate('/kanban')} style={s.link} type="button">
+                {t('page.boardLink')}
+              </button>
+              <button onClick={() => host.navigate('/cron')} style={s.link} type="button">
+                {t('page.jobsLink')}
+              </button>
+            </span>
+          </div>
           <h1 style={s.headline(narrow)}>{model.loading ? t('page.loading') : model.headline}</h1>
           <div style={s.toolbar(narrow)}>
             <div style={s.sinceLine}>
@@ -477,7 +601,7 @@ export function MissionControlPage() {
                   <DropdownMenuSeparator />
                   {model.botOptions.map(b => (
                     <DropdownMenuItem key={b} onSelect={() => setBot(b)}>
-                      {botDisplayName(b)}
+                      {b}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -486,6 +610,8 @@ export function MissionControlPage() {
           </div>
 
           <Section
+            icon="inbox"
+            narrow={narrow}
             sectionRef={el => {
               needsYouRef.current = el
             }}
@@ -499,14 +625,11 @@ export function MissionControlPage() {
             />
           </Section>
 
-          <Section
-            aside={model.totals === null ? null : <span style={{ ...s.small, ...s.dim }}>{model.totals}</span>}
-            title={t('sections.inFlight')}
-          >
+          <Section aside={model.totals} icon="pulse" narrow={narrow} title={t('sections.inFlight')}>
             <InFlightSection compact={model.needsYouEmpty} gap={model.inFlightGap} rows={model.bots} />
           </Section>
 
-          <Section title={t('sections.reports')}>
+          <Section icon="mail" narrow={narrow} title={t('sections.reports')}>
             <ReportsSection
               archived={model.archived}
               gaps={model.reportsGaps}

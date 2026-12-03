@@ -36,3 +36,21 @@ export function isConflict(e: unknown): boolean {
   }
   return /\b409\b|\bstale\b|conflict/i.test(errorText(e))
 }
+
+/**
+ * The step a failed card write names (`{"error": "cli_failed", "step": "comment" | "unblock"}`, contract
+ * "POST /cards/{id}/resume"), from a structured body or from the "<status>: <body>" error message the Desktop
+ * transport throws. Null when the error names no step.
+ */
+export function errorStep(e: unknown): string | null {
+  if (typeof e === 'object' && e !== null) {
+    const r = e as { body?: unknown; data?: unknown; detail?: unknown; response?: { data?: unknown } }
+    for (const b of [r.body, r.data, r.detail, r.response?.data]) {
+      if (typeof b === 'object' && b !== null && typeof (b as { step?: unknown }).step === 'string') {
+        return (b as { step: string }).step
+      }
+    }
+  }
+  const m = /"step"\s*:\s*"([a-z-]+)"/.exec(errorText(e))
+  return m?.[1] ?? null
+}

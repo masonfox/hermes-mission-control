@@ -24,6 +24,7 @@ import {
   reviewButtons,
   rowMainAction,
   rowMenu,
+  rowMeta,
   rowTreatment,
   sendButtons
 } from '../../src/core/view-model.ts'
@@ -184,7 +185,10 @@ test('mockup fix 3: report reply box starts empty with placeholder only', () => 
   assert.match(uiSource('reports.tsx'), /useState\(replyBoxInitialState\(\)\.value\)/)
   assert.match(uiSource('needs-you.tsx'), /ctl\.draft\(vm\.key\)/)
   assert.match(uiSource('page.tsx'), /drafts\.get\(key\) \?\? replyBoxInitialState\(\)\.value/)
-  for (const f of ['reports.tsx', 'needs-you.tsx']) assert.match(uiSource(f), /gate\.showSend/, f)
+  // The report box shows Send once text is typed; Needs-you send buttons are always shown and gated (sendButtons).
+  assert.match(uiSource('reports.tsx'), /gate\.showSend/)
+  assert.match(uiSource('needs-you.tsx'), /sendButtons\(text, /)
+  assert.match(uiSource('needs-you.tsx'), /disabled=\{send\.resume\.disabled/)
 })
 
 test('mockup fix 4: Approve with note gated on typed text with helper text', () => {
@@ -338,4 +342,23 @@ test('sendButtons: always shown, disabled while empty; filled only on a fallback
   assert.equal(withButtons.note.variant, 'outline')
   assert.equal(sendButtons('x', true).resume.label, 'Send & resume')
   assert.equal(sendButtons('x', true).note.label, 'Send note')
+})
+
+test('rowMeta: "<bot> · waiting <d> · <ask> · Rec: <label>." with the lowercase profile name', () => {
+  const m = rowMeta({
+    botName: 'librarian',
+    wait: 'waiting 1d',
+    line: "Run the trace on the next ingest, or wait for Saturday's batch?",
+    rec: 'Next ingest'
+  })
+  assert.equal(
+    [m.bot, m.wait, m.rest].join(' · '),
+    "librarian · waiting 1d · Run the trace on the next ingest, or wait for Saturday's batch? · Rec: Next ingest."
+  )
+  assert.equal(rowMeta({ botName: 'dev', wait: 'waiting 4h', line: null, rec: null }).rest, null)
+  // The page model names bots as written (lowercase) in Needs-you, In flight and Reports rows.
+  const m2 = fixturePage()
+  for (const i of m2.needsYou) if (i.bot !== null) assert.equal(i.botName, i.bot)
+  for (const b of m2.bots) assert.equal(b.name, b.bot)
+  for (const r of m2.reports) assert.equal(r.botName, r.bot)
 })

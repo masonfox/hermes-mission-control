@@ -1,6 +1,7 @@
 // Pure view-model rules the components render from (design D2, the six mockup fixes). Components call these
 // instead of deciding labels, variants, gating or row styling themselves, so the tests cover what renders.
 import type { AskBlock, ReviewRecommendation } from './ask-block.ts'
+import { decisionNote } from './ask-block.ts'
 import type { Translate } from './translate.ts'
 import { enT } from './translate.ts'
 
@@ -17,6 +18,8 @@ export interface DecisionButton {
   decision: string
   /** The option label recorded with the decision (either/or only). */
   optionLabel: string | null
+  /** The option's full text when it is longer than the label (lettered options), else null. */
+  optionText: string | null
 }
 
 /**
@@ -33,7 +36,8 @@ export function decisionButtons(ask: AskBlock, t: Translate = enT): DecisionButt
         variant: recommended ? 'default' : 'outline',
         recommended,
         decision: o.key,
-        optionLabel: o.label
+        optionLabel: o.label,
+        optionText: o.text ?? null
       }
     })
   }
@@ -46,7 +50,8 @@ export function decisionButtons(ask: AskBlock, t: Translate = enT): DecisionButt
         variant: recommended ? 'default' : 'outline',
         recommended,
         decision: d,
-        optionLabel: null
+        optionLabel: null,
+        optionText: null
       }
     })
   }
@@ -278,4 +283,49 @@ export function sendButtons(text: string, hasButtons: boolean, t: Translate = en
     note: { label: t('actions.sendNote'), variant: 'outline', disabled: empty },
     helper: empty ? t('needsYou.replyHelper') : null
   }
+}
+
+/**
+ * The note sent with a decision: the option's full text (so the bot sees the whole choice, not a cut label like
+ * "disca…"), then any typed text. Null when there is neither (decision.md coordinator condition (a)).
+ */
+export function answerNote(button: DecisionButton, typed: string | null): string | null {
+  const note =
+    button.optionLabel === null
+      ? (typed ?? '').trim()
+      : decisionNote(
+          {
+            key: button.decision,
+            label: button.optionLabel,
+            ...(button.optionText === null ? {} : { text: button.optionText })
+          },
+          typed
+        )
+  return note === '' ? null : note
+}
+
+/** The recommendation a collapsed row names after "Rec:": the recommended option or review action, else null. */
+export function recLabel(item: RowItem, t: Translate = enT): string | null {
+  const main = rowMainAction(item, t)
+  if (main.kind === 'decide' || main.kind === 'review') return main.button.label
+  return null
+}
+
+/**
+ * The collapsed row's meta line, "<bot> · waiting <d> · <ask or summary> · Rec: <recommendation>.": `lead` is the
+ * bot and wait (the wait alone turns amber when stale; at phone width they share the tag's line) and `rest` the
+ * ask and recommendation (null when there is neither). The bot is the lowercase profile name.
+ */
+export function rowMeta(
+  v: { botName: string; wait: string; line: string | null; rec: string | null },
+  t: Translate = enT
+): {
+  bot: string
+  wait: string
+  rest: string | null
+} {
+  const parts: string[] = []
+  if (v.line !== null && v.line !== '') parts.push(v.line)
+  if (v.rec !== null) parts.push(t('needsYou.rec', /[.?!…]$/.test(v.rec) ? v.rec : `${v.rec}.`))
+  return { bot: v.botName, wait: v.wait, rest: parts.length === 0 ? null : parts.join(' · ') }
 }

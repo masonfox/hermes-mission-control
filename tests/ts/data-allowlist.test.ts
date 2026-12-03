@@ -409,7 +409,10 @@ test('the data layer and UI never name a forbidden gateway method or the raw bri
   for (const f of files) {
     const src = readFileSync(f, 'utf8').replace(/^\s*(\/\/|\*).*$/gm, '')
     assert.doesNotMatch(src, /'session\.resume'|'session\.events\.since'|'clarify\.respond'/, f)
-    assert.doesNotMatch(src, /hermesDesktop|eval\(|new Function|import\(|querySelector|<style/, f)
+    assert.doesNotMatch(src, /hermesDesktop|eval\(|new Function|import\(|querySelector/, f)
+    // The one scoped <style> element (design D4: ::placeholder and the field's focus state cannot be inline) lives
+    // in page-style.tsx; it uses theme variables only (checked by the hard-coded-color rule below).
+    if (f !== 'src/ui/page-style.tsx') assert.doesNotMatch(src, /<style/, f)
     assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/, `${f}: hard-coded color`)
     assert.doesNotMatch(src, /\bsurface\s*:/, f)
   }
