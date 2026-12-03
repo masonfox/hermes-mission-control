@@ -219,7 +219,11 @@ export async function runPlugin(opts: FakeHostOptions) {
       return off
     },
     storage: { get: (_k: string, f: unknown) => f, set: () => undefined, remove: () => undefined },
-    i18n: { register: () => () => undefined, t: (k: string) => k, onLocaleChange: () => () => undefined }
+    i18n: {
+      register: () => () => undefined,
+      t: (k: string, ...args: unknown[]) => (args.length === 0 ? k : `${k}:${args.join(',')}`),
+      onLocaleChange: () => () => undefined
+    }
   }
   plugin.register(ctx as never)
 
@@ -255,7 +259,7 @@ export async function runPlugin(opts: FakeHostOptions) {
     /** The MissionControl object the page receives (from the route's Provider element). */
     mc() {
       const el = contributions.get('mission-control-page')?.render?.() as { props: { value: unknown } }
-      return el.props.value as { setPageOpen: (open: boolean) => void }
+      return el.props.value as { setPageOpen: (open: boolean) => void; setBadge: (count: number) => void }
     },
     /** Mounts the registered page with the fake React runtime. */
     mountPage() {

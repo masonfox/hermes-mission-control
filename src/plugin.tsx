@@ -46,12 +46,15 @@ function setup(ctx: PluginContext): void {
   }
 
   let pageOpen = false
+  /** Bumped on every page open: a background batch started before a visit is superseded by it. */
+  let visits = 0
   const mc: MissionControl = {
     ctx,
     ds,
     actions,
     setBadge,
     setPageOpen: open => {
+      if (open && !pageOpen) visits++
       pageOpen = open
     },
     inflight: createInflight()
@@ -83,6 +86,7 @@ function setup(ctx: PluginContext): void {
   const background = async () => {
     if (pageOpen || busy) return
     busy = true
+    const visit = visits
     try {
       const [summary, state, gateway] = await Promise.all([
         publish(KEYS.summary, ds.loadSummary),
@@ -99,7 +103,8 @@ function setup(ctx: PluginContext): void {
         filter: { bot: null, query: '' },
         t: ctx.i18n.t
       })
-      if (!pageOpen) setBadge(m.badgeCount)
+      // A visit during this batch left a badge from newer data; the next closed-page refresh recomputes it.
+      if (!pageOpen && visits === visit) setBadge(m.badgeCount)
     } catch {
       // Loaders never throw; anything else leaves the last badge in place until the next tick.
     } finally {

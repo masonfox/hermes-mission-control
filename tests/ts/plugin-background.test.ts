@@ -55,3 +55,25 @@ test('the background refresh publishes each source as soon as it is read and lab
   assert.notEqual(run.queryClient.getQueryData(KEYS.gateway), undefined)
   assert.equal(typeof run.navLabel(), 'string')
 })
+
+test('a background batch that straddles a page visit does not overwrite the badge the page left', async () => {
+  const gate = deferred<void>()
+  const run = await runPlugin({
+    requestProfile: async (_route, method) => {
+      await gate.promise
+      return method === 'inbox.list' ? { items: [] } : { sessions: [] }
+    },
+    rest: async path =>
+      readJson(path === '/summary' ? 'tests/fixtures/summary.sample.json' : 'tests/fixtures/state.sample.json')
+  })
+  await run.advance(2_000) // the background batch has read summary and state; the gateway read is still out
+  await run.flush()
+  // The page opens, a snooze lands, the page sets the badge from its newer data, and the page closes.
+  run.mc().setPageOpen(true)
+  run.mc().setBadge(42)
+  run.mc().setPageOpen(false)
+  const foreground = run.navLabel()
+  gate.resolve()
+  await run.flush()
+  assert.equal(run.navLabel(), foreground, 'a superseded batch replaced the foreground badge')
+})
