@@ -18,13 +18,17 @@ const list = (items: readonly string[]) => {
 export const en = {
   nav: {
     label: 'Mission Control',
+    withCount: (n: number) => `Mission Control · ${n}`,
     badge: (n: number) => `${plural(n, 'item needs', 'items need')} you`
   },
   page: {
     title: 'Mission Control',
     searchPlaceholder: 'Search cards and reports',
     allBots: 'All bots',
-    clearFilter: 'Clear filter'
+    clearFilter: 'Clear filter',
+    filterBy: (bot: string) => `Only ${bot}`,
+    loading: 'Loading…',
+    searchLabel: 'Search Mission Control'
   },
   sections: {
     needsYou: 'Needs you',
@@ -106,7 +110,17 @@ export const en = {
     failedLine: (job: string, n: number, time: string) => `${job} has failed ${times(n)} · last ${time}`,
     snoozedUntil: (time: string) => `Snoozed until ${time}`,
     staleChanged: 'This card changed since you opened it. The page has been refreshed.',
-    sendFailed: 'Could not send. Nothing was changed.'
+    sendFailed: 'Could not send. Nothing was changed.',
+    respondFailed: 'Could not answer here. Open the thread to answer it there.',
+    openThreadUnavailable: 'Open this thread from the sidebar; this version of Hermes cannot open it from here.',
+    noThread: 'This card has no thread to open.',
+    snoozeFailed: 'Could not save the snooze. Nothing was changed.',
+    replyAdded: 'Reply added.',
+    pendingDecision: (label: string) => `${label} · sending in 10 seconds`,
+    approvalCommand: 'Command',
+    reviewSummary: 'Summary',
+    question: 'Question',
+    lastError: 'Last error'
   },
   wait: {
     waiting: (duration: string) => `waiting ${duration}`,
@@ -128,7 +142,18 @@ export const en = {
     next: (time: string) => `next ${time}`,
     failedAt: (job: string, time: string) => `${job} failed ${time}`,
     nextRun: (time: string) => `next run ${time}`,
-    noActiveCards: 'No cards running or ready'
+    noActiveCards: 'No cards running or ready',
+    jobsHeading: 'Scheduled jobs',
+    cardRunning: 'running',
+    cardReady: 'ready',
+    expand: (bot: string) => `Show details for ${bot}`,
+    status: {
+      ok: 'ok',
+      failed: 'failed',
+      deliveryFailed: 'delivery failed',
+      paused: 'paused',
+      notRun: 'not run yet'
+    }
   },
   totals: {
     waitingOnYou: (n: number) => `${n} waiting on you`,
@@ -155,6 +180,11 @@ export const en = {
     replyPlaceholder: (bot: string) => `Reply to ${bot}…`,
     replyDisabledRunning: 'This run is still going. You can reply once it finishes, or open the thread now.',
     fullTextUnavailable: 'Only the preview is available here. Open the thread for the full report.',
+    untitled: 'Report',
+    archivedHeading: 'Archived',
+    loadingFull: 'Loading the full report…',
+    replySent: (bot: string) => `Sent to ${bot}.`,
+    replyFailed: 'Could not send the reply. Open the thread to continue.',
     archivedCount: (n: number) => plural(n, 'archived report', 'archived reports')
   },
   keyboard: {
@@ -163,7 +193,8 @@ export const en = {
     open: 'open',
     approve: 'approve',
     doneArchive: 'done / archive',
-    snooze: 'snooze'
+    snooze: 'snooze',
+    expandRow: 'expand'
   },
   list
 }

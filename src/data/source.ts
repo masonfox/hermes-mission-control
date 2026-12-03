@@ -1,0 +1,208 @@
+// The read side of the page (mission-control-data-access). Pure over an injected `host` / `rest`, so a node test
+// drives it with a fake host and records every call. No SDK value import lives here.
+//
+// Reads, and only these:
+//   REST   GET /summary, GET /state
+//   RPC    inbox.list {limit: 50}, session.active_list {}, approval.pending {session_id} (waiting rows only),
+//          runtime.describe (once per profile, only when a report is opened), session.transcript (opened report only)
+// Never session.resume / session.events.since (they attach or mutate connection state), never a write.
+import type { ClarifyRequestEvent, WaitingSession } from '../core/gateway-types.ts'
+import {
+  guardActiveList,
+  guardApprovalPending,
+  guardClarifyEvent,
+  guardInboxList,
+  guardStateResponse,
+  guardSummary,
+  guardTranscript,
+  isRecord,
+  latestAssistantText
+} from '../core/guards.ts'
+import type { GatewaySnapshot, ProfileSnapshot, StateSource, SummarySource } from '../core/page-model.ts'
+import { EMPTY_STATE } from '../core/types.ts'
+import type { HostLike, RestLike, Route } from './host.ts'
+import { errorText, routeName } from './host.ts'
+
+/** Used when the host cannot list profile routes (older Desktop, the Webapp without routing). */
+export const FALLBACK_PROFILES: readonly string[] = ['default', 'ops', 'dev', 'librarian']
+
+/** Profile routes are re-listed at most this often (`host.profileRoutes()` refreshes the profile list). */
+const ROUTES_TTL_MS = 60_000
+
+export const READ_METHODS = Object.freeze([
+  'inbox.list',
+  'session.active_list',
+  'approval.pending',
+  'runtime.describe',
+  'session.transcript'
+] as const)
+
+export interface DataSource {
+  loadSummary: () => Promise<SummarySource>
+  loadState: () => Promise<StateSource>
+  loadGateway: () => Promise<GatewaySnapshot>
+  /** The opened report's full text, or null (no capability, failure, or no assistant text): show the preview. */
+  loadReportText: (profile: string, sessionId: string) => Promise<string | null>
+  /** The route to address a profile with (writes use the same routing as reads). */
+  routeFor: (profile: string) => Route
+  /** Feed gateway events: a clarify.request remembers the question for its session; *.settled forgets it. */
+  noteEvent: (type: string, event: { session_id?: string; payload?: unknown }) => void
+}
+
+export function createDataSource(opts: {
+  host: HostLike
+  rest: RestLike
+  /** Epoch milliseconds (injectable for tests). */
+  clock?: () => number
+}): DataSource {
+  const { host, rest } = opts
+  const clock = opts.clock ?? (() => Date.now())
+  const nowSec = () => Math.floor(clock() / 1000)
+
+  let routes: Route[] = []
+  let routesAt = Number.NEGATIVE_INFINITY
+  const lastGood = new Map<string, number>()
+  let summaryLastGood: number | null = null
+  const clarify = new Map<string, ClarifyRequestEvent>()
+  const describe = new Map<string, Promise<boolean>>()
+
+  async function listRoutes(): Promise<Route[]> {
+    if (clock() - routesAt < ROUTES_TTL_MS && routes.length > 0) return routes
+    let next: Route[] = []
+    if (typeof host.profileRoutes === 'function') {
+      try {
+        const got = await host.profileRoutes()
+        if (Array.isArray(got)) {
+          next = got.filter(
+            (r): r is Route =>
+              typeof r === 'string' ||
+              (isRecord(r) && typeof (r as { profile?: unknown }).profile === 'string' && r.profile !== '')
+          )
+        }
+      } catch {
+        // No routing on this host: use the fallback names through requestProfile(name, ...).
+      }
+    }
+    if (next.length === 0) next = [...FALLBACK_PROFILES]
+    routes = next
+    routesAt = clock()
+    return routes
+  }
+
+  function routeFor(profile: string): Route {
+    return routes.find(r => routeName(r) === profile) ?? profile
+  }
+
+  async function readProfile(route: Route): Promise<ProfileSnapshot> {
+    const profile = routeName(route)
+    const [inbox, active] = await Promise.allSettled([
+      host.requestProfile<unknown>(route, 'inbox.list', { limit: 50 }),
+      host.requestProfile<unknown>(route, 'session.active_list', {})
+    ])
+    const errors: string[] = []
+    const reports = inbox.status === 'fulfilled' ? guardInboxList(inbox.value, profile).value : []
+    if (inbox.status === 'rejected') errors.push(`inbox.list: ${errorText(inbox.reason)}`)
+    const sessions = active.status === 'fulfilled' ? guardActiveList(active.value).value : []
+    if (active.status === 'rejected') errors.push(`session.active_list: ${errorText(active.reason)}`)
+
+    const waiting: WaitingSession[] = await Promise.all(
+      sessions
+        .filter(s => s.status === 'waiting')
+        .map(async session => {
+          let approvals: WaitingSession['approvals'] = null
+          try {
+            approvals = guardApprovalPending(
+              await host.requestProfile<unknown>(route, 'approval.pending', { session_id: session.id })
+            ).value
+          } catch {
+            approvals = null
+          }
+          return { profile, session, approvals, clarify: clarify.get(session.id) ?? null }
+        })
+    )
+    const ok = errors.length === 0
+    if (ok) lastGood.set(profile, nowSec())
+    return {
+      profile,
+      ok,
+      error: ok ? null : errors.join('; '),
+      reports: inbox.status === 'fulfilled' ? reports : [],
+      waiting,
+      lastGoodAt: lastGood.get(profile) ?? null
+    }
+  }
+
+  async function capable(route: Route): Promise<boolean> {
+    const profile = routeName(route)
+    let p = describe.get(profile)
+    if (p === undefined) {
+      p = host
+        .requestProfile<unknown>(route, 'runtime.describe', {})
+        .then(d => isRecord(d) && Array.isArray(d.capabilities) && d.capabilities.includes('session-transcript-v1'))
+        .catch(() => {
+          describe.delete(profile)
+          return false
+        })
+      describe.set(profile, p)
+    }
+    return p
+  }
+
+  return {
+    async loadSummary() {
+      try {
+        const g = guardSummary(await rest<unknown>('/summary'))
+        if (g.value === null) return { ok: false, error: 'invalid summary', lastGoodAt: summaryLastGood }
+        summaryLastGood = nowSec()
+        return { ok: true, summary: g.value, at: summaryLastGood }
+      } catch (e) {
+        return { ok: false, error: errorText(e), lastGoodAt: summaryLastGood }
+      }
+    },
+
+    async loadState() {
+      try {
+        const g = guardStateResponse(await rest<unknown>('/state'))
+        return { ok: g.value.ok, response: g.value }
+      } catch {
+        return { ok: false, response: { ok: false, label: null, state: { ...EMPTY_STATE } } }
+      }
+    },
+
+    async loadGateway() {
+      const list = await listRoutes()
+      const profiles = await Promise.all(list.map(readProfile))
+      return { at: nowSec(), profiles }
+    },
+
+    async loadReportText(profile, sessionId) {
+      await listRoutes()
+      const route = routeFor(profile)
+      if (!(await capable(route))) return null
+      try {
+        const raw = await host.requestProfile<unknown>(route, 'session.transcript', {
+          session_id: sessionId,
+          order: 'latest',
+          limit: 10
+        })
+        const g = guardTranscript(raw)
+        return g.value === null ? null : latestAssistantText(g.value.rows, 'latest')
+      } catch {
+        return null
+      }
+    },
+
+    routeFor,
+
+    noteEvent(type, event) {
+      const sid = event.session_id
+      if (typeof sid !== 'string' || sid === '') return
+      if (type === 'clarify.request') {
+        const c = guardClarifyEvent(event.payload)
+        if (c !== null) clarify.set(sid, c)
+      } else if (type === 'clarify.settled') {
+        clarify.delete(sid)
+      }
+    }
+  }
+}

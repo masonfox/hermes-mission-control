@@ -1,0 +1,354 @@
+// DONE MEANS 6 evidence: rendering and refreshing the page reads only the allow-listed sources and makes no write
+// and no model call; every write function performs exactly its one allow-listed call.
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { buildPage } from '../../src/core/page-model.ts'
+import { createActions, WRITE_METHODS } from '../../src/data/actions.ts'
+import type { HostLike, RestLike, Route } from '../../src/data/host.ts'
+import { createDataSource, FALLBACK_PROFILES, READ_METHODS } from '../../src/data/source.ts'
+import { readJson } from './helpers.ts'
+
+interface Call {
+  kind: 'rpc' | 'rest'
+  name: string
+  method?: string
+  params?: unknown
+  route?: Route
+  options?: unknown
+}
+
+const NOW_S = 1796160000
+
+function fakes(opts: { routes?: boolean; failProfile?: string; transcript?: boolean } = {}) {
+  const calls: Call[] = []
+  const host: HostLike = {
+    requestProfile: async <T>(
+      route: Route,
+      method: string,
+      params?: Record<string, unknown>,
+      _timeout?: number,
+      options?: unknown
+    ) => {
+      calls.push({ kind: 'rpc', name: method, params, route, options })
+      const profile = typeof route === 'string' ? route : route.profile
+      if (profile === opts.failProfile) throw new Error('gateway down')
+      const sid = (params?.session_id as string | undefined) ?? ''
+      const results: Record<string, unknown> = {
+        'inbox.list': {
+          items: [
+            {
+              session_id: `${profile}_r1`,
+              job_id: 'j1',
+              job_name: `${profile} report`,
+              delivered_at: NOW_S - 600,
+              preview: 'preview',
+              unread: true,
+              running: false
+            }
+          ],
+          unread_count: 1
+        },
+        'session.active_list': {
+          sessions: [
+            {
+              id: `${profile}_w1`,
+              title: 'Waiting one',
+              source: 'desktop',
+              status: 'waiting',
+              last_active: NOW_S - 60
+            },
+            { id: `${profile}_w2`, title: 'Working', source: 'desktop', status: 'working', last_active: NOW_S - 60 }
+          ]
+        },
+        'approval.pending': {
+          approvals: sid.endsWith('_w1')
+            ? [{ request_id: 'req', command: 'ls', description: 'd', choices: ['once'] }]
+            : []
+        },
+        'runtime.describe': { capabilities: opts.transcript === false ? [] : ['session-transcript-v1'] },
+        'session.transcript': {
+          session_id: sid,
+          rows: [
+            { role: 'assistant', text: 'The full report.' },
+            { role: 'user', text: 'cron prompt' }
+          ]
+        }
+      }
+      if (!(method in results)) return {} as T
+      return results[method] as T
+    }
+  }
+  if (opts.routes !== false) {
+    host.profileRoutes = async () => {
+      calls.push({ kind: 'rpc', name: 'profileRoutes' })
+      return ['default', 'ops', 'dev', 'librarian'].map(p => ({
+        profile: p,
+        targetProfile: p,
+        connectionId: 'local',
+        mode: 'local'
+      }))
+    }
+  }
+  const rest: RestLike = async <T>(path: string, o?: { method?: string; body?: unknown }) => {
+    const method = o?.method ?? 'GET'
+    calls.push({ kind: 'rest', name: `${method} ${path}`, params: o?.body })
+    if (method === 'GET' && path === '/summary') return readJson('tests/fixtures/summary.sample.json') as T
+    if (method === 'GET' && path === '/state') return readJson('tests/fixtures/state.sample.json') as T
+    if (method === 'PUT' && path === '/state') return readJson('tests/fixtures/state.sample.json') as T
+    return { ok: true } as T
+  }
+  return { host, rest, calls }
+}
+
+const MODELISH =
+  /llm|chat|completion|model|generate|embed|prompt\.|session\.resume|session\.events|\.respond|inbox\.read/i
+const READ_SET = new Set<string>([
+  'inbox.list',
+  'session.active_list',
+  'approval.pending',
+  'profileRoutes',
+  'GET /summary',
+  'GET /state'
+])
+
+async function refreshAndRender(ds: ReturnType<typeof createDataSource>) {
+  const [summary, state, gateway] = await Promise.all([ds.loadSummary(), ds.loadState(), ds.loadGateway()])
+  return buildPage({ now: NOW_S, summary, state, gateway, lastVisitAt: null, filter: { bot: null, query: '' } })
+}
+
+test('ten full refreshes read only the allow-listed sources: zero writes, zero model calls during render', async () => {
+  const f = fakes()
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  for (let i = 0; i < 10; i++) {
+    const m = await refreshAndRender(ds)
+    assert.ok(m.needsYou.length > 0)
+  }
+  const names = new Set(f.calls.map(c => c.name))
+  for (const n of names) assert.ok(READ_SET.has(n), `unexpected call during refresh: ${n}`)
+  for (const c of f.calls) assert.doesNotMatch(c.name, MODELISH, c.name)
+  assert.ok(!f.calls.some(c => c.kind === 'rest' && !c.name.startsWith('GET ')), 'a REST write happened')
+  // transcript/describe only when a report is opened.
+  assert.ok(!names.has('session.transcript') && !names.has('runtime.describe'))
+  // Polling covered every profile, every time; approval.pending only for waiting rows.
+  assert.equal(f.calls.filter(c => c.name === 'inbox.list').length, 40)
+  assert.equal(f.calls.filter(c => c.name === 'approval.pending').length, 40)
+  for (const c of f.calls.filter(c => c.name === 'approval.pending')) {
+    assert.match(String((c.params as { session_id: string }).session_id), /_w1$/)
+  }
+  assert.deepEqual(f.calls.find(c => c.name === 'inbox.list')?.params, { limit: 50 })
+  // Reads never claim the foreground spawn slot.
+  for (const c of f.calls.filter(c => c.kind === 'rpc' && c.name !== 'profileRoutes'))
+    assert.equal(c.options, undefined)
+  // Every read method used is in the published read list.
+  for (const n of names)
+    if (!n.includes(' ') && n !== 'profileRoutes') assert.ok((READ_METHODS as readonly string[]).includes(n))
+})
+
+test('opening a report reads its transcript (describe once per profile, cached) and nothing else', async () => {
+  const f = fakes()
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  await refreshAndRender(ds)
+  f.calls.length = 0
+  assert.equal(await ds.loadReportText('default', 'default_r1'), 'The full report.')
+  assert.equal(await ds.loadReportText('default', 'default_r1'), 'The full report.')
+  const rpc = f.calls.filter(c => c.kind === 'rpc').map(c => c.name)
+  assert.deepEqual(rpc, ['runtime.describe', 'session.transcript', 'session.transcript'])
+  const t = f.calls.find(c => c.name === 'session.transcript')
+  assert.deepEqual(t?.params, { session_id: 'default_r1', order: 'latest', limit: 10 })
+})
+
+test('without session-transcript-v1 the report falls back to the preview (no transcript call)', async () => {
+  const f = fakes({ transcript: false })
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  assert.equal(await ds.loadReportText('ops', 'ops_r1'), null)
+  assert.ok(!f.calls.some(c => c.name === 'session.transcript'))
+})
+
+test('no profileRoutes: falls back to the four bot names through requestProfile(name, ...)', async () => {
+  const f = fakes({ routes: false })
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  const g = await ds.loadGateway()
+  assert.deepEqual(
+    g.profiles.map(p => p.profile),
+    [...FALLBACK_PROFILES]
+  )
+  assert.ok(f.calls.filter(c => c.name === 'inbox.list').every(c => typeof c.route === 'string'))
+})
+
+test('an unreachable profile is a labeled gap: unavailable with last good time, its reports omitted', async () => {
+  let now = NOW_S * 1000
+  let fail: string | undefined
+  const f = fakes()
+  const base = f.host.requestProfile
+  f.host.requestProfile = (route, method, params, timeout, options) => {
+    const p = typeof route === 'string' ? route : route.profile
+    if (p === fail) return Promise.reject(new Error('down'))
+    return base(route, method, params, timeout, options)
+  }
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => now })
+  await ds.loadGateway()
+  fail = 'librarian'
+  now += 120_000
+  const [summary, state, gateway] = await Promise.all([ds.loadSummary(), ds.loadState(), ds.loadGateway()])
+  const lib = gateway.profiles.find(p => p.profile === 'librarian')
+  assert.equal(lib?.ok, false)
+  assert.equal(lib?.lastGoodAt, NOW_S)
+  assert.deepEqual(lib?.reports, [])
+  const m = buildPage({
+    now: NOW_S + 120,
+    summary,
+    state,
+    gateway,
+    lastVisitAt: null,
+    filter: { bot: null, query: '' }
+  })
+  assert.match(m.headline, /^Can't reach librarian/)
+  assert.ok(!m.reports.some(r => r.bot === 'librarian'))
+  assert.match(m.bots.find(b => b.bot === 'librarian')?.unavailable ?? '', /^unavailable · last good data/)
+  assert.ok(m.reportsGaps.some(g => g.startsWith("Can't reach librarian")))
+})
+
+test('a failing backend is a labeled gap, never fabricated counts', async () => {
+  const f = fakes()
+  const rest: RestLike = async (path: string) => {
+    f.calls.push({ kind: 'rest', name: `GET ${path}` })
+    throw new Error('502')
+  }
+  const ds = createDataSource({ host: f.host, rest, clock: () => NOW_S * 1000 })
+  const [summary, state, gateway] = await Promise.all([ds.loadSummary(), ds.loadState(), ds.loadGateway()])
+  assert.equal(summary.ok, false)
+  const m = buildPage({ now: NOW_S, summary, state, gateway, lastVisitAt: null, filter: { bot: null, query: '' } })
+  assert.equal(m.totals, null)
+  assert.match(m.headline, /the board/)
+  assert.doesNotMatch(m.headline, /^Nothing needs you/)
+  assert.equal(m.savedStateLabel, 'saved state unreadable')
+})
+
+test('clarify events add the question to the waiting item; settled forgets it', async () => {
+  const f = fakes()
+  const base = f.host.requestProfile
+  f.host.requestProfile = (route, method, params, timeout, options) =>
+    method === 'approval.pending'
+      ? Promise.resolve({ approvals: [] } as never)
+      : base(route, method, params, timeout, options)
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  ds.noteEvent('clarify.request', {
+    session_id: 'ops_w1',
+    payload: { kind: 'clarify', prompt_id: 'p1', question: 'Which disk?', choices: [] }
+  })
+  let g = await ds.loadGateway()
+  assert.equal(g.profiles.find(p => p.profile === 'ops')?.waiting[0]?.clarify?.question, 'Which disk?')
+  ds.noteEvent('clarify.settled', { session_id: 'ops_w1', payload: { prompt_id: 'p1' } })
+  g = await ds.loadGateway()
+  assert.equal(g.profiles.find(p => p.profile === 'ops')?.waiting[0]?.clarify, null)
+})
+
+test('each write function calls exactly its one allow-listed method', async () => {
+  const f = fakes()
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  await ds.loadGateway()
+  const a = createActions({ host: f.host, rest: f.rest, routeFor: ds.routeFor })
+  const only = async (run: () => Promise<unknown>, expect: Omit<Call, 'route'>) => {
+    f.calls.length = 0
+    await run()
+    assert.equal(f.calls.length, 1, `${expect.name}: ${f.calls.map(c => c.name).join(', ')}`)
+    const c = f.calls[0] as Call
+    assert.equal(c.name, expect.name)
+    assert.deepEqual(c.params, expect.params)
+    if (expect.options !== undefined) assert.deepEqual(c.options, expect.options)
+  }
+  const fg = { spawnPriority: 'foreground' }
+  await only(() => a.respondApproval('ops', 's1', 'req', 'once'), {
+    kind: 'rpc',
+    name: 'approval.respond',
+    params: { session_id: 's1', prompt_id: 'req', choice: 'once' },
+    options: fg
+  })
+  await only(() => a.respondApproval('ops', 's1', 'req', 'deny'), {
+    kind: 'rpc',
+    name: 'approval.respond',
+    params: { session_id: 's1', prompt_id: 'req', choice: 'deny' },
+    options: fg
+  })
+  await only(() => a.setRead('default', 'r1', true), {
+    kind: 'rpc',
+    name: 'inbox.read',
+    params: { session_id: 'r1', read: true },
+    options: fg
+  })
+  await only(() => a.setRead('default', 'r1', false), {
+    kind: 'rpc',
+    name: 'inbox.read',
+    params: { session_id: 'r1', read: false },
+    options: fg
+  })
+  await only(() => a.submitReply('default', { session_id: 'r1', running: false }, ' dig into item 3 ', 'uuid-1'), {
+    kind: 'rpc',
+    name: 'prompt.submit',
+    params: { session_id: 'r1', text: 'dig into item 3', submission_id: 'uuid-1' },
+    options: fg
+  })
+  await only(() => a.putState({ op: 'snooze', key: 'card:t_1', until: NOW_S + 3600 }), {
+    kind: 'rest',
+    name: 'PUT /state',
+    params: { op: 'snooze', key: 'card:t_1', until: NOW_S + 3600 }
+  })
+  await only(() => a.answerCard('t_1', { event_id: 4, decision: 'keep-both', label: 'Keep both' }), {
+    kind: 'rest',
+    name: 'POST /cards/t_1/answer',
+    params: { event_id: 4, decision: 'keep-both', label: 'Keep both' }
+  })
+  await only(() => a.replyCard('t_1', { event_id: 4, text: 'hi' }), {
+    kind: 'rest',
+    name: 'POST /cards/t_1/reply',
+    params: { event_id: 4, text: 'hi' }
+  })
+  await only(() => a.reviewCard('t_1', { event_id: 5, action: 'accept' }), {
+    kind: 'rest',
+    name: 'POST /cards/t_1/review',
+    params: { event_id: 5, action: 'accept' }
+  })
+  // prompt.submit carries no `surface`; it is refused (no call) while the run is still going or text is empty.
+  const submit = f.calls.find(c => c.name === 'prompt.submit')
+  assert.ok(submit === undefined || !('surface' in (submit.params as object)))
+  f.calls.length = 0
+  await assert.rejects(a.submitReply('default', { session_id: 'r1', running: true }, 'x', 'u'))
+  await assert.rejects(a.submitReply('default', { session_id: 'r1', running: false }, '   ', 'u'))
+  assert.equal(f.calls.length, 0)
+  // Writes use the route object from profileRoutes when one exists.
+  await a.setRead('ops', 'r1', true)
+  assert.equal(typeof f.calls[0]?.route, 'object')
+  assert.deepEqual([...WRITE_METHODS].sort(), ['approval.respond', 'inbox.read', 'prompt.submit'])
+})
+
+test('the data layer and UI never name a forbidden gateway method or the raw bridge', () => {
+  const files = [
+    ...readdirSync('src/data').map(f => `src/data/${f}`),
+    ...readdirSync('src/ui').map(f => `src/ui/${f}`),
+    'src/plugin.tsx'
+  ]
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8').replace(/^\s*(\/\/|\*).*$/gm, '')
+    assert.doesNotMatch(src, /'session\.resume'|'session\.events\.since'|'clarify\.respond'/, f)
+    assert.doesNotMatch(src, /hermesDesktop|eval\(|new Function|import\(|querySelector|<style/, f)
+    assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/, `${f}: hard-coded color`)
+    assert.doesNotMatch(src, /\bsurface\s*:/, f)
+  }
+  // Only the SDK, React and own sources are imported.
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8')
+    for (const m of src.matchAll(/from '([^']+)'/g)) {
+      const spec = m[1] ?? ''
+      assert.ok(
+        spec.startsWith('.') || spec === '@hermes/plugin-sdk' || spec === 'react' || spec === 'react/jsx-runtime',
+        `${f} imports ${spec}`
+      )
+    }
+  }
+  // The data layer holds no SDK value import (types only), so it runs in node with fakes.
+  for (const f of readdirSync('src/data')) {
+    const src = readFileSync(`src/data/${f}`, 'utf8')
+    assert.doesNotMatch(src, /^import \{[^}]*\} from '@hermes\/plugin-sdk'/m, f)
+  }
+})

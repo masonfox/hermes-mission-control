@@ -47,11 +47,11 @@ Product code is not started. Apply happens only after the joint decision in `dec
 
 ## 6. Desktop/web half
 
-- [ ] 6.1 Route, nav entry with count badge, page shell, search, bot filter, keyboard model, theme-variable styling, phone layout
-- [ ] 6.2 Needs you: item types, option buttons (recommended filled), yes/no, Allow/Deny, Accept/Request changes, Failed, reply box, note gating with helper text, Send-on-typed, snooze (server-side), 10-second undo
-- [ ] 6.3 In flight: bot rows, split totals, waiting-on-you filter link, quiet failure note ("failed <time> · next run <time>"), cron health line and expansion, collapsed-when-healthy
-- [ ] 6.4 Reports: list, unread bold + dot, open in place, empty reply box with placeholder, continue (resume then submit), mark unread, archive and show-archived (server-side)
-- [ ] 6.5 Refresh: shared query client, ≥15 s polling, event invalidation, labeled-gap rendering when a source is down; approvals discovery per profile via `session.active_list` + `approval.pending`
+- [x] 6.1 Route, nav entry with count badge, page shell, search, bot filter, keyboard model, theme-variable styling, phone layout
+- [x] 6.2 Needs you: item types, option buttons (recommended filled), yes/no, Allow/Deny, Accept/Request changes, Failed, reply box, note gating with helper text, Send-on-typed, snooze (server-side), 10-second undo
+- [x] 6.3 In flight: bot rows, split totals, waiting-on-you filter link, quiet failure note ("failed <time> · next run <time>"), cron health line and expansion, collapsed-when-healthy
+- [x] 6.4 Reports: list, unread bold + dot, open in place, empty reply box with placeholder, continue (`prompt.submit` with a stable `submission_id`, no explicit resume, no `surface`), mark unread, archive and show-archived (server-side)
+- [x] 6.5 Refresh: shared query client, ≥15 s polling, event invalidation, labeled-gap rendering when a source is down; approvals discovery per profile via `session.active_list` + `approval.pending`
 - [ ] 6.6 Focus vs expanded visual treatments verified in light, dark, and one custom skin
 
 ## 7. Verification (build-level DONE MEANS)

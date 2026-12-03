@@ -90,8 +90,15 @@ Rolling the format out to the bots is owned by the chief of staff (default profi
 - Only the default kanban board (`<root>/kanban.db`) is read; boards created later are not shown.
 - Hermes Desktop and the Webapp only. The legacy web dashboard (`hermes dashboard`) gets an empty
   placeholder; it is not supported.
-- Clarify prompts raised while no page is open are found on the next poll (at least every 15 seconds),
-  not instantly.
+- Clarify prompts are found by polling (at least every 15 seconds) from each session's "waiting" status,
+  because reading a session's open prompts would attach to it (`session.resume` changes session state;
+  see `openspec/changes/add-mission-control-page/design.md`, "Carry-in b"). A clarify item therefore
+  shows "waiting for your answer" and **Open thread**, and shows the question itself only when this window
+  already received the prompt event. Clarify prompts are answered in the thread, not inline.
+- A report's full text is read with `session.transcript` (never attaches); on a gateway without that
+  capability the page shows the 280-character preview and **Open thread**.
+- A failed run's report is kept out of Reports only for the job's latest run; an older failed run's report
+  can still appear (`jobs.json` keeps only the last status).
 - A one-time schedule counts as a run interval of 24 hours or longer, and a delivery failure counts as a
   failure streak of one, so repeated delivery failures on a frequent job stay a quiet note.
 - The page polls (no less than every 15 seconds) and refreshes on gateway events when a socket is
@@ -103,7 +110,7 @@ Rolling the format out to the bots is owned by the chief of staff (default profi
 npm ci                  # esbuild, TypeScript, Biome
 npm run check           # biome ci, tsc --noEmit, node tests, committed bundle == fresh build
 npm run build           # rebuild desktop/plugin.js (commit it)
-python -m pip install -r requirements-dev.txt && python -m pytest
+python -m pip install pytest croniter && python -m pytest   # + fastapi httpx for the route tests
 hermes plugins validate . --install-deps   # must print zero failures and zero warnings
 ```
 

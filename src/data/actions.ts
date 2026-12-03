@@ -1,0 +1,80 @@
+// The write side (mission-control-data-access "Allow-listed write actions only"). Every function performs exactly
+// one allow-listed call and is reached only from a user action (the last-visit update aside). Gateway writes are
+// marked as explicit user actions (`spawnPriority: 'foreground'`); the Desktop client attaches the session itself
+// for respond/submit, which is an acceptable, user-initiated attach.
+import type { StateResponse } from '../core/types.ts'
+import type { HostLike, RestLike, Route } from './host.ts'
+
+export type StateOp =
+  | { op: 'snooze'; key: string; until: number }
+  | { op: 'unsnooze'; key: string }
+  | { op: 'archive'; key: string }
+  | { op: 'unarchive'; key: string }
+  | { op: 'set_last_visit'; at: number }
+
+export interface AnswerBody {
+  event_id: number | null
+  decision: string
+  label?: string
+  note?: string
+}
+
+export interface ReviewBody {
+  event_id: number | null
+  action: 'accept' | 'changes'
+  note?: string
+}
+
+export const WRITE_METHODS = Object.freeze(['approval.respond', 'inbox.read', 'prompt.submit'] as const)
+
+const FOREGROUND = { spawnPriority: 'foreground' } as const
+
+export interface Actions {
+  /** Allow = 'once', Deny = 'deny'. */
+  respondApproval: (profile: string, sessionId: string, requestId: string, choice: 'once' | 'deny') => Promise<unknown>
+  setRead: (profile: string, sessionId: string, read: boolean) => Promise<unknown>
+  /** Continue a finished report's run. Refuses (without calling) while the run is still going. */
+  submitReply: (
+    profile: string,
+    item: { session_id: string; running: boolean },
+    text: string,
+    submissionId: string
+  ) => Promise<unknown>
+  putState: (op: StateOp) => Promise<StateResponse>
+  answerCard: (cardId: string, body: AnswerBody) => Promise<unknown>
+  replyCard: (cardId: string, body: { event_id: number | null; text: string }) => Promise<unknown>
+  reviewCard: (cardId: string, body: ReviewBody) => Promise<unknown>
+}
+
+export function createActions(opts: { host: HostLike; rest: RestLike; routeFor: (profile: string) => Route }): Actions {
+  const { host, rest, routeFor } = opts
+  const card = (id: string, verb: string) => `/cards/${encodeURIComponent(id)}/${verb}`
+  return {
+    respondApproval: (profile, sessionId, requestId, choice) =>
+      host.requestProfile(
+        routeFor(profile),
+        'approval.respond',
+        { session_id: sessionId, prompt_id: requestId, choice },
+        undefined,
+        FOREGROUND
+      ),
+    setRead: (profile, sessionId, read) =>
+      host.requestProfile(routeFor(profile), 'inbox.read', { session_id: sessionId, read }, undefined, FOREGROUND),
+    submitReply: async (profile, item, text, submissionId) => {
+      if (item.running) throw new Error('run still going')
+      const body = text.trim()
+      if (body === '') throw new Error('empty reply')
+      return host.requestProfile(
+        routeFor(profile),
+        'prompt.submit',
+        { session_id: item.session_id, text: body, submission_id: submissionId },
+        undefined,
+        FOREGROUND
+      )
+    },
+    putState: op => rest<StateResponse>('/state', { method: 'PUT', body: op }),
+    answerCard: (id, body) => rest(card(id, 'answer'), { method: 'POST', body }),
+    replyCard: (id, body) => rest(card(id, 'reply'), { method: 'POST', body }),
+    reviewCard: (id, body) => rest(card(id, 'review'), { method: 'POST', body })
+  }
+}

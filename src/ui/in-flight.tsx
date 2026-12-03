@@ -1,0 +1,123 @@
+// In flight (in-flight-rollup): one row per bot with a status dot and one status line ending in the accent
+// "<n> waiting on you" link; a quiet red-dot failure note; the cron line; expansion lists active cards and jobs.
+import { Codicon, StatusDot } from '@hermes/plugin-sdk'
+import type { BotRowVM } from '../core/page-model.ts'
+import { usePage } from './page-ctl.tsx'
+import { CardTitle, Row } from './parts.tsx'
+import { color, s } from './styles.ts'
+
+export function InFlightSection(props: { rows: BotRowVM[]; gap: string | null }) {
+  return (
+    <>
+      {props.gap === null ? null : (
+        <div style={s.gap}>
+          <Codicon name="debug-disconnect" size={12} />
+          <span>{props.gap}</span>
+        </div>
+      )}
+      {props.rows.map(r => (
+        <BotRow key={r.bot} row={r} />
+      ))}
+    </>
+  )
+}
+
+function StatusLine(props: { row: BotRowVM }) {
+  const ctl = usePage()
+  const { row } = props
+  if (row.unavailable !== null) return <span style={s.dim}>{row.unavailable}</span>
+  return (
+    <span style={{ color: color.secondary }}>
+      {row.parts.map((p, i) => {
+        const sep = i === 0 ? null : <span style={s.faint}> · </span>
+        if (p.kind === 'card') {
+          return (
+            <span key={`c${p.card.id}`}>
+              {sep}
+              <CardTitle id={p.card.id} title={p.card.title} weight={400} />
+            </span>
+          )
+        }
+        if (p.kind === 'waiting') {
+          return (
+            <span key="waiting">
+              {sep}
+              <button
+                onClick={e => {
+                  e.stopPropagation()
+                  ctl.filterToBot(row.bot)
+                }}
+                style={s.link}
+                type="button"
+              >
+                {p.text}
+              </button>
+            </span>
+          )
+        }
+        return (
+          <span key={`t${i}`}>
+            {sep}
+            {p.text}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function BotRow(props: { row: BotRowVM }) {
+  const ctl = usePage()
+  const { row } = props
+  const head = (
+    <>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 600, color: color.primary }}>{row.name}</span>
+        <StatusLine row={row} />
+      </div>
+      {row.notes.map(n => (
+        <div key={n} style={{ ...s.meta, color: color.secondary }}>
+          <span style={s.dotRed} />
+          <span>{n}</span>
+        </div>
+      ))}
+      <div style={s.meta}>{row.cron}</div>
+    </>
+  )
+  return (
+    <Row
+      head={head}
+      id={`bot:${row.bot}`}
+      lead={<StatusDot style={{ marginTop: 7, flex: '0 0 auto' }} tone={row.tone} />}
+    >
+      <div style={{ padding: ctl.narrow ? '0 10px 12px 10px' : '0 12px 12px 44px', display: 'grid', gap: 6 }}>
+        {row.active.length === 0 ? (
+          <div style={s.dim}>{ctl.t('inFlight.noActiveCards')}</div>
+        ) : (
+          row.active.map(a => (
+            <div key={a.card.id}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                <span style={{ ...s.small, color: color.tertiary }}>
+                  {ctl.t(a.status === 'running' ? 'inFlight.cardRunning' : 'inFlight.cardReady')}
+                </span>
+                <CardTitle id={a.card.id} title={a.card.title} weight={400} />
+              </div>
+              {a.latest === null ? null : <div style={{ ...s.small, ...s.dim }}>{a.latest}</div>}
+            </div>
+          ))
+        )}
+        {row.jobs.length === 0 ? null : (
+          <div style={{ marginTop: 4 }}>
+            <div style={{ ...s.small, color: color.secondary, fontWeight: 600 }}>{ctl.t('inFlight.jobsHeading')}</div>
+            {row.jobs.map(j => (
+              <div key={j.key} style={{ ...s.meta, color: j.failing ? color.secondary : color.tertiary }}>
+                {j.failing ? <span style={s.dotRed} /> : null}
+                <span>{j.line}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Row>
+  )
+}

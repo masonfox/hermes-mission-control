@@ -31,7 +31,7 @@ Unread reports SHALL be listed first, newest first, then read reports. An unread
 - **THEN** the two unread appear first with bold titles and dots
 
 ### Requirement: Open in place
-Activating a report SHALL expand it in place to its full text, mark it read through the Inbox read state, and show Mark unread and Archive controls. Read state SHALL be the Inbox's own, shared with every client.
+Activating a report SHALL expand it in place to its full text (or its preview and "Open thread" when the gateway cannot read the transcript without attaching), mark it read through the Inbox read state, and show Mark unread and Archive controls. Read state SHALL be the Inbox's own, shared with every client.
 
 #### Scenario: Open a report
 - **WHEN** Mason opens "Daily Executive Briefing"

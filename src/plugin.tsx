@@ -1,11 +1,124 @@
-import type { HermesPlugin } from '@hermes/plugin-sdk'
-import { PLUGIN_ID } from './core/ids.ts'
+// Mission Control: one page (ROUTES_AREA) and one sidebar row (SIDEBAR_NAV_AREA) answering "what needs me, and is
+// everything else moving?". Data comes from this plugin's backend (`ctx.rest`) and each profile's gateway
+// (`host.requestProfile`), through the app's shared React Query client. Timers, listeners and events go through
+// `ctx`, so disabling the plugin tears everything down.
+import type { HermesPlugin, PluginContext } from '@hermes/plugin-sdk'
+import { host, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
+import { PAGE_PATH, PLUGIN_ID } from './core/ids.ts'
+import { buildPage } from './core/page-model.ts'
+import { navLabel } from './core/view-model.ts'
+import { createActions } from './data/actions.ts'
+import { KEYS, POLL } from './data/keys.ts'
+import { createDataSource } from './data/source.ts'
+import { registerMessages } from './i18n/register.ts'
+import type { MissionControl } from './ui/context.tsx'
+import { MCContext } from './ui/context.tsx'
+import { MissionControlPage } from './ui/page.tsx'
+
+const NAV_ID = 'mission-control-nav'
+const PAGE_ID = 'mission-control-page'
+
+/** Gateway events that change what the page shows, and the query each one refreshes. */
+const EVENT_REFRESH: Record<string, 'gateway' | 'summary'> = {
+  'sessions.changed': 'gateway',
+  'approval.request': 'gateway',
+  'approval.settled': 'gateway',
+  'clarify.request': 'gateway',
+  'clarify.settled': 'gateway',
+  'cron.changed': 'summary'
+}
+
+function setup(ctx: PluginContext): void {
+  ctx.onDispose(registerMessages(ctx))
+
+  const ds = createDataSource({ host, rest: ctx.rest })
+  const actions = createActions({ host, rest: ctx.rest, routeFor: ds.routeFor })
+
+  // The nav row has no badge field: the count rides in the label, re-registered under the same id when it
+  // changes (the registry replaces an entry with the same id; the original disposer still removes it on unload).
+  let label = ''
+  const setBadge = (count: number) => {
+    const next = navLabel(count, ctx.i18n.t)
+    if (next === label) return
+    label = next
+    ctx.register({ id: NAV_ID, area: SIDEBAR_NAV_AREA, data: { path: PAGE_PATH, label: next, codicon: 'checklist' } })
+  }
+
+  let pageOpen = false
+  const mc: MissionControl = {
+    ctx,
+    ds,
+    actions,
+    setBadge,
+    setPageOpen: open => {
+      pageOpen = open
+    }
+  }
+
+  ctx.register({
+    id: PAGE_ID,
+    area: ROUTES_AREA,
+    data: { path: PAGE_PATH },
+    render: () => (
+      <MCContext.Provider value={mc}>
+        <MissionControlPage />
+      </MCContext.Provider>
+    )
+  })
+  setBadge(0)
+
+  // Badge while the page is closed: a slow background refresh that fills the same query cache the page reads.
+  let busy = false
+  const background = async () => {
+    if (pageOpen || busy) return
+    busy = true
+    try {
+      const [summary, state, gateway] = await Promise.all([ds.loadSummary(), ds.loadState(), ds.loadGateway()])
+      queryClient.setQueryData(KEYS.summary, summary)
+      queryClient.setQueryData(KEYS.state, state)
+      queryClient.setQueryData(KEYS.gateway, gateway)
+      const now = Math.floor(Date.now() / 1000)
+      const m = buildPage({
+        now,
+        summary,
+        state,
+        gateway,
+        lastVisitAt: null,
+        filter: { bot: null, query: '' },
+        t: ctx.i18n.t
+      })
+      if (!pageOpen) setBadge(m.badgeCount)
+    } catch {
+      // Loaders never throw; anything else leaves the last badge in place until the next tick.
+    } finally {
+      busy = false
+    }
+  }
+  ctx.setTimeout(() => void background(), 2_000)
+  ctx.setInterval(() => void background(), POLL.background)
+
+  // Events make the page immediate when a socket is available; polling alone keeps it correct. Bursts (every chat
+  // message moves sessions.changed) collapse into one refresh per query every 3 s.
+  const queued = new Set<'gateway' | 'summary'>()
+  for (const [type, target] of Object.entries(EVENT_REFRESH)) {
+    ctx.onEvent(type, event => {
+      ds.noteEvent(type, event)
+      if (queued.has(target)) return
+      queued.add(target)
+      ctx.setTimeout(() => {
+        queued.delete(target)
+        void queryClient.invalidateQueries({ queryKey: KEYS[target] })
+      }, 3_000)
+    })
+  }
+}
 
 const plugin: HermesPlugin = {
   id: PLUGIN_ID,
   name: 'Mission Control',
+  description: 'What needs you, what is in flight, and the reports your bots filed, on one page.',
   defaultEnabled: false,
-  register() {}
+  register: setup
 }
 
 export default plugin

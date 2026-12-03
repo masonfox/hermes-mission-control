@@ -6,7 +6,7 @@ How Mission Control obtains its data and performs actions: the sources and calls
 ## ADDED Requirements
 
 ### Requirement: Permitted read sources
-The page SHALL read only from: the shared kanban database (tasks, links, events, runs), each profile's scheduled-job state file, and per-profile gateway calls `inbox.list`, `approval.pending`, `session.active_list`, session listing, and `session.resume` with `omit_messages` (snapshot reads), plus the plugin's own small state file. Page data (cards, reports, jobs, approvals) SHALL NOT be copied into any database or file of the plugin.
+The page SHALL read only from: the shared kanban database (tasks, links, events, runs), each profile's scheduled-job state file, the plugin's own state file, and per-profile gateway reads that never attach a viewer: `inbox.list`, `session.active_list`, `approval.pending`, `runtime.describe`, and `session.transcript` (for an opened report only). Page data SHALL NOT be copied into any database or file of the plugin.
 
 #### Scenario: Data inventory
 - **WHEN** the plugin is reviewed
@@ -14,7 +14,11 @@ The page SHALL read only from: the shared kanban database (tasks, links, events,
 
 #### Scenario: Clarify polling
 - **WHEN** a clarify prompt was raised while the page was closed or without a socket
-- **THEN** the next poll finds it through the `open_requests` of each active session snapshot
+- **THEN** the next poll finds the session in `session.active_list` with status waiting and no pending approval, and shows it as a Clarify item with "Open thread" (the question text only when a `clarify.request` event was received), without attaching to the session
+
+#### Scenario: Reads never attach
+- **WHEN** the page renders or refreshes
+- **THEN** it never calls `session.resume` or `session.events.since`, because both change session or connection state (`docs/research/gateway-contracts.md`, Part B)
 
 ### Requirement: Plugin state file
 The plugin SHALL keep its own small state in exactly one JSON file at `<root hermes home>/plugin-data/hermes-mission-control/state.json`, resolved from the root Hermes home (not the active profile's home) so every device and profile selection sees the same file. It holds only Mason's snoozes, archived-report keys, and last-visit time. The browser SHALL NOT keep any of this state.
@@ -35,7 +39,7 @@ The state file SHALL be written only by the backend's state route, one allow-lis
 - **THEN** the page renders with no snoozes or archives, labels "saved state unreadable", and a later write replaces it with valid content
 
 ### Requirement: Read paths cannot write
-Read paths SHALL open the kanban database read-only: SQLite `mode=ro`; if that cannot open the file, a normal connection with `query_only` on; if that fails too, `immutable` only when no WAL file exists; else a labeled gap. They SHALL read job files without locking or rewriting them and use only list, get, or snapshot-resume gateway calls. A read MUST NOT change any database content, file, row, session, or read state.
+Read paths SHALL open the kanban database read-only: SQLite `mode=ro`; if that cannot open the file, a normal connection with `query_only` on; if that fails too, `immutable` only when no WAL file exists; else a labeled gap. They SHALL read job files without locking or rewriting them and use only gateway reads that never attach. A read MUST NOT change any database content, file, row, session, or read state.
 
 #### Scenario: Read-only filesystem
 - **WHEN** the backend read routes run against a database file and job-state files made read-only
@@ -61,7 +65,7 @@ Rendering and refreshing the page MUST NOT invoke any language-model, embedding,
 - **THEN** the count is zero
 
 ### Requirement: Allow-listed write actions only
-The only writes the plugin MAY cause are: answer a blocked card (decision comment plus unblock), reply to a blocked card (comment only), accept or request changes on a review card, `approval.respond`, `clarify.respond`, `inbox.read`, `prompt.submit` to continue a report, and the update of its own state file. Each SHALL be user-initiated, except the last-visit update.
+The only writes the plugin MAY cause are: answer a blocked card (decision comment plus unblock), reply to a blocked card (comment only), accept or request changes on a review card, `approval.respond`, `inbox.read`, `prompt.submit` to continue a report, and the update of its own state file. Each SHALL be user-initiated, except the last-visit update.
 
 #### Scenario: Last-visit update
 - **WHEN** Mason leaves the page or the tab becomes hidden (visibilitychange, with pagehide as a backup)
@@ -71,9 +75,9 @@ The only writes the plugin MAY cause are: answer a blocked card (decision commen
 - **WHEN** Mason sends a reply on a blocked card
 - **THEN** only a comment is added and the card stays blocked
 
-#### Scenario: Snapshot reads
-- **WHEN** a report's full text is needed for the open item
-- **THEN** it is read through `session.resume` with `omit_messages`, because the list preview is 280 characters
+#### Scenario: Report full text
+- **WHEN** a report's full text is needed for the opened item
+- **THEN** it is read through `session.transcript` (which never attaches) when the gateway lists the `session-transcript-v1` capability, and otherwise the 280-character preview is shown with "Open thread"
 
 #### Scenario: Unlisted write
 - **WHEN** code attempts any other mutation
