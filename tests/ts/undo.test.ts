@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cancel, createUndoRunner, emptyUndo, enqueue, flushAll, takeDue, UNDO_MS } from '../../src/core/undo.ts'
 import { uuidV4 } from '../../src/core/uuid.ts'
+import type { HostNode } from './fakes/react.ts'
+import { readJson } from './helpers.ts'
+import { runPlugin } from './plugin-run.ts'
 
 test('undo state machine: enqueue holds, undo cancels without sending', () => {
   let s = enqueue(emptyUndo<string>(), 'card:t_1', 'keep-both', 1000)
@@ -128,4 +131,61 @@ test('uuidV4: RFC 4122 v4 shape and unique', () => {
   const a = uuidV4()
   assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   assert.notEqual(a, uuidV4())
+})
+
+// The page lifecycle that must trigger the flush (src/ui/page.tsx), driven for real with tests/ts/plugin-run.ts.
+async function pageWithHeldDecision() {
+  const run = await runPlugin({
+    requestProfile: async (_r, method) =>
+      method === 'inbox.list' ? { items: [] } : method === 'session.active_list' ? { sessions: [] } : {},
+    rest: async (path, o) => {
+      if (o?.method === 'POST') return { ok: true }
+      return readJson(path === '/summary' ? 'tests/fixtures/summary.sample.json' : 'tests/fixtures/state.sample.json')
+    }
+  })
+  const page = run.mountPage()
+  await run.flush()
+  const nodes = () => run.R.allNodes(page.tree())
+  const click = (n: HostNode | undefined) => {
+    assert.ok(n !== undefined)
+    ;(n.props.onClick as () => void)()
+  }
+  click(nodes().find(n => n.props.role === 'button')) // expand the decision card
+  click(nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions')) // held for 10 s
+  await run.flush()
+  const cardWrites = () => run.calls.filter(c => c.kind === 'rest' && c.name.startsWith('POST /cards/'))
+  assert.equal(cardWrites().length, 0)
+  return { run, page, cardWrites }
+}
+
+test('leaving the page (pagehide, then unmount, then the old timeout) sends a held decision exactly once', async () => {
+  const { run, page, cardWrites } = await pageWithHeldDecision()
+  ;(globalThis as unknown as { window: EventTarget }).window.dispatchEvent(new Event('pagehide'))
+  await run.flush()
+  assert.equal(cardWrites().length, 1, 'pagehide did not flush the held decision')
+  page.unmount()
+  await run.flush()
+  await run.advance(15_000)
+  assert.equal(cardWrites().length, 1)
+})
+
+test('unmounting the page (navigating away inside the app) flushes a held decision once', async () => {
+  const { run, page, cardWrites } = await pageWithHeldDecision()
+  page.unmount()
+  await run.flush()
+  assert.equal(cardWrites().length, 1, 'unmount did not flush the held decision')
+  await run.advance(15_000)
+  assert.equal(cardWrites().length, 1)
+})
+
+test('hiding the tab flushes a held decision once', async () => {
+  const { run, page, cardWrites } = await pageWithHeldDecision()
+  const doc = (globalThis as unknown as { document: EventTarget & { visibilityState: string } }).document
+  doc.visibilityState = 'hidden'
+  doc.dispatchEvent(new Event('visibilitychange'))
+  await run.flush()
+  assert.equal(cardWrites().length, 1, 'visibilitychange did not flush the held decision')
+  page.unmount()
+  await run.advance(15_000)
+  assert.equal(cardWrites().length, 1)
 })
