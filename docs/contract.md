@@ -189,6 +189,12 @@ Text is passed after `--` so a leading `-` is never read as a flag. Every respon
 Error bodies: 404 `{ "error": "not_found" }`; 409 `{ "error": "stale", "status", "event_id" }` (the card's current
 status and latest event id); 422 `{ "error": "invalid", "detail" }`; 502 `{ "error": "cli_failed", "step", "code"?, "detail" }`
 where `step` is `comment` | `unblock` | `complete` | `reopen-review`; 503 `{ "error": "kanban_unavailable" }`.
+Answer and resume: when the read-only re-check before `unblock` fails after a comment is on the card (written by this
+request or already there), its error says so: 409 `{ "error": "stale", "status", "event_id", "step": "unblock",
+"comment_saved": true }`, or 503 `{ "error": "kanban_unavailable", "step": "unblock", "comment_saved": true, "detail" }`
+when the board cannot be opened or read for it. A resume without text has no comment and keeps the plain bodies.
+The page treats any `step` other than `comment` as "the comment is saved": a 409 refreshes the card without putting
+the text back in the box; any other error offers to finish the move (Retry resume, or choose again).
 The decision key must be lowercase kebab-case (≤ 64), the label one line ≤ 60 chars, notes/text ≤ 4000 chars.
 Retry safety: the answer, resume and review routes skip a comment when an identical comment by `mason` already
 exists at or after the current block/review event (so a retry after a failed `unblock`/`complete` does not repeat
@@ -199,8 +205,8 @@ held across the conflict check, the comment-or-skip step and `unblock`, so two r
 backend process run one after the other: the second sees the first's comment (and skips it) or the card no longer
 blocked (409). The lock is per backend process. Across processes (two hosts serving the same board) the race is
 bounded by a read-only re-check of the block event immediately before `unblock`, after the comment: if the card is
-no longer blocked or its latest block event id changed, the route returns 409 stale and does not unblock (the
-comment stays on the card). The window left is the time between that re-check and the `unblock` call.
+no longer blocked or its latest block event id changed, the route returns 409 stale (with `step: "unblock"` and
+`comment_saved: true` when there is a comment) and does not unblock (the comment stays on the card). The window left is the time between that re-check and the `unblock` call.
 
 ### Verified CLI argv (Hermes v0.23.6, Windows, temp board via `HERMES_KANBAN_HOME`; 2026-12-03)
 

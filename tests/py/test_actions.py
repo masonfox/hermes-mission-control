@@ -441,3 +441,54 @@ def test_resume_rechecks_the_event_before_unblocking(hermes_root, fake_cli, monk
                             ("t_7a9e0b11", "go ahead")).fetchone()[0] == 1
     finally:
         conn.close()
+
+
+def test_answer_recheck_conflict_says_the_comment_is_saved(hermes_root, fake_cli, monkeypatch):
+    def new_block(conn, task_id):
+        conn.execute("INSERT INTO task_events (task_id, run_id, kind, payload, created_at) VALUES (?,?,?,?,?)",
+                     (task_id, None, "blocked", None, int(time.time()) + 2 * 10**6))
+
+    _acting_cli(hermes_root, monkeypatch, on_comment=new_block)
+    event_id = _event(hermes_root, "t_3b3fb006", "blocked")[0]
+    status, body = _error(lambda: actions.answer("t_3b3fb006", {"event_id": event_id, "decision": "yes"}))
+    assert status == 409
+    assert body["error"] == "stale" and body["status"] == "blocked" and body["event_id"] != event_id
+    assert body["step"] == "unblock" and body["comment_saved"] is True
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+
+
+def test_resume_recheck_unavailable_is_503_saying_the_comment_is_saved(hermes_root, fake_cli, monkeypatch):
+    real_open = actions._kr.open_readonly
+    opens = []
+
+    def flaky_open(path):
+        opens.append(path)
+        if len(opens) == 2:
+            raise actions._kr.KanbanUnavailable("locked")
+        return real_open(path)
+
+    _acting_cli(hermes_root, monkeypatch)
+    monkeypatch.setattr(actions._kr, "open_readonly", flaky_open)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go ahead"}))
+    assert status == 503
+    assert body["error"] == "kanban_unavailable" and body["step"] == "unblock" and body["comment_saved"] is True
+    assert body["detail"]
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+
+
+def test_resume_without_text_recheck_errors_stay_plain(hermes_root, fake_cli, monkeypatch):
+    real_open = actions._kr.open_readonly
+    opens = []
+
+    def flaky_open(path):
+        opens.append(path)
+        if len(opens) == 2:
+            raise actions._kr.KanbanUnavailable("locked")
+        return real_open(path)
+
+    monkeypatch.setattr(actions._kr, "open_readonly", flaky_open)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id}))
+    assert status == 503 and "step" not in body and "comment_saved" not in body
+    assert fake_cli.argvs() == []

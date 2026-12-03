@@ -48,6 +48,7 @@ import { color, s } from './styles.ts'
 
 /** True when the held write posts a comment before moving the card (an accept with no note posts none). */
 function wroteComment(action: HeldAction): boolean {
+  if (action.kind === 'resume') return action.body.text !== undefined
   if (action.kind !== 'review') return true
   return action.body.action === 'changes' || (action.body.note ?? '') !== ''
 }
@@ -182,18 +183,25 @@ export function MissionControlPage() {
       mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
       const settle = () => void mc.reconcileSummary().finally(() => mc.inflight.remove(id))
       const failed = (e: unknown) => {
-        if (isConflict(e)) {
+        const step = errorStep(e)
+        if (wroteComment(action) && stepAfterComment(step)) {
+          // The comment is on the card (a step after it failed, or the pre-unblock re-check said so with
+          // `comment_saved`): the text is never offered for a new send on a changed card.
+          if (isConflict(e)) {
+            host.notify({ kind: 'error', message: t('needsYou.staleChanged') })
+          } else if (action.kind === 'resume') {
+            // Only the unblock is left. Retry re-sends the same body: the backend skips the comment it already
+            // has and runs only the unblock.
+            host.notify({ kind: 'error', message: t('needsYou.resumeFailed') })
+            setFailure(id, { message: t('needsYou.resumeFailed'), retry: action })
+          } else {
+            // The step that moves the card (unblock, complete, reopen-review) failed. The text is not put back:
+            // choosing again finishes the move without a second comment.
+            host.notify({ kind: 'error', message: t('needsYou.partialFailed') })
+          }
+        } else if (isConflict(e)) {
           host.notify({ kind: 'error', message: t('needsYou.staleChanged') })
           restoreDraft.current(id, action.draft)
-        } else if (action.kind === 'resume' && action.body.text !== undefined && errorStep(e) === 'unblock') {
-          // The comment is on the card; only the unblock failed. Retry re-sends the same body: the backend skips
-          // the comment it already has and runs only the unblock.
-          host.notify({ kind: 'error', message: t('needsYou.resumeFailed') })
-          setFailure(id, { message: t('needsYou.resumeFailed'), retry: action })
-        } else if (action.kind !== 'resume' && wroteComment(action) && stepAfterComment(errorStep(e))) {
-          // The comment is on the card; the step that moves it (unblock, complete, reopen-review) failed. The
-          // text is not put back: choosing again finishes the move without a second comment.
-          host.notify({ kind: 'error', message: t('needsYou.partialFailed') })
         } else {
           // Comment step failed, or the route is missing on an older backend: nothing was written.
           host.notify({ kind: 'error', message: t('needsYou.sendFailed') })

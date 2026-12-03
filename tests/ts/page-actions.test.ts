@@ -448,3 +448,41 @@ test('a review whose complete step fails says the comment was saved; a comment-s
   assert.equal(p.run.toasts.at(-1), 'Could not send. Nothing was changed.')
   assert.equal(p.box()?.props.value, 'ship it')
 })
+
+test('a 409 from the re-check after the comment refreshes and says the card changed, without putting the text back', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw Object.assign(
+        new Error('409: {"error":"stale","status":"blocked","event_id":21,"step":"unblock","comment_saved":true}'),
+        { statusCode: 409 }
+      )
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  clickNode(p.button('Send & resume'))
+  const before = p.summaryReads()
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.deepEqual(p.run.toasts, ['This card changed since you opened it. The page has been refreshed.'])
+  assert.ok(p.summaryReads() > before, 'queue not refreshed')
+  assert.equal(p.box()?.props.value ?? '', '')
+  assert.equal(p.buttons('Retry resume').length, 0)
+})
+
+test('a 503 from the re-check after the comment offers Retry resume, not "Nothing was changed"', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw new Error('503: {"error":"kanban_unavailable","step":"unblock","comment_saved":true,"detail":"locked"}')
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.ok(p.run.toasts.includes('Sent as a note · resume failed'))
+  assert.ok(!p.run.toasts.includes('Could not send. Nothing was changed.'))
+  assert.equal(p.buttons('Retry resume').length, 1)
+  assert.equal(p.box()?.props.value ?? '', '')
+})

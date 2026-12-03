@@ -195,12 +195,19 @@ def _card_lock(task_id: str) -> threading.Lock:
 def _comment_then_unblock(task_id: str, event_id: int, text: str) -> dict:
     """Under the card's lock: the conflict check, the comment unless an identical one since the block event is
     already there (a retry), a read-only re-check that the card still shows the same block event, then unblock.
-    A changed event after the comment is a 409 with the comment kept and no unblock."""
+    A changed event after the comment is a 409 with the comment kept and no unblock. When a comment is on the card
+    (written now or already there), an error from the re-check says so: ``"step": "unblock"`` and
+    ``"comment_saved": true`` on its 409 stale or 503 kanban_unavailable body."""
     with _card_lock(task_id):
         check = _check(task_id, "blocked", event_id, (text,) if text else ())
         if text and not check["existing"][text]:
             _comment(task_id, text)
-        _check(task_id, "blocked", event_id)
+        try:
+            _check(task_id, "blocked", event_id)
+        except ActionError as exc:
+            if text and exc.status in (409, 503):
+                exc.body = {**exc.body, "step": "unblock", "comment_saved": True}
+            raise
         _step("unblock", "unblock", task_id)
     return _result(task_id)
 
