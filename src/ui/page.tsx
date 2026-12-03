@@ -25,7 +25,13 @@ import { buildPage } from '../core/page-model.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import { snoozeUntil } from '../core/snooze.ts'
 import { createUndoRunner } from '../core/undo.ts'
-import { noteGating, recommendedDecision, replyBoxInitialState, resumeCorrectionText } from '../core/view-model.ts'
+import {
+  noteGating,
+  recommendedDecision,
+  replyBoxInitialState,
+  resumeCorrectionText,
+  resumeStatusText
+} from '../core/view-model.ts'
 import type { StateOp } from '../data/actions.ts'
 import type { Route } from '../data/host.ts'
 import { errorStep, isConflict } from '../data/host.ts'
@@ -329,15 +335,28 @@ export function MissionControlPage() {
     [runner]
   )
 
+  // Retry goes through the same 10 s hold as the first send (Undo drops it and keeps the failure). It carries no
+  // draft: the text is already on the card, so neither Undo nor a 409 puts it back in the box.
   const retryResume = useCallback(
     (itemKey: string) => {
       const f = failures.get(itemKey)
-      if (f === undefined || mc.inflight.has(itemKey, f.retry.body.event_id)) return
-      labels.current.set(itemKey, tRef.current('actions.retryResume'))
-      sendCardWrite(f.retry, itemKey)
+      if (f === undefined) return
+      const { draft: _consumed, ...retry } = f.retry
+      const t = tRef.current
+      hold(itemKey, retry, t('actions.retryResume'), resumeStatusText(retry.resume, retry.bot, retry.openParents, t))
     },
-    [failures, mc, sendCardWrite]
+    [failures, hold]
   )
+
+  // A failure belongs to the block event it was sent for: once the card shows a newer event, it is dropped.
+  useEffect(() => {
+    for (const [key, f] of failures) {
+      const vm = model.needsYou.find(i => i.key === key)
+      if (vm !== undefined && vm.item.kind === 'decision' && vm.item.card.event_id !== f.retry.body.event_id) {
+        setFailure(key, null)
+      }
+    }
+  }, [failures, model, setFailure])
 
   const copy = useCallback((text: string, select?: () => void) => {
     const manual = () => {

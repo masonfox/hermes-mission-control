@@ -278,11 +278,12 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   )
 }
 
-/** "Sent as a note · resume failed  [Retry resume]" after a resume whose unblock step failed. */
-function FailureBar(props: { itemKey: string }) {
+/** "Sent as a note · resume failed  [Retry resume]" after a resume whose unblock step failed. Shown only while the
+ * card still shows the block event the failed resume was sent for. */
+function FailureBar(props: { itemKey: string; eventId: number | null }) {
   const ctl = usePage()
   const f = ctl.failures.get(props.itemKey)
-  if (f === undefined || isHeld(ctl, props.itemKey)) return null
+  if (f === undefined || isHeld(ctl, props.itemKey) || f.retry.body.event_id !== props.eventId) return null
   return (
     <div style={{ ...s.pending, color: color.secondary }}>
       <Codicon name="warning" size={12} style={{ color: color.failure }} />
@@ -310,7 +311,7 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
   const notes = (
     <>
       <PendingBar itemKey={vm.key} />
-      <FailureBar itemKey={vm.key} />
+      <FailureBar eventId={vm.item.kind === 'decision' ? vm.item.card.event_id : null} itemKey={vm.key} />
     </>
   )
   if (ctl.narrow) {

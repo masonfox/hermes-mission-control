@@ -312,12 +312,56 @@ test('502 at the unblock step: "Sent as a note · resume failed"; Retry resume p
   assert.ok(p.nodes().some(n => p.text(n) === 'Sent as a note · resume failed'))
   fail = false
   clickNode(p.button('Retry resume'))
-  await p.run.flush()
+  // The retry is held 10 s like the first send, with the resulting status as its message.
+  assert.ok(p.nodes().some(n => p.text(n) === 'Sent · librarian will resume'))
+  assert.equal(p.cardWrites().length, 1)
+  await p.run.advance(10_000)
   const writes = p.cardWrites()
   assert.equal(writes.length, 2)
   assert.deepEqual(writes[1]?.params, writes[0]?.params)
   assert.equal(writes[1]?.name, `POST /cards/${FALLBACK}/resume`)
   assert.equal(p.buttons('Retry resume').length, 0)
+})
+
+test('Undo of a held Retry resume sends nothing and keeps the failure and the empty box', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  clickNode(p.button('Retry resume'))
+  clickNode(p.button('Undo'))
+  await p.run.advance(10_000)
+  assert.equal(p.cardWrites().length, 1)
+  assert.equal(p.buttons('Retry resume').length, 1)
+  assert.ok(p.nodes().some(n => p.text(n) === 'Sent as a note · resume failed'))
+  assert.equal(p.box()?.props.value, '')
+})
+
+test('a failed resume is dropped once the card shows a newer block event', async () => {
+  let newer = false
+  const p = await mountPage({
+    summary: s => {
+      const c = s.kanban.cards.find(x => x.id === FALLBACK)
+      if (c !== undefined && newer) c.event_id = 21
+    },
+    write: async () => {
+      newer = true
+      throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.ok(p.run.toasts.includes('Sent as a note · resume failed'))
+  assert.equal(p.buttons('Retry resume').length, 0)
+  assert.ok(!p.nodes().some(n => p.text(n) === 'Sent as a note · resume failed'))
 })
 
 test('a returned status that contradicts the prediction is stated', async () => {
