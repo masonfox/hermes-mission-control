@@ -137,13 +137,13 @@ def _json_dict(text) -> dict:
 def _int_or_none(value):
     if isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
-        return int(value)
-    if isinstance(value, str):
-        try:
+    try:
+        if isinstance(value, (int, float)):
+            return int(value)
+        if isinstance(value, str):
             return int(float(value))
-        except ValueError:
-            return None
+    except (ValueError, OverflowError):  # unparseable text, or an infinite REAL / "inf" text
+        return None
     return None
 
 
@@ -193,24 +193,30 @@ def _done_counts(conn: sqlite3.Connection) -> list[tuple]:
 
 def _recent_done(conn: sqlite3.Connection, since: int) -> list[dict]:
     """Up to ``RECENT_DONE_MAX`` done tasks completed at or after ``since``, newest first (integer seconds, then
-    id). SQLite orders the window; rows are read lazily and only until the cap is filled, each normalized as before
-    (a ``completed_at`` that does not parse as a number is skipped)."""
+    id). SQLite orders the window under a ``LIMIT`` (a bounded top-N sort, never the whole window); each row is
+    normalized as before (a ``completed_at`` that does not parse as a finite number is skipped). Only when skipped
+    rows leave the result short is the next bounded page read."""
     cols = _columns(conn, "tasks")
     if "completed_at" not in cols:
         return []
-    rows = conn.execute(f"SELECT {_projection(cols, ('id', 'title', 'assignee', 'completed_at'))} FROM tasks "
-                        "WHERE status = 'done' AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ? "
-                        "ORDER BY CAST(CAST(completed_at AS REAL) AS INTEGER) DESC, id ASC", (since,))
+    sql = (f"SELECT {_projection(cols, ('id', 'title', 'assignee', 'completed_at'))} FROM tasks "
+           "WHERE status = 'done' AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ? "
+           "ORDER BY CAST(CAST(completed_at AS REAL) AS INTEGER) DESC, id ASC LIMIT ? OFFSET ?")
     recent: list[dict] = []
-    for row in rows:
-        completed = _int_or_none(row["completed_at"])
-        if completed is None or completed < since:
-            continue
-        recent.append({"id": row["id"], "title": row["title"] or "", "assignee": _bot(row["assignee"]),
-                       "completed_at": completed})
-        if len(recent) >= RECENT_DONE_MAX:
-            break
-    return recent
+    offset = 0
+    while True:
+        page = conn.execute(sql, (since, RECENT_DONE_MAX, offset)).fetchall()
+        for row in page:
+            completed = _int_or_none(row["completed_at"])
+            if completed is None or completed < since:
+                continue
+            recent.append({"id": row["id"], "title": row["title"] or "", "assignee": _bot(row["assignee"]),
+                           "completed_at": completed})
+            if len(recent) >= RECENT_DONE_MAX:
+                return recent
+        if len(page) < RECENT_DONE_MAX:
+            return recent
+        offset += RECENT_DONE_MAX
 
 
 def _open_parent_children(conn: sqlite3.Connection) -> set[str]:

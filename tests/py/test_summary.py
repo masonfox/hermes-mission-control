@@ -210,10 +210,11 @@ def test_board_read_tolerates_missing_task_columns(columns):
 
 
 class _CountingConn:
-    """Delegates to a connection, counting the rows read from the recent-completion statement."""
+    """Delegates to a connection, recording each recent-completion statement with its parameters and the rows
+    read from it."""
 
     def __init__(self, conn):
-        self._conn, self.recent_rows = conn, 0
+        self._conn, self.recent_rows, self.recent_calls = conn, 0, []
 
     def __getattr__(self, name):
         return getattr(self._conn, name)
@@ -221,18 +222,37 @@ class _CountingConn:
     def execute(self, sql, *args):
         cursor = self._conn.execute(sql, *args)
         if "completed_at" in sql and "status = 'done'" in sql and "COUNT" not in sql:
-            return self._count(cursor)
+            self.recent_calls.append((sql, args[0] if args else ()))
+            return _CountingCursor(self, cursor)
         return cursor
 
-    def _count(self, cursor):
-        for row in cursor:
-            self.recent_rows += 1
+
+class _CountingCursor:
+    def __init__(self, owner, cursor):
+        self._owner, self._cursor = owner, cursor
+
+    def __iter__(self):
+        for row in self._cursor:
+            self._owner.recent_rows += 1
             yield row
+
+    def fetchall(self):
+        return list(self)
+
+
+def _read_counting(kr, db):
+    conn, _mode = kr.open_readonly(db)
+    counting = _CountingConn(conn)
+    try:
+        return kr.read_board(counting, NOW), counting
+    finally:
+        conn.close()
 
 
 def test_recent_done_is_ordered_and_capped_before_materializing(hermes_root):
-    """A burst of completions in the window: only the newest RECENT_DONE_MAX rows are read, newest first with id
-    tie-breaks on integer seconds, numeric-text timestamps normalized as before."""
+    """A burst of completions in the window: SQLite sorts under a bound LIMIT of RECENT_DONE_MAX (a top-N sort,
+    never the whole window), newest first with id tie-breaks on integer seconds, numeric-text timestamps
+    normalized as before."""
     kr = load("kanban_read")
     db = hermes_root / "kanban.db"
     writer = sqlite3.connect(db)
@@ -248,11 +268,33 @@ def test_recent_done_is_ordered_and_capped_before_materializing(hermes_root):
          if int(float(c)) >= NOW - kr.RECENT_DONE_WINDOW_S),
         key=lambda x: (-x[0], x[1]))[:kr.RECENT_DONE_MAX]
     writer.close()
-    conn, _mode = kr.open_readonly(db)
-    counting = _CountingConn(conn)
-    try:
-        board = kr.read_board(counting, NOW)
-    finally:
-        conn.close()
+    board, counting = _read_counting(kr, db)
     assert [(r["completed_at"], r["id"]) for r in board["recent_done"]] == expected
     assert counting.recent_rows <= kr.RECENT_DONE_MAX
+    assert len(counting.recent_calls) == 1
+    sql, params = counting.recent_calls[0]
+    assert "LIMIT ?" in sql and params[1] == kr.RECENT_DONE_MAX
+
+
+def test_recent_done_reads_another_bounded_page_only_when_rows_are_skipped(hermes_root):
+    """Rows SQLite ranks in the window but Python rejects (text with a numeric prefix, an infinite REAL) leave the
+    first page short: the next page is read, still under the same LIMIT, and the cap is filled with valid rows."""
+    kr = load("kanban_read")
+    db = hermes_root / "kanban.db"
+    writer = sqlite3.connect(db)
+    for n in range(5):  # newest by SQLite's CAST ordering, but unparseable by float()
+        writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at, completed_at, created_by) "
+                       "VALUES (?, 'bad', 'ops', 'done', ?, ?, 'user')", (f"t_x{n}", NOW - D, f"{NOW - 10}abc"))
+    writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at, completed_at, created_by) "
+                   "VALUES ('t_inf', 'inf', 'ops', 'done', ?, 1e999, 'user')", (NOW - D,))
+    for n in range(kr.RECENT_DONE_MAX + 10):
+        writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at, completed_at, created_by) "
+                       "VALUES (?, 'ok', 'ops', 'done', ?, ?, 'user')", (f"t_g{n:04d}", NOW - D, NOW - 100 - n))
+    writer.commit()
+    writer.close()
+    board, counting = _read_counting(kr, db)
+    ids = [r["id"] for r in board["recent_done"]]
+    assert ids == [f"t_g{n:04d}" for n in range(kr.RECENT_DONE_MAX)]
+    assert len(counting.recent_calls) == 2
+    assert all("LIMIT ?" in sql and params[1] == kr.RECENT_DONE_MAX for sql, params in counting.recent_calls)
+    assert counting.recent_rows <= 2 * kr.RECENT_DONE_MAX
