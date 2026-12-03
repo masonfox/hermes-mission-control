@@ -23,13 +23,13 @@ The harness replaces only the Hermes SDK (`scripts/harness/sdk-stub.js`). Its UI
 
 ## Reply-field contrast (contrast.mjs, the field inside the expanded fallback card t_4853ea09)
 
-The thresholds are a boundary of at least 3:1 against both the surrounding surface and the field fill, a placeholder of at least 4.5:1 against the field, and a visible focus. Focus counts as visible when the border changes by at least 1.3:1, or an added outline is at least 3:1 against the surface.
+The thresholds are a boundary of at least 3:1 against both the surrounding surface and the field fill, a placeholder of at least 4.5:1 against the field, and a visible focus. The boundary and placeholder thresholds apply both at rest and on focus (contrast.mjs measures the painted border in each state). Focus counts as visible when the border changes by at least 1.3:1, or an added outline is at least 3:1 against the surface.
 
-| Theme | Boundary before → after | Placeholder before → after | Focus |
-|---|---|---|---|
-| dark (nous) | 1.05:1 → **4.41:1** | 4.41:1 → **7.94:1** | border 1.43:1 step, plus a 6.31:1 accent outline |
-| light (nous) | 1.11:1 → **3.86:1** | 3.86:1 → **8.73:1** | 4.12:1 accent outline |
-| skin (solarized light) | 1.10:1 → **3.69:1** | 3.69:1 → **7.67:1** | 3.34:1 accent outline |
+| Theme | Boundary before → after (rest) | Boundary on focus | Placeholder before → after (rest and focus) | Focus |
+|---|---|---|---|---|
+| dark (nous) | 1.05:1 → **4.41:1** | **6.31:1** | 4.41:1 → **7.94:1** | border 1.43:1 step, plus a 6.31:1 accent outline |
+| light (nous) | 1.11:1 → **3.86:1** | **4.12:1** | 3.86:1 → **8.73:1** | border 1.07:1 step, plus a 4.12:1 accent outline |
+| skin (solarized light) | 1.10:1 → **3.69:1** | **3.34:1** | 3.69:1 → **7.67:1** | border 1.10:1 step, plus a 3.34:1 accent outline |
 
 The rules live in `src/ui/page-style.tsx`. They use theme variables only: `--ui-text-tertiary` for the border, `--ui-text-secondary` for the placeholder and for hover, `--ui-accent` for focus, and `--ui-bg-elevated` for the fill. The live Webapp check (task 8.3) is still open.
 
