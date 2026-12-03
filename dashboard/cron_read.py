@@ -161,10 +161,18 @@ def _job_list(data) -> list | None:
 
 def read_profile(profile: str, home: Path, now: int) -> dict:
     path = Path(home) / "cron" / "jobs.json"
-    if not path.exists():
-        return {"profile": profile, "state": "no_jobs", "error": None, "jobs": []}
+    # Only a file that is truly absent is "no scheduled jobs" (healthy). Any other failure to reach it (permission
+    # denied on the file or its directory, a directory in its place) is "unreadable": Path.exists() would report
+    # those as absent on newer Pythons and hide the gap.
     try:
-        if path.stat().st_size > MAX_JOBS_BYTES:
+        size = path.stat().st_size
+    except (FileNotFoundError, NotADirectoryError):
+        return {"profile": profile, "state": "no_jobs", "error": None, "jobs": []}
+    except OSError as exc:
+        return {"profile": profile, "state": "unreadable", "error": f"jobs.json unreadable: {exc}"[:200],
+                "jobs": []}
+    try:
+        if size > MAX_JOBS_BYTES:
             raise ValueError("jobs.json is too large")
         with open(path, encoding="utf-8-sig") as handle:  # read-only; the file may carry a BOM
             data = json.load(handle)

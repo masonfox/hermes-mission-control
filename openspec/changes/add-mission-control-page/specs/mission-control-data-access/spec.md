@@ -112,7 +112,11 @@ The page SHALL load all sections within one request cycle, refresh on a polling 
 When any source fails, the affected section SHALL show a labeled gap with the source name and last good time, and totals and the headline MUST NOT present counts as complete.
 
 #### Scenario: Missing job file
-- **WHEN** a profile's job-state file is missing
+- **WHEN** a profile has no job-state file (`cron/jobs.json` does not exist)
+- **THEN** that bot's cron line shows "no scheduled jobs", it is not a gap, and the headline may still claim healthy
+
+#### Scenario: Unreadable job file
+- **WHEN** a profile's job-state file exists but cannot be read or parsed (permission denied, corrupt JSON, unknown shape)
 - **THEN** that bot's cron line shows "job state unavailable" and the headline does not claim healthy
 
 ### Requirement: Single installable package

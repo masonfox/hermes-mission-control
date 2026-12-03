@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from datetime import datetime, timezone
 
 import pytest
@@ -111,6 +113,52 @@ def test_invalid_file_is_unreadable(tmp_path, raw):
     _write(tmp_path, None, raw=raw)
     result = cron.read_profile("ops", tmp_path, NOW)
     assert result["state"] == "unreadable" and result["jobs"] == [] and result["error"]
+
+
+def test_jobs_json_that_is_a_directory_is_unreadable(tmp_path):
+    (tmp_path / "cron" / "jobs.json").mkdir(parents=True)
+    result = cron.read_profile("ops", tmp_path, NOW)
+    assert result["state"] == "unreadable" and result["jobs"] == [] and result["error"]
+
+
+def _stat_ok(stat, path) -> bool:
+    try:
+        stat(path)
+    except OSError:
+        return False
+    return True
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX directory permissions")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root ignores permissions")
+def test_unsearchable_cron_directory_is_unreadable(tmp_path):
+    _write(tmp_path, [JOB])
+    cron_dir = tmp_path / "cron"
+    cron_dir.chmod(0)
+    try:
+        result = cron.read_profile("ops", tmp_path, NOW)
+    finally:
+        cron_dir.chmod(0o755)
+    assert result["state"] == "unreadable" and result["jobs"] == []
+
+
+def test_permission_denied_is_unreadable_not_no_jobs(tmp_path, monkeypatch):
+    """Decision 2: only a truly absent jobs.json is "no scheduled jobs"; a file the backend cannot reach (here a
+    permission error on stat, which Path.exists() would report as absent) is "job state unavailable"."""
+    _write(tmp_path, [JOB])
+    real_stat = os.stat
+
+    def stat(path, *args, **kwargs):
+        if os.fspath(path).endswith("jobs.json"):
+            raise PermissionError(13, "Permission denied", os.fspath(path))
+        return real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "stat", stat)
+    # POSIX os.path.exists() is os.stat() returning False on any OSError (EACCES included); Windows uses a native
+    # check, so simulate the macOS host's semantics here.
+    monkeypatch.setattr(os.path, "exists", lambda p: _stat_ok(stat, p))
+    result = cron.read_profile("ops", tmp_path, NOW)
+    assert result["state"] == "unreadable" and result["jobs"] == [] and "denied" in result["error"]
 
 
 def test_bad_job_records_are_skipped_not_fatal(tmp_path):

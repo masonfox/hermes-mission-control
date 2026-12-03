@@ -231,3 +231,42 @@ test('unreadable or pending saved state qualifies the totals, and unreadable sta
   const pending = buildPage({ ...base, summary: src, state: null, gateway })
   assert.match(pending.totals ?? '', /Counts may be incomplete\.$/)
 })
+
+test('decision 2: a missing jobs.json is "no scheduled jobs" (healthy); an unreadable one is "job state unavailable" and never healthy', () => {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value
+  assert.ok(summary !== null)
+  const base = { now: NOW, tz: TZ, lastVisitAt: null, filter: { bot: null, query: '' } }
+  const gateway = { at: NOW, profiles: [] }
+  const state = {
+    ok: true,
+    response: { ok: true, label: null, state: { version: 1, snoozes: [], archived: [], last_visit_at: null } }
+  }
+  const page = (cronState: 'no_jobs' | 'unreadable') =>
+    buildPage({
+      ...base,
+      state,
+      gateway,
+      summary: {
+        ok: true as const,
+        at: NOW,
+        summary: {
+          ...summary,
+          kanban: { ...summary.kanban, cards: [] },
+          cron: [
+            {
+              profile: 'dev',
+              state: cronState,
+              error: cronState === 'unreadable' ? 'jobs.json unreadable: bad JSON' : null,
+              jobs: []
+            }
+          ]
+        }
+      }
+    })
+  const missing = page('no_jobs')
+  assert.match(missing.headline, /^Nothing needs you/)
+  assert.equal(missing.bots.find(b => b.bot === 'dev')?.cron, 'no scheduled jobs')
+  const corrupt = page('unreadable')
+  assert.doesNotMatch(corrupt.headline, /Nothing needs you/)
+  assert.equal(corrupt.bots.find(b => b.bot === 'dev')?.cron, 'job state unavailable')
+})
