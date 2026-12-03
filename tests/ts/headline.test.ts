@@ -4,6 +4,7 @@ import { classify } from '../../src/core/classify.ts'
 import { guardSummary } from '../../src/core/guards.ts'
 import type { HeadlineInput, SourceGap } from '../../src/core/headline.ts'
 import { botDisplayName, headline, sinceLastVisit, sinceLine, waitingOnClause } from '../../src/core/headline.ts'
+import { buildPage } from '../../src/core/page-model.ts'
 import { job, NOW, prng, readJson, SEVEN_OH_TWO, TZ } from './helpers.ts'
 
 const bots = (...names: (string | null)[]) => names.map(bot => ({ bot }))
@@ -177,4 +178,31 @@ test('fixture: the busy frame headline and since line', () => {
     '5 things need you. Librarian is waiting on 3.'
   )
   assert.equal(sinceLine(since, NOW, TZ), 'Since you were here at 7:02 AM · 3 new decisions · 3 cards done')
+})
+
+test('a partial first load shows no headline, no badge and no calm empty state until every source settles', () => {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value
+  assert.ok(summary !== null)
+  const empty = { ...summary, kanban: { ...summary.kanban, cards: [] }, cron: [] }
+  const base = { now: NOW, tz: TZ, lastVisitAt: null, filter: { bot: null, query: '' } }
+  const gateway = { at: NOW, profiles: [] }
+  const state = {
+    ok: true,
+    response: { ok: true, label: null, state: { version: 1, snoozes: [], archived: [], last_visit_at: null } }
+  }
+  const src = { ok: true as const, summary: empty, at: NOW }
+  for (const partial of [
+    { summary: src, state: null, gateway: null },
+    { summary: src, state, gateway: null },
+    { summary: null, state, gateway }
+  ]) {
+    const m = buildPage({ ...base, ...partial })
+    assert.equal(m.loading, true)
+    assert.equal(m.headline, '')
+    assert.equal(m.needsYouEmpty, false)
+  }
+  const done = buildPage({ ...base, summary: src, state, gateway })
+  assert.equal(done.loading, false)
+  assert.match(done.headline, /^Nothing needs you/)
+  assert.equal(done.needsYouEmpty, true)
 })

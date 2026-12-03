@@ -135,7 +135,8 @@ export interface PageModel {
   headline: string
   since: string | null
   needsYou: ItemVM[]
-  /** True when Needs you has nothing at all (before search/filter), for the calm empty state. */
+  /** True when Needs you has nothing at all (before search/filter) once the first load is complete, for the calm
+   * empty state. */
   needsYouEmpty: boolean
   needsYouGaps: string[]
   totals: string | null
@@ -281,7 +282,9 @@ export function buildPage(input: PageInput): PageModel {
     .filter(p => !p.ok)
     .map(p => gapLine(sourceName({ kind: 'gateway', profile: p.profile }, t), p.lastGoodAt, now, tz, t))
 
-  const loading = input.summary === null && input.gateway === null
+  // The first load is complete only when every source has settled (the loaders never throw: a failure settles as a
+  // labeled gap). Until then there is no headline and no badge, so a partial read never reads as "nothing needs you".
+  const loading = input.summary === null || input.gateway === null || input.state === null
   const recentDone = kanbanOk ? summary.kanban.recent_done : []
   const since = sinceLastVisit({
     lastVisitAt: input.lastVisitAt,
@@ -377,7 +380,7 @@ export function buildPage(input: PageInput): PageModel {
     headline: head,
     since: sinceLine(since, now, tz, t),
     needsYou,
-    needsYouEmpty: classified.needsYou.length === 0,
+    needsYouEmpty: !loading && classified.needsYou.length === 0,
     needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],
     totals: kanbanOk
       ? totalsLine({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t)
