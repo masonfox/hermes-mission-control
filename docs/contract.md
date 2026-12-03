@@ -194,7 +194,7 @@ Retry safety: the answer, resume and review routes skip a comment when an identi
 exists at or after the current block/review event (so a retry after a failed `unblock`/`complete` does not repeat
 it); a reply is never deduplicated.
 
-Concurrency (answer and resume): each card has a lock (`threading.Lock` per task id, created under a guard lock)
+Concurrency (answer and resume): each card maps to one of a fixed array of 64 `threading.Lock`s (by `crc32` of the task id, so the array never grows; two cards sharing a stripe just serialize), the card's lock
 held across the conflict check, the comment-or-skip step and `unblock`, so two requests for the same card in one
 backend process run one after the other: the second sees the first's comment (and skips it) or the card no longer
 blocked (409). The lock is per backend process. Across processes (two hosts serving the same board) the race is

@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import threading
+import zlib
 from pathlib import Path
 
 ALLOWED_VERBS = frozenset({"comment", "unblock", "complete", "reopen-review"})
@@ -178,20 +179,17 @@ def _result(task_id: str) -> dict:
 
 # --- per-card serialization ---------------------------------------------------------------------------------
 
-# One lock per card id, held across the check, the comment and the unblock of an answer or a resume, so two
-# requests for the same card in this backend process never both comment or both unblock. Locks are created under
-# a guard lock and kept for the life of the process (one small object per card ever answered). A second backend
-# process does not share them: across processes the pre-unblock re-check below bounds the race (docs/contract.md).
-_CARD_LOCKS: dict[str, threading.Lock] = {}
-_CARD_LOCKS_GUARD = threading.Lock()
+# A fixed stripe of locks; a card id always maps to the same one (a stable hash), held across the check, the
+# comment and the unblock of an answer or a resume, so two requests for the same card in this backend process
+# never both comment or both unblock. The array never grows, whatever ids requests name; two cards that share a
+# stripe merely serialize. A second backend process does not share them: across processes the pre-unblock
+# re-check below bounds the race (docs/contract.md).
+_CARD_LOCK_STRIPES = 64
+_CARD_LOCKS: tuple[threading.Lock, ...] = tuple(threading.Lock() for _ in range(_CARD_LOCK_STRIPES))
 
 
 def _card_lock(task_id: str) -> threading.Lock:
-    with _CARD_LOCKS_GUARD:
-        lock = _CARD_LOCKS.get(task_id)
-        if lock is None:
-            lock = _CARD_LOCKS[task_id] = threading.Lock()
-        return lock
+    return _CARD_LOCKS[zlib.crc32(task_id.encode("utf-8", "surrogatepass")) % _CARD_LOCK_STRIPES]
 
 
 def _comment_then_unblock(task_id: str, event_id: int, text: str) -> dict:
