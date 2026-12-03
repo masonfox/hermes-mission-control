@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -140,7 +141,8 @@ def decision_text(decision: str, label: str | None, note: str) -> str:
 # --- the conflict check (read-only) --------------------------------------------------------------------------
 
 def _check(task_id: str, expected_status: str, event_id: int, comments: tuple[str, ...] = ()) -> dict:
-    """Read-only re-check. Returns ``{"event": ..., "existing": {text: bool}}`` or raises 404/409/503."""
+    """Read-only re-check. Returns ``{"event": ..., "existing": {text: bool}}`` or raises 404/409/503 (a failed
+    open or a SQLite error from its queries is the 503 kanban_unavailable)."""
     if not TASK_ID_RE.match(task_id or ""):
         raise ActionError(404, {"error": "not_found"})
     try:
@@ -159,6 +161,8 @@ def _check(task_id: str, expected_status: str, event_id: int, comments: tuple[st
         existing = {text: _kr.has_comment_since(conn, task_id, AUTHOR, text, event["created_at"])
                     for text in comments}
         return {"event": event, "existing": existing}
+    except sqlite3.Error as exc:
+        raise ActionError(503, {"error": "kanban_unavailable", "detail": str(exc)}) from exc
     finally:
         conn.close()
 

@@ -477,6 +477,27 @@ def test_resume_recheck_unavailable_is_503_saying_the_comment_is_saved(hermes_ro
     assert [a[3] for a in fake_cli.argvs()] == ["comment"]
 
 
+def test_answer_recheck_query_error_is_503_saying_the_comment_is_saved(hermes_root, fake_cli, monkeypatch):
+    real_get_task = actions._kr.get_task
+    calls = []
+
+    def flaky_get_task(conn, task_id):
+        calls.append(task_id)
+        if len(calls) == 2:
+            raise sqlite3.OperationalError("no such table: tasks")
+        return real_get_task(conn, task_id)
+
+    _acting_cli(hermes_root, monkeypatch)
+    monkeypatch.setattr(actions._kr, "get_task", flaky_get_task)
+    event_id = _event(hermes_root, "t_3b3fb006", "blocked")[0]
+    status, body = _error(lambda: actions.answer("t_3b3fb006", {"event_id": event_id, "decision": "yes",
+                                                                 "note": "ship it"}))
+    assert status == 503
+    assert body["error"] == "kanban_unavailable" and body["step"] == "unblock" and body["comment_saved"] is True
+    assert "no such table" in body["detail"]
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+
+
 def test_resume_without_text_recheck_errors_stay_plain(hermes_root, fake_cli, monkeypatch):
     real_open = actions._kr.open_readonly
     opens = []
