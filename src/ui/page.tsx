@@ -481,7 +481,7 @@ export function MissionControlPage() {
             aside={model.totals === null ? null : <span style={{ ...s.small, ...s.dim }}>{model.totals}</span>}
             title={t('sections.inFlight')}
           >
-            <InFlightSection gap={model.inFlightGap} rows={model.bots} />
+            <InFlightSection compact={model.needsYouEmpty} gap={model.inFlightGap} rows={model.bots} />
           </Section>
 
           <Section title={t('sections.reports')}>

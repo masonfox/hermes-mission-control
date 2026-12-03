@@ -52,12 +52,12 @@ Product code is not started. Apply happens only after the joint decision in `dec
 - [x] 6.3 In flight: bot rows, split totals, waiting-on-you filter link, quiet failure note ("failed <time> · next run <time>"), cron health line and expansion, collapsed-when-healthy
 - [x] 6.4 Reports: list, unread bold + dot, open in place, empty reply box with placeholder, continue (`prompt.submit` with a stable `submission_id`, no explicit resume, no `surface`), mark unread, archive and show-archived (server-side)
 - [x] 6.5 Refresh: shared query client, ≥15 s polling, event invalidation, labeled-gap rendering when a source is down; approvals discovery per profile via `session.active_list` + `approval.pending`
-- [ ] 6.6 Focus vs expanded visual treatments verified in light, dark, and one custom skin
+- [x] 6.6 Focus vs expanded visual treatments verified in light, dark, and one custom skin
 
 ## 7. Verification (build-level DONE MEANS)
 
 - [ ] 7.1 Live comparison: page vs hand count from `kanban.db`, `jobs.json`, `inbox.list` at the same moment (recorded)
-- [ ] 7.2 Six-fix checklist with named tests or recorded visual checks, desktop and phone width
+- [x] 7.2 Six-fix checklist with named tests or recorded visual checks, desktop and phone width
 - [ ] 7.3 Zero model calls and read-only proof (counted provider requests; 0444 test on a checkpointed copy or with `immutable=1`, asserting the main database file is unchanged, since WAL readers touch `-shm`)
 - [ ] 7.4 End-to-end actions: note + approve, option choice, review accept, approval allow, report reply (on a throwaway cron job), undo cancel, snooze visible on a second device
 - [ ] 7.5 Degradation drills: profile gateway down, missing `jobs.json`, corrupt `state.json`, free-text block reason

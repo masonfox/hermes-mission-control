@@ -6,7 +6,9 @@ import { usePage } from './page-ctl.tsx'
 import { CardTitle, Row } from './parts.tsx'
 import { color, s } from './styles.ts'
 
-export function InFlightSection(props: { rows: BotRowVM[]; gap: string | null }) {
+// compact: when nothing needs Mason, each row collapses to one line (in-flight-rollup "Collapsed by default when
+// healthy"); the cron line moves into the expansion.
+export function InFlightSection(props: { rows: BotRowVM[]; gap: string | null; compact: boolean }) {
   return (
     <>
       {props.gap === null ? null : (
@@ -16,7 +18,7 @@ export function InFlightSection(props: { rows: BotRowVM[]; gap: string | null })
         </div>
       )}
       {props.rows.map(r => (
-        <BotRow key={r.bot} row={r} />
+        <BotRow compact={props.compact} key={r.bot} row={r} />
       ))}
     </>
   )
@@ -66,7 +68,7 @@ function StatusLine(props: { row: BotRowVM }) {
   )
 }
 
-function BotRow(props: { row: BotRowVM }) {
+function BotRow(props: { row: BotRowVM; compact: boolean }) {
   const ctl = usePage()
   const { row } = props
   const head = (
@@ -81,7 +83,7 @@ function BotRow(props: { row: BotRowVM }) {
           <span>{n}</span>
         </div>
       ))}
-      <div style={s.meta}>{row.cron}</div>
+      {props.compact ? null : <div style={s.meta}>{row.cron}</div>}
     </>
   )
   return (
@@ -91,6 +93,7 @@ function BotRow(props: { row: BotRowVM }) {
       lead={<StatusDot style={{ marginTop: 7, flex: '0 0 auto' }} tone={row.tone} />}
     >
       <div style={{ padding: ctl.narrow ? '0 10px 12px 10px' : '0 12px 12px 44px', display: 'grid', gap: 6 }}>
+        {props.compact ? <div style={s.meta}>{row.cron}</div> : null}
         {row.active.length === 0 ? (
           <div style={s.dim}>{ctl.t('inFlight.noActiveCards')}</div>
         ) : (

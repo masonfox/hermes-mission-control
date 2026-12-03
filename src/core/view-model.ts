@@ -123,7 +123,7 @@ export interface RowTreatment {
 
 export const ROW_TOKENS = Object.freeze({
   bar: 'inset 2px 0 0 0 var(--ui-accent)',
-  ring: '1px solid var(--ui-accent)',
+  ring: '1px solid var(--ui-stroke-secondary)',
   tint: 'var(--ui-row-active-background)'
 })
 
@@ -142,7 +142,7 @@ export function rowTreatment(s: { focused: boolean; keyboard: boolean; expanded:
       background: s.expanded ? ROW_TOKENS.tint : 'transparent',
       boxShadow: kb ? ROW_TOKENS.bar : 'none',
       outline: kb ? ROW_TOKENS.ring : 'none',
-      outlineOffset: kb ? '-1px' : '0'
+      outlineOffset: kb ? '2px' : '0'
     }
   }
 }

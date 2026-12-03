@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mission Control harness</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "react": "https://esm.sh/react@19.1.1",
+      "react/jsx-runtime": "https://esm.sh/react@19.1.1/jsx-runtime",
+      "react-dom/client": "https://esm.sh/react-dom@19.1.1/client?deps=react@19.1.1",
+      "@hermes/plugin-sdk": "./sdk-stub.js"
+    }
+  }
+  </script>
+  <link rel="stylesheet" href="./harness.css">
+</head>
+<body>
+  <header class="bar">
+    <strong>Mission Control harness</strong>
+    <span>scenario:
+      <a href="?scenario=busy" data-k="scenario" data-v="busy">busy</a>
+      <a href="?scenario=healthy" data-k="scenario" data-v="healthy">healthy</a>
+      <a href="?scenario=degraded" data-k="scenario" data-v="degraded">degraded</a>
+    </span>
+    <span>theme:
+      <a href="?theme=dark" data-k="theme" data-v="dark">dark</a>
+      <a href="?theme=light" data-k="theme" data-v="light">light</a>
+      <a href="?theme=skin" data-k="theme" data-v="skin">skin</a>
+    </span>
+    <span>width:
+      <a href="?w=desktop" data-k="w" data-v="desktop">desktop</a>
+      <a href="?w=phone" data-k="w" data-v="phone">phone</a>
+    </span>
+  </header>
+  <div id="root"></div>
+  <script type="module" src="./links.js"></script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
