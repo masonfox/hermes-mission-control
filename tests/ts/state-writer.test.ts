@@ -34,7 +34,10 @@ function harness() {
     }
   })
   const snoozed = () => (cache?.response.state.snoozes ?? []).map(s => s.key).sort()
-  return { writer, deferred, snoozed, refetches: () => refetches, cache: () => cache }
+  const set = (v: StateSource) => {
+    cache = v
+  }
+  return { writer, deferred, snoozed, set, refetches: () => refetches, cache: () => cache }
 }
 
 const tick = () => new Promise(r => setImmediate(r))
@@ -108,4 +111,25 @@ test('a non-optimistic write (leaving: set_last_visit) during a snooze does not 
   await a
   assert.deepEqual(h.snoozed(), ['a'])
   assert.equal(h.cache()?.response.state.last_visit_at, 99)
+})
+
+test('a lone failed non-optimistic write leaves a newer cached read alone and re-reads', async () => {
+  const h = harness()
+  const leave = h.writer({ op: 'set_last_visit', at: 99 }, { optimistic: false })
+  // A newer GET /state lands while the PUT is out (a poll or the closed-page refresh).
+  const newer = { ok: true, response: { ok: true, state: { ...EMPTY, snoozes: [{ key: 'z', until: 5 }] } } }
+  h.set(newer as unknown as StateSource)
+  h.deferred[0]?.reject()
+  assert.equal(await leave, false)
+  assert.deepEqual(h.snoozed(), ['z'], 'the failed write restored an older snapshot')
+  assert.equal(h.refetches(), 1)
+})
+
+test('a lone failed optimistic write rolls back and re-reads', async () => {
+  const h = harness()
+  const a = h.writer({ op: 'snooze', key: 'a', until: 10 })
+  h.deferred[0]?.reject()
+  assert.equal(await a, false)
+  assert.deepEqual(h.snoozed(), [])
+  assert.equal(h.refetches(), 1)
 })
