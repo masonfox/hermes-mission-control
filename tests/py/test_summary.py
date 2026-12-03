@@ -207,3 +207,52 @@ def test_board_read_tolerates_missing_task_columns(columns):
     assert board["totals"]["done"] == 1 and board["bots"] == {}
     expected = [{"id": "t_1", "title": "", "assignee": None, "completed_at": NOW - 60}] if "completed_at" in columns else []
     assert board["recent_done"] == expected
+
+
+class _CountingConn:
+    """Delegates to a connection, counting the rows read from the recent-completion statement."""
+
+    def __init__(self, conn):
+        self._conn, self.recent_rows = conn, 0
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def execute(self, sql, *args):
+        cursor = self._conn.execute(sql, *args)
+        if "completed_at" in sql and "status = 'done'" in sql and "COUNT" not in sql:
+            return self._count(cursor)
+        return cursor
+
+    def _count(self, cursor):
+        for row in cursor:
+            self.recent_rows += 1
+            yield row
+
+
+def test_recent_done_is_ordered_and_capped_before_materializing(hermes_root):
+    """A burst of completions in the window: only the newest RECENT_DONE_MAX rows are read, newest first with id
+    tie-breaks on integer seconds, numeric-text timestamps normalized as before."""
+    kr = load("kanban_read")
+    db = hermes_root / "kanban.db"
+    writer = sqlite3.connect(db)
+    for n in range(300):
+        completed = NOW - 100 - n // 2  # pairs tie on the same integer second
+        value = f"{completed}.5" if n % 3 == 0 else completed
+        writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at, completed_at, created_by) "
+                       "VALUES (?, 'burst', 'ops', 'done', ?, ?, 'user')", (f"t_b{299 - n:04d}", NOW - D, value))
+    writer.commit()
+    expected = sorted(
+        ((int(float(c)), i) for i, c in writer.execute(
+            "SELECT id, completed_at FROM tasks WHERE status = 'done' AND completed_at IS NOT NULL")
+         if int(float(c)) >= NOW - kr.RECENT_DONE_WINDOW_S),
+        key=lambda x: (-x[0], x[1]))[:kr.RECENT_DONE_MAX]
+    writer.close()
+    conn, _mode = kr.open_readonly(db)
+    counting = _CountingConn(conn)
+    try:
+        board = kr.read_board(counting, NOW)
+    finally:
+        conn.close()
+    assert [(r["completed_at"], r["id"]) for r in board["recent_done"]] == expected
+    assert counting.recent_rows <= kr.RECENT_DONE_MAX

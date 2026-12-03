@@ -177,14 +177,25 @@ def _done_counts(conn: sqlite3.Connection) -> list[tuple]:
 
 
 def _recent_done(conn: sqlite3.Connection, since: int) -> list[dict]:
-    """Done tasks completed at or after ``since`` (the window only, not the whole history)."""
+    """Up to ``RECENT_DONE_MAX`` done tasks completed at or after ``since``, newest first (integer seconds, then
+    id). SQLite orders the window; rows are read lazily and only until the cap is filled, each normalized as before
+    (a ``completed_at`` that does not parse as a number is skipped)."""
     cols = _columns(conn, "tasks")
     if "completed_at" not in cols:
         return []
     rows = conn.execute(f"SELECT {_projection(cols, ('id', 'title', 'assignee', 'completed_at'))} FROM tasks "
-                        "WHERE status = 'done' AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ?",
-                        (since,))
-    return [dict(r) for r in rows]
+                        "WHERE status = 'done' AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ? "
+                        "ORDER BY CAST(CAST(completed_at AS REAL) AS INTEGER) DESC, id ASC", (since,))
+    recent: list[dict] = []
+    for row in rows:
+        completed = _int_or_none(row["completed_at"])
+        if completed is None or completed < since:
+            continue
+        recent.append({"id": row["id"], "title": row["title"] or "", "assignee": _bot(row["assignee"]),
+                       "completed_at": completed})
+        if len(recent) >= RECENT_DONE_MAX:
+            break
+    return recent
 
 
 def _open_parent_children(conn: sqlite3.Connection) -> set[str]:
@@ -266,15 +277,18 @@ def _latest_line(conn: sqlite3.Connection, task_id: str) -> str | None:
 
 
 def _latest_event_times(conn: sqlite3.Connection, ids) -> dict:
-    """``{task_id: latest event created_at}`` for ``ids``, in one grouped query per 500 ids."""
+    """``{task_id: latest event created_at}`` for ``ids``, in one query per 500 ids. Each id gets a scalar
+    ``MAX`` subquery, which the ``(task_id, created_at)`` index answers with one seek (a grouped ``MAX`` walks every
+    matching event)."""
     ids = list(ids)
     found: dict = {}
     for start in range(0, len(ids), 500):
         chunk = ids[start:start + 500]
-        marks = ", ".join("?" for _ in chunk)
-        for row in conn.execute(f"SELECT task_id, MAX(created_at) FROM task_events WHERE task_id IN ({marks}) "
-                                "GROUP BY task_id", chunk):
-            found[row[0]] = _int_or_none(row[1])
+        values = ", ".join("(?)" for _ in chunk)
+        for row in conn.execute(f"WITH ids(id) AS (VALUES {values}) SELECT id, (SELECT MAX(created_at) "
+                                "FROM task_events e WHERE e.task_id = ids.id) FROM ids", chunk):
+            if row[1] is not None:
+                found[row[0]] = _int_or_none(row[1])
     return found
 
 
@@ -347,7 +361,6 @@ def _read_board(conn: sqlite3.Connection, now: int) -> dict:
     bots: dict[str, dict] = {}
     cards: list[dict] = []
     active: dict[str, list[dict]] = {}
-    recent: list[dict] = []
     for assignee, count in _done_counts(conn):
         totals["done"] += count
         bot = _bot(assignee)
@@ -372,20 +385,14 @@ def _read_board(conn: sqlite3.Connection, now: int) -> dict:
                 or event_times.get(task["id"]) or _int_or_none(task.get("created_at")) or 0
             active.setdefault(bot, []).append({"id": task["id"], "title": task.get("title") or "",
                                                "status": bucket, "since": since})
-    for task in _recent_done(conn, now - RECENT_DONE_WINDOW_S):
-        completed = _int_or_none(task.get("completed_at"))
-        if completed is not None and completed >= now - RECENT_DONE_WINDOW_S:
-            recent.append({"id": task["id"], "title": task.get("title") or "", "assignee": _bot(task.get("assignee")),
-                           "completed_at": completed})
+    recent = _recent_done(conn, now - RECENT_DONE_WINDOW_S)
     for bot, items in active.items():
         top = heapq.nsmallest(ACTIVE_MAX, items, key=lambda c: (c["status"] != "running", -c["since"], c["id"]))
         for item in top:
             item["latest"] = _latest_line(conn, item["id"])
         bots[bot]["active"] = [{k: c[k] for k in ("id", "title", "status", "latest", "since")} for c in top]
     cards.sort(key=lambda c: (c["since"], c["id"]))
-    recent.sort(key=lambda c: (-c["completed_at"], c["id"]))
-    return {"cards": cards, "bots": dict(sorted(bots.items())), "totals": totals,
-            "recent_done": recent[:RECENT_DONE_MAX]}
+    return {"cards": cards, "bots": dict(sorted(bots.items())), "totals": totals, "recent_done": recent}
 
 
 def empty_board() -> dict:
