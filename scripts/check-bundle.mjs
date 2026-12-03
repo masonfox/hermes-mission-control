@@ -2,10 +2,11 @@
 //  1. desktop/plugin.js must equal a fresh build of src/ (the catalog pins a commit and installs never build);
 //  2. the bundle imports only the three specifiers a disk plugin may resolve;
 //  3. the bundle stays small (the loader has a 10 s module-evaluation deadline).
-import { buildSync } from 'esbuild'
+
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { buildSync } from 'esbuild'
 
 const MAX_BYTES = 200 * 1024
 const ALLOWED = new Set(['@hermes/plugin-sdk', 'react', 'react/jsx-runtime'])
