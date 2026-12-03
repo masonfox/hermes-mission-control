@@ -202,10 +202,38 @@ test('chips fall back to "Press Ctrl+C to copy" without a clipboard', async () =
   try {
     const p = await mountPage({ summary: withLiveCard })
     p.expand('t_4853ea09')
+    // Stub the selection API: record the node the range covers and the toasts present when it is added.
+    const log: { selected: unknown; removed: boolean; added: boolean; toastsAtAdd: string[] } = {
+      selected: null,
+      removed: false,
+      added: false,
+      toastsAtAdd: []
+    }
+    const range = {
+      selectNodeContents: (n: unknown) => {
+        log.selected = n
+      }
+    }
+    const g = globalThis as unknown as { window: Record<string, unknown>; document: Record<string, unknown> }
+    g.document.createRange = () => range
+    g.window.getSelection = () => ({
+      removeAllRanges: () => {
+        log.removed = true
+      },
+      addRange: (r: unknown) => {
+        assert.equal(r, range)
+        log.added = true
+        log.toastsAtAdd = [...p.run.toasts]
+      }
+    })
     const chip = p.nodes().find(n => n.type === 'button' && n.props['data-mc-chip'] === 'code')
     click(chip)
     await p.run.flush()
     assert.ok(p.run.toasts.includes('Press Ctrl+C to copy'))
+    assert.ok(chip !== undefined)
+    assert.equal(log.selected, chip.dom, 'the range covers the activated chip')
+    assert.ok(log.removed && log.added, 'the range was added to the selection')
+    assert.ok(!log.toastsAtAdd.includes('Press Ctrl+C to copy'), 'selected before the toast')
   } finally {
     if (nav === undefined) delete (globalThis as { navigator?: unknown }).navigator
     else Object.defineProperty(globalThis, 'navigator', nav)
