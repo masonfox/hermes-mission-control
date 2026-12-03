@@ -33,7 +33,7 @@ import { KEYS, POLL } from '../data/keys.ts'
 import { archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
 import { InFlightSection } from './in-flight.tsx'
-import { NeedsYouSection } from './needs-you.tsx'
+import { holdDecision, holdReview, NeedsYouSection } from './needs-you.tsx'
 import type { HeldAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
 import { PageCtx } from './page-ctl.tsx'
 import { PageStyle } from './page-style.tsx'
@@ -480,42 +480,21 @@ export function MissionControlPage() {
       case 'a': {
         if (vm === undefined || pending.has(vm.key) || sending.has(vm.key)) return
         const item = vm.item
-        // The typed note goes with whichever option is chosen, here as on the buttons.
-        const note = noteGating(drafts.get(vm.key) ?? '', t).note
-        const withNote = note === null ? {} : { note }
+        // The same builders as the buttons: the option's full text and the typed note go with the choice.
         if (item.kind === 'decision') {
           const b = recommendedDecision(item.ask, t)
           if (b === null) return
           e.preventDefault()
-          hold(
-            vm.key,
-            {
-              kind: 'answer',
-              cardId: item.card.id,
-              draft: drafts.get(vm.key),
-              body: {
-                event_id: item.card.event_id,
-                decision: b.decision,
-                ...(b.optionLabel === null ? {} : { label: b.optionLabel }),
-                ...withNote
-              }
-            },
-            b.label
-          )
-          setDraft(vm.key, '')
+          holdDecision(ctl, vm, item, b, noteGating(ctl.draft(vm.key), t).note)
         } else if (item.kind === 'review' && item.recommendation !== null) {
           e.preventDefault()
-          hold(
-            vm.key,
-            {
-              kind: 'review',
-              cardId: item.card.id,
-              draft: drafts.get(vm.key),
-              body: { event_id: item.card.event_id, action: item.recommendation, ...withNote }
-            },
+          holdReview(
+            ctl,
+            vm,
+            item,
+            item.recommendation,
             t(item.recommendation === 'accept' ? 'actions.accept' : 'actions.requestChanges')
           )
-          setDraft(vm.key, '')
         }
         return
       }

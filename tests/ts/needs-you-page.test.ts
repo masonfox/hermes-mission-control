@@ -285,3 +285,21 @@ test('the reply field carries data-mc-field and the page renders its scoped styl
   assert.match(css, /:focus/)
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
 })
+
+test('the a shortcut on the live lettered card sends the same body as the option button', async () => {
+  const p = await mountPage({ summary: withLiveCard })
+  p.expand('t_4853ea09')
+  const main = p.nodes().find(n => n.type === 'main') as HostNode
+  main.dom.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' }))
+  await p.run.advance(10_000)
+  const w = p.cardWrites()
+  assert.equal(w.length, 1)
+  assert.equal(w[0]?.name, 'POST /cards/t_4853ea09/answer')
+  const body = w[0]?.params as { decision: string; label: string; note: string }
+  assert.equal(body.decision, 'a')
+  assert.equal(body.label, 'Upload the EPUB as a new Dock file, finalize it, then disca…')
+  assert.match(
+    body.note,
+    /^Upload the EPUB as a new Dock file, finalize it, then discard 244 and dismiss request 143\./
+  )
+})

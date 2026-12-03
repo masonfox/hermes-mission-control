@@ -71,8 +71,15 @@ function isHeld(ctl: PageCtl, key: string): boolean {
   return ctl.pending.has(key) || ctl.sending.has(key)
 }
 
-/** Holds a decision: `DECISION: <key> (<label>)` with the option's full text and any typed text as the note. */
-function holdDecision(ctl: PageCtl, vm: ItemVM, item: DecisionItem, b: DecisionButton, typed: string | null): void {
+/** Holds a decision: `DECISION: <key> (<label>)` with the option's full text and any typed text as the note. The
+ * option buttons, the collapsed row and the `a` shortcut all send through here, so their bodies are identical. */
+export function holdDecision(
+  ctl: PageCtl,
+  vm: ItemVM,
+  item: DecisionItem,
+  b: DecisionButton,
+  typed: string | null
+): void {
   const note = answerNote(b, typed)
   const draft = ctl.draft(vm.key)
   ctl.hold(
@@ -93,7 +100,14 @@ function holdDecision(ctl: PageCtl, vm: ItemVM, item: DecisionItem, b: DecisionB
   ctl.setDraft(vm.key, '')
 }
 
-function holdReview(ctl: PageCtl, vm: ItemVM, item: ReviewItem, action: 'accept' | 'changes', label: string): void {
+/** Holds a review action with any typed text as the note (buttons, collapsed row and the `a` shortcut). */
+export function holdReview(
+  ctl: PageCtl,
+  vm: ItemVM,
+  item: ReviewItem,
+  action: 'accept' | 'changes',
+  label: string
+): void {
   const note = noteGating(ctl.draft(vm.key), ctl.t).note
   ctl.hold(
     vm.key,
