@@ -4,13 +4,16 @@
 // `ctx`, so disabling the plugin tears everything down.
 import type { HermesPlugin, PluginContext } from '@hermes/plugin-sdk'
 import { host, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
+import { guardStateResponse } from './core/guards.ts'
 import { PAGE_PATH, PLUGIN_ID } from './core/ids.ts'
+import type { StateSource } from './core/page-model.ts'
 import { buildPage } from './core/page-model.ts'
 import { createInflight } from './core/undo.ts'
 import { navLabel } from './core/view-model.ts'
 import { createActions } from './data/actions.ts'
 import { KEYS, POLL } from './data/keys.ts'
 import { createDataSource } from './data/source.ts'
+import { createStateWriter } from './data/state-writer.ts'
 import { registerMessages } from './i18n/register.ts'
 import type { MissionControl } from './ui/context.tsx'
 import { MCContext } from './ui/context.tsx'
@@ -57,7 +60,16 @@ function setup(ctx: PluginContext): void {
       if (open && !pageOpen) visits++
       pageOpen = open
     },
-    inflight: createInflight()
+    inflight: createInflight(),
+    writeState: createStateWriter({
+      get: () => queryClient.getQueryData<StateSource>(KEYS.state),
+      set: value => queryClient.setQueryData<StateSource>(KEYS.state, value),
+      put: async op => {
+        const g = guardStateResponse(await actions.putState(op)).value
+        return { ok: g.ok, response: g }
+      },
+      refetch: () => void queryClient.invalidateQueries({ queryKey: KEYS.state, refetchType: 'all' })
+    })
   }
 
   ctx.register({

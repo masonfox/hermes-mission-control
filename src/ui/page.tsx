@@ -19,7 +19,6 @@ import {
 } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { guardStateResponse } from '../core/guards.ts'
 import { botDisplayName } from '../core/headline.ts'
 import { PLUGIN_ID } from '../core/ids.ts'
 import type { GatewaySnapshot, StateSource, SummarySource } from '../core/page-model.ts'
@@ -32,7 +31,7 @@ import type { StateOp } from '../data/actions.ts'
 import type { Route } from '../data/host.ts'
 import { isConflict } from '../data/host.ts'
 import { KEYS, POLL } from '../data/keys.ts'
-import { applyStateOp, archiveReadFirst } from '../data/state-ops.ts'
+import { archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
 import { InFlightSection } from './in-flight.tsx'
 import { NeedsYouSection } from './needs-you.tsx'
@@ -175,14 +174,8 @@ export function MissionControlPage() {
     runner.flush()
     if (left.current) return
     left.current = true
-    actions
-      .putState({ op: 'set_last_visit', at: Math.floor(Date.now() / 1000) })
-      .then(r => {
-        const g = guardStateResponse(r).value
-        queryClient.setQueryData<StateSource>(KEYS.state, { ok: g.ok, response: g })
-      })
-      .catch(() => undefined)
-  }, [runner, actions])
+    void mc.writeState({ op: 'set_last_visit', at: Math.floor(Date.now() / 1000) }, { optimistic: false })
+  }, [runner, mc])
   const leaveRef = useRef(leave)
   leaveRef.current = leave
   useEffect(() => {
@@ -218,24 +211,11 @@ export function MissionControlPage() {
 
   const stateOp = useCallback(
     async (op: StateOp): Promise<boolean> => {
-      const prev = queryClient.getQueryData<StateSource>(KEYS.state)
-      if (prev !== undefined) {
-        queryClient.setQueryData<StateSource>(KEYS.state, {
-          ...prev,
-          response: { ...prev.response, state: applyStateOp(prev.response.state, op) }
-        })
-      }
-      try {
-        const g = guardStateResponse(await actions.putState(op)).value
-        queryClient.setQueryData<StateSource>(KEYS.state, { ok: g.ok, response: g })
-        return true
-      } catch {
-        if (prev !== undefined) queryClient.setQueryData<StateSource>(KEYS.state, prev)
-        host.notify({ kind: 'error', message: t('needsYou.snoozeFailed') })
-        return false
-      }
+      const ok = await mc.writeState(op)
+      if (!ok) host.notify({ kind: 'error', message: t('needsYou.snoozeFailed') })
+      return ok
     },
-    [actions, t]
+    [mc, t]
   )
 
   const archiveReport = useCallback(

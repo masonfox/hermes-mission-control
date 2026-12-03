@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react'
 import type { Inflight } from '../core/undo.ts'
 import type { Actions } from '../data/actions.ts'
 import type { DataSource } from '../data/source.ts'
+import type { StateWriter } from '../data/state-writer.ts'
 
 export interface MissionControl {
   ctx: PluginContext
@@ -16,6 +17,9 @@ export interface MissionControl {
   setPageOpen: (open: boolean) => void
   /** Decisions/reviews being written (kept across page remounts). */
   inflight: Inflight
+  /** Every PUT /state goes through here, so overlapping writes never publish a stale response (kept across
+   * page remounts). */
+  writeState: StateWriter
 }
 
 export const MCContext = createContext<MissionControl | null>(null)
