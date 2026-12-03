@@ -413,3 +413,41 @@ test('on a card with decision buttons both send actions are outlined', async () 
   assert.equal(p.button('Send note').props.variant, 'outline')
   assert.equal(p.button('Keep both, link as related').props.variant, 'default')
 })
+
+test('a decision whose unblock step fails says the comment was saved and leaves the box empty', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw new Error('502: {"error":"cli_failed","step":"unblock","code":1}')
+    }
+  })
+  p.expand('t_3b3fb006')
+  p.type('link them')
+  clickNode(p.button('Keep both, link as related'))
+  await p.run.advance(10_000)
+  assert.ok(p.run.toasts.includes('Comment saved, but the card did not move. Choose again to finish.'))
+  assert.ok(!p.run.toasts.includes('Could not send. Nothing was changed.'))
+  assert.equal(p.box()?.props.value, '')
+})
+
+test('a review whose complete step fails says the comment was saved; a comment-step failure changed nothing', async () => {
+  let step = 'complete'
+  const p = await mountPage({
+    write: async () => {
+      throw new Error(`502: {"error":"cli_failed","step":"${step}","code":1}`)
+    }
+  })
+  p.expand('t_4a4b4c4d')
+  p.type('ship it')
+  clickNode(p.button('Accept'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.deepEqual(p.run.toasts, ['Comment saved, but the card did not move. Choose again to finish.'])
+  assert.equal(p.box()?.props.value, '')
+  step = 'comment'
+  p.type('ship it')
+  clickNode(p.button('Accept'))
+  await p.run.advance(10_000)
+  await p.run.flush()
+  assert.equal(p.run.toasts.at(-1), 'Could not send. Nothing was changed.')
+  assert.equal(p.box()?.props.value, 'ship it')
+})

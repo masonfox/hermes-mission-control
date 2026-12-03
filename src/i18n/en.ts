@@ -137,6 +137,7 @@ export const en = {
     snoozedUntil: (time: string) => `Snoozed until ${time}`,
     staleChanged: 'This card changed since you opened it. The page has been refreshed.',
     sendFailed: 'Could not send. Nothing was changed.',
+    partialFailed: 'Comment saved, but the card did not move. Choose again to finish.',
     respondFailed: 'Could not answer here. Open the thread to answer it there.',
     openThreadUnavailable: 'Open this thread from the sidebar; this version of Hermes cannot open it from here.',
     noThread: 'This card has no thread to open.',

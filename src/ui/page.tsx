@@ -46,6 +46,17 @@ import { PageStyle } from './page-style.tsx'
 import { ReportsSection } from './reports.tsx'
 import { color, s } from './styles.ts'
 
+/** True when the held write posts a comment before moving the card (an accept with no note posts none). */
+function wroteComment(action: HeldAction): boolean {
+  if (action.kind !== 'review') return true
+  return action.body.action === 'changes' || (action.body.note ?? '') !== ''
+}
+
+/** True when a failed card write names a step after the comment, so the comment was already written. */
+function stepAfterComment(step: string | null): boolean {
+  return step !== null && step !== 'comment'
+}
+
 function isTyping(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
   const tag = el.tagName
@@ -179,6 +190,10 @@ export function MissionControlPage() {
           // the comment it already has and runs only the unblock.
           host.notify({ kind: 'error', message: t('needsYou.resumeFailed') })
           setFailure(id, { message: t('needsYou.resumeFailed'), retry: action })
+        } else if (action.kind !== 'resume' && wroteComment(action) && stepAfterComment(errorStep(e))) {
+          // The comment is on the card; the step that moves it (unblock, complete, reopen-review) failed. The
+          // text is not put back: choosing again finishes the move without a second comment.
+          host.notify({ kind: 'error', message: t('needsYou.partialFailed') })
         } else {
           // Comment step failed, or the route is missing on an older backend: nothing was written.
           host.notify({ kind: 'error', message: t('needsYou.sendFailed') })
