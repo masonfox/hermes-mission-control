@@ -28,13 +28,39 @@ export function errorText(e: unknown): string {
   return 'request failed'
 }
 
-/** True when a REST error is the backend's 409 stale-card conflict (status field, or the status in the message). */
-export function isConflict(e: unknown): boolean {
-  if (typeof e === 'object' && e !== null) {
-    const r = e as { status?: unknown; statusCode?: unknown; response?: { status?: unknown } }
-    if (r.status === 409 || r.statusCode === 409 || r.response?.status === 409) return true
+/** The HTTP status a REST error carries as a field (`status`, `statusCode` or `response.status`), else null. */
+function statusOf(e: unknown): number | null {
+  if (typeof e !== 'object' || e === null) return null
+  const r = e as { status?: unknown; statusCode?: unknown; response?: { status?: unknown } }
+  for (const v of [r.status, r.statusCode, r.response?.status]) if (typeof v === 'number') return v
+  return null
+}
+
+/** The top-level `error` of the JSON body in a "<status>: <body>" error message (or a bare JSON message), else null. */
+function bodyError(message: string): string | null {
+  const json = /^\s*\d{3}\s*:\s*([\s\S]*)$/.exec(message)?.[1] ?? message
+  try {
+    const body: unknown = JSON.parse(json)
+    if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
+      const err = (body as { error?: unknown }).error
+      return typeof err === 'string' ? err : null
+    }
+  } catch {
+    // Not a JSON body.
   }
-  return /\b409\b|\bstale\b|conflict/i.test(errorText(e))
+  return null
+}
+
+/**
+ * True when a REST error is the backend's 409 stale-card conflict: a structured status decides when present;
+ * otherwise only a leading "409" status in the message, or a top-level body `"error": "stale"`. Words such as
+ * "conflict" inside another error's detail (a 502 from the CLI) are not a conflict.
+ */
+export function isConflict(e: unknown): boolean {
+  const status = statusOf(e)
+  if (status !== null) return status === 409
+  const message = errorText(e)
+  return /^\s*409\b/.test(message) || bodyError(message) === 'stale'
 }
 
 /**
