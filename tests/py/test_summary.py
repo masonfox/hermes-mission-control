@@ -129,3 +129,36 @@ def test_summary_matches_the_shared_sample(summary):
     if os.environ.get("MC_UPDATE_FIXTURES"):
         SAMPLE.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8", newline="\n")
     assert json.loads(SAMPLE.read_text(encoding="utf-8")) == body
+
+
+def test_board_read_is_set_based_and_keeps_active_and_done_semantics(hermes_root):
+    """Event times for active fallbacks come from one grouped query, done history is counted in SQL, and the
+    per-bot top three keep the documented order (running first, newest first, id tie-break)."""
+    kr = load("kanban_read")
+    db = hermes_root / "kanban.db"
+    writer = sqlite3.connect(db)
+    for n in range(40):
+        writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at, created_by) "
+                       "VALUES (?, ?, 'Bulk', 'ready', ?, 'user')", (f"t_r{n:04d}", f"ready {n}", NOW - D))
+        writer.execute("INSERT INTO task_events (task_id, kind, created_at) VALUES (?, 'promoted', ?)",
+                       (f"t_r{n:04d}", NOW - 1000 + (n % 5)))
+        writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at, completed_at, created_by) "
+                       "VALUES (?, ?, ' bulk ', 'done', ?, ?, 'user')",
+                       (f"t_d{n:04d}", f"old {n}", NOW - 90 * D, NOW - 60 * D))
+    writer.commit()
+    writer.close()
+    conn, _mode = kr.open_readonly(db)
+    statements = []
+    conn.set_trace_callback(statements.append)
+    try:
+        board = kr.read_board(conn, NOW)
+    finally:
+        conn.close()
+    event_time_reads = [s for s in statements if "MAX(created_at)" in s]
+    assert len(event_time_reads) == 1, event_time_reads
+    bulk = board["bots"]["bulk"]
+    assert bulk["ready"] == 40 and bulk["done"] == 40
+    assert board["totals"]["done"] == 42 and board["totals"]["ready"] == 41
+    assert [c["id"] for c in bulk["active"]] == ["t_r0004", "t_r0009", "t_r0014"]
+    assert all(c["since"] == NOW - 996 and c["latest"] == "promoted" for c in bulk["active"])
+    assert [r["id"] for r in board["recent_done"]] == ["t_5e6f7a8b"]

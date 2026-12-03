@@ -15,6 +15,7 @@ import) and never writes. Opening follows ``docs/research/kanban-readonly-probe.
 
 from __future__ import annotations
 
+import heapq
 import json
 import sqlite3
 from pathlib import Path
@@ -150,7 +151,22 @@ def _tasks(conn: sqlite3.Connection) -> list[dict]:
     wanted = ("id", "title", "assignee", "status", "created_at", "started_at", "completed_at", "block_kind",
               "session_id", "last_failure_error")
     select = ", ".join(c if c in cols else f"NULL AS {c}" for c in wanted)
-    return [dict(r) for r in conn.execute(f"SELECT {select} FROM tasks WHERE status != 'archived'")]
+    return [dict(r) for r in conn.execute(f"SELECT {select} FROM tasks WHERE status NOT IN ('archived', 'done')")]
+
+
+def _done_counts(conn: sqlite3.Connection) -> list[tuple]:
+    """``(assignee, count)`` of every done task, aggregated in SQL (history is never materialized)."""
+    return conn.execute("SELECT assignee, COUNT(*) FROM tasks WHERE status = 'done' GROUP BY assignee").fetchall()
+
+
+def _recent_done(conn: sqlite3.Connection, since: int) -> list[dict]:
+    """Done tasks completed at or after ``since`` (the window only, not the whole history)."""
+    cols = _columns(conn, "tasks")
+    if "completed_at" not in cols:
+        return []
+    rows = conn.execute("SELECT id, title, assignee, completed_at FROM tasks WHERE status = 'done' "
+                        "AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ?", (since,))
+    return [dict(r) for r in rows]
 
 
 def _open_parent_children(conn: sqlite3.Connection) -> set[str]:
@@ -231,9 +247,17 @@ def _latest_line(conn: sqlite3.Connection, task_id: str) -> str | None:
     return row["kind"][:LATEST_MAX] if row and row["kind"] else None
 
 
-def _latest_event_time(conn: sqlite3.Connection, task_id: str):
-    row = conn.execute("SELECT MAX(created_at) FROM task_events WHERE task_id = ?", (task_id,)).fetchone()
-    return _int_or_none(row[0]) if row else None
+def _latest_event_times(conn: sqlite3.Connection, ids) -> dict:
+    """``{task_id: latest event created_at}`` for ``ids``, in one grouped query per 500 ids."""
+    ids = list(ids)
+    found: dict = {}
+    for start in range(0, len(ids), 500):
+        chunk = ids[start:start + 500]
+        marks = ", ".join("?" for _ in chunk)
+        for row in conn.execute(f"SELECT task_id, MAX(created_at) FROM task_events WHERE task_id IN ({marks}) "
+                                "GROUP BY task_id", chunk):
+            found[row[0]] = _int_or_none(row[1])
+    return found
 
 
 def bucket_of(task: dict, open_parent: bool) -> str | None:
@@ -287,6 +311,14 @@ def read_board(conn: sqlite3.Connection, now: int) -> dict:
     cards: list[dict] = []
     active: dict[str, list[dict]] = {}
     recent: list[dict] = []
+    for assignee, count in _done_counts(conn):
+        totals["done"] += count
+        bot = _bot(assignee)
+        if bot is not None:
+            bots.setdefault(bot, {**dict.fromkeys(BUCKETS, 0), "active": []})["done"] += count
+    candidates = [t for t in tasks if t["status"] in ("running", "ready") and _bot(t.get("assignee")) is not None
+                  and not (t["status"] == "running" and _int_or_none(t.get("started_at")))]
+    event_times = _latest_event_times(conn, [t["id"] for t in candidates])
     for task in tasks:
         bucket = bucket_of(task, task["id"] in gated)
         if bucket is None:
@@ -300,17 +332,16 @@ def read_board(conn: sqlite3.Connection, now: int) -> dict:
             cards.append(_needs_you_card(conn, task))
         elif bucket in ("running", "ready") and bot is not None:
             since = (_int_or_none(task.get("started_at")) if bucket == "running" else None) \
-                or _latest_event_time(conn, task["id"]) or _int_or_none(task.get("created_at")) or 0
+                or event_times.get(task["id"]) or _int_or_none(task.get("created_at")) or 0
             active.setdefault(bot, []).append({"id": task["id"], "title": task.get("title") or "",
                                                "status": bucket, "since": since})
-        elif bucket == "done":
-            completed = _int_or_none(task.get("completed_at"))
-            if completed is not None and completed >= now - RECENT_DONE_WINDOW_S:
-                recent.append({"id": task["id"], "title": task.get("title") or "", "assignee": bot,
-                               "completed_at": completed})
+    for task in _recent_done(conn, now - RECENT_DONE_WINDOW_S):
+        completed = _int_or_none(task.get("completed_at"))
+        if completed is not None and completed >= now - RECENT_DONE_WINDOW_S:
+            recent.append({"id": task["id"], "title": task.get("title") or "", "assignee": _bot(task.get("assignee")),
+                           "completed_at": completed})
     for bot, items in active.items():
-        items.sort(key=lambda c: (c["status"] != "running", -c["since"], c["id"]))
-        top = items[:ACTIVE_MAX]
+        top = heapq.nsmallest(ACTIVE_MAX, items, key=lambda c: (c["status"] != "running", -c["since"], c["id"]))
         for item in top:
             item["latest"] = _latest_line(conn, item["id"])
         bots[bot]["active"] = [{k: c[k] for k in ("id", "title", "status", "latest", "since")} for c in top]
