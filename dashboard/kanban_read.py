@@ -202,13 +202,15 @@ def _recent_done(conn: sqlite3.Connection, since: int) -> list[dict]:
     cols = _columns(conn, "tasks")
     if "completed_at" not in cols:
         return []
-    sql = (f"SELECT {_projection(cols, ('id', 'title', 'assignee', 'completed_at'))} FROM tasks "
-           "WHERE status = 'done' AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ? "
-           "ORDER BY CAST(CAST(completed_at AS REAL) AS INTEGER) DESC, id ASC LIMIT ? OFFSET ?")
+    select = _projection(cols, ("id", "title", "assignee", "completed_at"))
     recent: list[dict] = []
     offset = 0
     while True:
-        page = conn.execute(sql, (since, RECENT_DONE_MAX, offset)).fetchall()
+        page = conn.execute(
+            f"SELECT {select} FROM tasks "
+            "WHERE status = 'done' AND completed_at IS NOT NULL AND CAST(completed_at AS REAL) >= ? "
+            "ORDER BY CAST(CAST(completed_at AS REAL) AS INTEGER) DESC, id ASC LIMIT ? OFFSET ?",
+            (since, RECENT_DONE_MAX, offset)).fetchall()
         for row in page:
             completed = _int_or_none(row["completed_at"])
             if completed is None or completed < since:
