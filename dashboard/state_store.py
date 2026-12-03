@@ -102,7 +102,7 @@ def validate_op(body, now: int) -> dict:
     if not isinstance(body, dict):
         raise StateError("body must be an object")
     op = body.get("op")
-    if op not in OPS:
+    if not isinstance(op, str) or op not in OPS:
         raise StateError("unknown op")
     if set(body) != OPS[op]:
         raise StateError(f"{op} takes exactly: {', '.join(sorted(OPS[op]))}")

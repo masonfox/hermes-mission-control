@@ -98,6 +98,8 @@ def test_operations_round_trip(client):
 
 @pytest.mark.parametrize("body", [
     {"op": "explode", "key": "card:t_1"},
+    {"op": [], "key": "card:t_1"},
+    {"op": {}, "key": "card:t_1"},
     {"op": "archive", "key": "card:t_1", "extra": True},
     {"op": "snooze", "key": "card:t_1"},
     {"op": "archive", "key": "session:abc"},
