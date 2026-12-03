@@ -163,7 +163,8 @@ test("mockup fix 2: totals split, never bare 'blocked', waiting-on-you == Needs-
   assert.equal(linkSum, m.classified.needsYou.filter(i => i.bot !== null).length)
   // Snoozed card items are not "waiting on you"; they show as "<n> snoozed".
   const snoozedCards = cardItemCount(m.classified.snoozed)
-  if (snoozedCards > 0) assert.match(totals, new RegExp(`${snoozedCards} snoozed$`))
+  // (The fixture has a source gap, so the line ends with the not-complete label.)
+  if (snoozedCards > 0) assert.match(totals, new RegExp(`${snoozedCards} snoozed( · Counts may be incomplete\\.)?$`))
 })
 
 test('mockup fix 3: report reply box starts empty with placeholder only', () => {

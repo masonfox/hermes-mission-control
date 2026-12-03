@@ -382,8 +382,13 @@ export function buildPage(input: PageInput): PageModel {
     needsYou,
     needsYouEmpty: !loading && classified.needsYou.length === 0,
     needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],
+    // Board-scoped counts; when any other source (a profile's job state or gateway) is missing they are labeled
+    // as not complete, never presented as the whole picture.
     totals: kanbanOk
-      ? totalsLine({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t)
+      ? [
+          totalsLine({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t),
+          ...(gaps.length > 0 ? [t('gaps.notComplete')] : [])
+        ].join(' · ')
       : null,
     inFlightGap: boardGap,
     bots,

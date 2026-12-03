@@ -210,6 +210,18 @@ test('an unreachable profile is a labeled gap: unavailable with last good time, 
   assert.ok(!m.reports.some(r => r.bot === 'librarian'))
   assert.match(m.bots.find(b => b.bot === 'librarian')?.unavailable ?? '', /^unavailable · last good data/)
   assert.ok(m.reportsGaps.some(g => g.startsWith("Can't reach librarian")))
+  // The board totals are still shown but labeled as not complete while a source is missing.
+  assert.match(m.totals ?? '', / · Counts may be incomplete\.$/)
+  const healthy = buildPage({
+    now: NOW_S + 120,
+    summary,
+    state,
+    gateway: { ...gateway, profiles: gateway.profiles.filter(p => p.ok) },
+    lastVisitAt: null,
+    filter: { bot: null, query: '' }
+  })
+  assert.ok(healthy.totals !== null)
+  assert.doesNotMatch(healthy.totals, /incomplete/)
 })
 
 test('the board gap shows the last successful board read, not the last failed one', async () => {
