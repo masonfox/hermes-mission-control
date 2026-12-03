@@ -24,8 +24,13 @@ function resolvePath(urlPath) {
 }
 
 const server = createServer(async (req, res) => {
-  const path = new URL(req.url ?? '/', 'http://localhost').pathname
-  const file = resolvePath(path)
+  let file
+  try {
+    file = resolvePath(new URL(req.url ?? '/', 'http://localhost').pathname)
+  } catch {
+    res.writeHead(400).end('bad request')
+    return
+  }
   if (file === null || req.method !== 'GET') {
     res.writeHead(404).end('not found')
     return
