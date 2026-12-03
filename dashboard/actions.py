@@ -115,6 +115,8 @@ def _text(value, field: str, *, required: bool = False) -> str:
         value = ""
     if not isinstance(value, str):
         raise _invalid(f"{field} must be a string")
+    if "\x00" in value:
+        raise _invalid(f"{field} contains a NUL character")
     value = value.strip()
     if required and not value:
         raise _invalid(f"{field} is empty")

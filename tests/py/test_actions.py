@@ -116,6 +116,7 @@ def test_board_unavailable_is_503(hermes_root, fake_cli):
     {"event_id": 1, "decision": "yes", "label": "x" * 61},
     {"event_id": 1, "decision": "yes", "label": "two\nlines"},
     {"event_id": 1, "decision": "yes", "note": "x" * 4001},
+    {"event_id": 1, "decision": "yes", "note": "a\x00b"},
     {"event_id": 1, "decision": "yes", "extra": 1},
     ["not", "an", "object"],
 ])
@@ -150,6 +151,12 @@ def test_reply_is_comment_only(hermes_root, fake_cli):
 def test_reply_empty_is_422(hermes_root, fake_cli, text):
     event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
     assert _error(lambda: actions.reply("t_7a9e0b11", {"event_id": event_id, "text": text}))[0] == 422
+
+
+def test_reply_with_nul_is_422(hermes_root, fake_cli):
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    assert _error(lambda: actions.reply("t_7a9e0b11", {"event_id": event_id, "text": "a\x00b"}))[0] == 422
+    assert fake_cli.argvs() == []
 
 
 def test_reply_stale(hermes_root, fake_cli):
