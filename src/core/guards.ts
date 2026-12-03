@@ -297,12 +297,13 @@ export function guardInboxList(v: unknown, profile: string): Guarded<InboxItem[]
 
 const SESSION_STATUSES: readonly SessionActiveStatus[] = ['waiting', 'working', 'starting', 'idle']
 
-/** Malformed rows (not an object, no id) are dropped and counted; a well-formed row with a status the page does
- * not handle is skipped without counting (a forward-compatible variant, not a gap). */
+/** Malformed rows (not an object, no id, a missing/empty/non-string status) are dropped and counted; a well-formed
+ * row with a nonempty status string the page does not handle is skipped without counting (a forward-compatible
+ * variant, not a gap). */
 export function guardActiveList(v: unknown): Guarded<SessionActiveItem[]> {
   const raw = isRecord(v) ? v.sessions : v
   const g = guardList<SessionActiveItem | 'unsupported'>(raw, s => {
-    if (!isRecord(s) || !isNonEmptyStr(s.id)) return null
+    if (!isRecord(s) || !isNonEmptyStr(s.id) || !isNonEmptyStr(s.status)) return null
     const status = SESSION_STATUSES.find(x => x === s.status)
     if (status === undefined) return 'unsupported'
     const out: SessionActiveItem = {

@@ -165,16 +165,20 @@ test('inbox.list items get the profile and keep the contract fields', () => {
   })
 })
 
-test('session.active_list rows keep known statuses only; only malformed rows count as dropped', () => {
+test('session.active_list rows keep known statuses only; malformed rows (incl. missing or non-string status) count as dropped', () => {
   const r = guardActiveList({
     sessions: [
       { id: 'a', title: 'Chat', source: 'desktop', status: 'waiting', last_active: 5, started_at: 1, message_count: 3 },
       { id: 'b', status: 'sleeping' },
       { id: 42, status: 'waiting' },
-      { id: 'c', status: 'idle', title: null, model: 'x' }
+      { id: 'c', status: 'idle', title: null, model: 'x' },
+      { id: 'd' },
+      { id: 'e', status: 42 },
+      { id: 'f', status: '' },
+      { id: 'g', status: null }
     ]
   })
-  assert.equal(r.dropped, 1)
+  assert.equal(r.dropped, 5)
   assert.deepEqual(
     r.value.map(s => [s.id, s.status, s.title]),
     [

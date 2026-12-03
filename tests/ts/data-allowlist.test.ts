@@ -595,6 +595,31 @@ test('dropped session rows are a gap; a wholly dropped approval list stays unkno
   assert.ok(!m.needsYou.some(i => i.bot === 'dev'))
 })
 
+test('a session row with a valid id but a missing or non-string status is a gap, not a healthy empty list', async () => {
+  let now = NOW_S * 1000
+  let mode: 'ok' | 'bad' = 'ok'
+  const f = fakes()
+  const base = f.host.requestProfile
+  f.host.requestProfile = (route, method, params, timeout, options) => {
+    const p = typeof route === 'string' ? route : route.profile
+    if (mode === 'bad' && method === 'session.active_list') {
+      if (p === 'ops') return Promise.resolve({ sessions: [{ id: 'ops_s' }] } as never)
+      if (p === 'dev') return Promise.resolve({ sessions: [{ id: 'dev_s', status: 42 }] } as never)
+    }
+    return base(route, method, params, timeout, options)
+  }
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => now })
+  await ds.loadGateway()
+  mode = 'bad'
+  now += 120_000
+  const gateway = await ds.loadGateway()
+  for (const p of ['ops', 'dev']) {
+    const snap = gateway.profiles.find(x => x.profile === p)
+    assert.equal(snap?.ok, false, `${p} must be a gap`)
+    assert.equal(snap?.lastGoodAt, NOW_S, `${p} must keep its older last-good time`)
+  }
+})
+
 test('an authoritative empty route inventory shows the four profiles unavailable; no discovery uses the fallback names', async () => {
   const f = fakes()
   f.host.profileRoutes = async () => {
