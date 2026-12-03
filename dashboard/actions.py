@@ -1,0 +1,214 @@
+"""Card actions: the only kanban writes Mission Control may cause (mission-control-data-access, "Allow-listed
+write actions only"). This is the only module that mutates the board, and it does so only by running the
+public ``hermes kanban --board default <verb>`` command with a verb from ``ALLOWED_VERBS``; it never writes SQL.
+
+Every action first re-checks the card through a read-only connection (``kanban_read``): a card that is no
+longer in the state the page showed, or whose latest block/review event id differs, is a conflict and nothing is
+written. Comments are authored ``mason`` and the text goes after ``--`` so a leading ``-`` is never a flag.
+
+Verified against the real CLI (Hermes v0.23.6) on a temporary board: see ``docs/contract.md``.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ALLOWED_VERBS = frozenset({"comment", "unblock", "complete", "reopen-review"})
+AUTHOR = "mason"
+BOARD = "default"
+CLI_TIMEOUT_S = 25
+MAX_TEXT = 4000
+MAX_LABEL = 60
+DECISION_KEY_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+TASK_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
+DEFAULT_CHANGES_TEXT = "Changes requested"
+
+# Command prefix that runs the Hermes CLI. ``None`` = the plugin host's own interpreter (the Hermes venv).
+# Tests set this (or ``MC_HERMES_CLI``, a path to a ``hermes`` executable) to point at a fake or a temp board.
+CLI_PREFIX: list[str] | None = None
+
+
+def _sibling(name: str):
+    module_name = f"hermes_mission_control_{name}"
+    if module_name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(module_name, Path(__file__).with_name(f"{name}.py"))
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[module_name]
+
+
+_kr = _sibling("kanban_read")
+_paths = _sibling("paths")
+
+
+class ActionError(Exception):
+    """Maps to an HTTP error: ``status`` and a JSON ``body``."""
+
+    def __init__(self, status: int, body: dict):
+        super().__init__(body.get("error", "error"))
+        self.status = status
+        self.body = body
+
+
+def _cli_prefix() -> list[str]:
+    if CLI_PREFIX:
+        return list(CLI_PREFIX)
+    override = os.environ.get("MC_HERMES_CLI", "").strip()
+    if override:
+        return [override]
+    return [sys.executable, "-m", "hermes_cli.main"]
+
+
+def _kanban(verb: str, *args: str) -> subprocess.CompletedProcess:
+    """Run one allow-listed ``hermes kanban`` verb. The only place a subprocess is started."""
+    if verb not in ALLOWED_VERBS:
+        raise ValueError(f"kanban verb {verb!r} is not allow-listed")
+    env = dict(os.environ)
+    env.pop("HERMES_KANBAN_TASK", None)  # the CLI refuses unblock inside a worker
+    argv = [*_cli_prefix(), "kanban", "--board", BOARD, verb, *args]
+    root = _paths.hermes_root()
+    return subprocess.run(argv, env=env, cwd=str(root) if root.is_dir() else None, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=CLI_TIMEOUT_S,
+                          stdin=subprocess.DEVNULL, check=False)
+
+
+def _step(step: str, verb: str, *args: str) -> None:
+    try:
+        proc = _kanban(verb, *args)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ActionError(502, {"error": "cli_failed", "step": step, "detail": str(exc)[:500]}) from exc
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()[-500:]
+        raise ActionError(502, {"error": "cli_failed", "step": step, "code": proc.returncode, "detail": detail})
+
+
+def _comment(task_id: str, text: str) -> None:
+    _step("comment", "comment", task_id, "--author", AUTHOR, "--", text)
+
+
+# --- validation ----------------------------------------------------------------------------------------------
+
+def _invalid(detail: str) -> ActionError:
+    return ActionError(422, {"error": "invalid", "detail": detail})
+
+
+def _check_body(body, allowed: set[str], required: set[str]) -> dict:
+    if not isinstance(body, dict):
+        raise _invalid("body must be an object")
+    extra, missing = set(body) - allowed, required - set(body)
+    if extra or missing:
+        raise _invalid(f"unexpected {sorted(extra)} / missing {sorted(missing)}")
+    event_id = body.get("event_id")
+    if isinstance(event_id, bool) or not isinstance(event_id, int):
+        raise _invalid("event_id must be an integer")
+    return body
+
+
+def _text(value, field: str, *, required: bool = False) -> str:
+    if value is None:
+        value = ""
+    if not isinstance(value, str):
+        raise _invalid(f"{field} must be a string")
+    if "\x00" in value:
+        raise _invalid(f"{field} contains a NUL character")
+    value = value.strip()
+    if required and not value:
+        raise _invalid(f"{field} is empty")
+    if len(value) > MAX_TEXT:
+        raise _invalid(f"{field} is longer than {MAX_TEXT} characters")
+    return value
+
+
+def decision_text(decision: str, label: str | None, note: str) -> str:
+    """``DECISION: <key> (<Label>)`` (``DECISION: yes`` / ``no`` for a yes/no ask) plus the note."""
+    head = f"DECISION: {decision} ({label})" if label else f"DECISION: {decision}"
+    return f"{head}\n\n{note}" if note else head
+
+
+# --- the conflict check (read-only) --------------------------------------------------------------------------
+
+def _check(task_id: str, expected_status: str, event_id: int, comments: tuple[str, ...] = ()) -> dict:
+    """Read-only re-check. Returns ``{"event": ..., "existing": {text: bool}}`` or raises 404/409/503."""
+    if not TASK_ID_RE.match(task_id or ""):
+        raise ActionError(404, {"error": "not_found"})
+    try:
+        conn, _mode = _kr.open_readonly(_paths.kanban_db_path())
+    except _kr.KanbanUnavailable as exc:
+        raise ActionError(503, {"error": "kanban_unavailable", "detail": str(exc)}) from exc
+    try:
+        task = _kr.get_task(conn, task_id)
+        if task is None:
+            raise ActionError(404, {"error": "not_found"})
+        event = (_kr.latest_block_event(conn, task_id) if expected_status == "blocked"
+                 else _kr.latest_review_event(conn, task_id))
+        if task["status"] != expected_status or event is None or event["id"] != event_id:
+            raise ActionError(409, {"error": "stale", "status": task["status"],
+                                    "event_id": event["id"] if event else None})
+        existing = {text: _kr.has_comment_since(conn, task_id, AUTHOR, text, event["created_at"])
+                    for text in comments}
+        return {"event": event, "existing": existing}
+    finally:
+        conn.close()
+
+
+def _result(task_id: str) -> dict:
+    status = None
+    try:
+        conn, _mode = _kr.open_readonly(_paths.kanban_db_path())
+        try:
+            task = _kr.get_task(conn, task_id)
+            status = task["status"] if task else None
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - the write succeeded; the status echo is best effort
+        status = None
+    return {"ok": True, "card": {"id": task_id, "status": status}}
+
+
+# --- routes' bodies ------------------------------------------------------------------------------------------
+
+def answer(task_id: str, body) -> dict:
+    body = _check_body(body, {"event_id", "decision", "label", "note"}, {"event_id", "decision"})
+    decision = body["decision"]
+    if not isinstance(decision, str) or not DECISION_KEY_RE.match(decision) or len(decision) > 64:
+        raise _invalid("decision must be a lowercase kebab-case key")
+    label = _text(body.get("label"), "label")
+    if len(label) > MAX_LABEL or "\n" in label:
+        raise _invalid(f"label must be one line of at most {MAX_LABEL} characters")
+    text = decision_text(decision, label or None, _text(body.get("note"), "note"))
+    check = _check(task_id, "blocked", body["event_id"], (text,))
+    if not check["existing"][text]:  # retry after a failed unblock: the decision is already on the card
+        _comment(task_id, text)
+    _step("unblock", "unblock", task_id)
+    return _result(task_id)
+
+
+def reply(task_id: str, body) -> dict:
+    body = _check_body(body, {"event_id", "text"}, {"event_id", "text"})
+    text = _text(body.get("text"), "text", required=True)
+    _check(task_id, "blocked", body["event_id"])
+    _comment(task_id, text)
+    return _result(task_id)
+
+
+def review(task_id: str, body) -> dict:
+    body = _check_body(body, {"event_id", "action", "note"}, {"event_id", "action"})
+    action = body["action"]
+    if action not in ("accept", "changes"):
+        raise _invalid("action must be accept or changes")
+    note = _text(body.get("note"), "note")
+    text = note if action == "accept" else (note or DEFAULT_CHANGES_TEXT)
+    check = _check(task_id, "review", body["event_id"], (text,) if text else ())
+    if text and not check["existing"][text]:
+        _comment(task_id, text)
+    if action == "accept":
+        _step("complete", "complete", task_id)
+    else:
+        _step("reopen-review", "reopen-review", task_id)
+    return _result(task_id)

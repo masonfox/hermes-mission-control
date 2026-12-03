@@ -1,0 +1,163 @@
+/* Theme variables for the harness: the --ui-* names the plugin and the stub kit use. The plugin itself ships no
+   colors; only this harness (standing in for the app's theme) defines them. */
+:root[data-theme="dark"] {
+  --ui-base: #111214;
+  --ui-bg-chrome: #17181b;
+  --ui-bg-elevated: #202226;
+  --ui-bg-quaternary: #23252a;
+  --ui-text-primary: #e8e9ec;
+  --ui-text-secondary: #b4b7bf;
+  --ui-text-tertiary: #868a94;
+  --ui-text-quaternary: #5d616a;
+  --ui-stroke-secondary: #3a3d44;
+  --ui-stroke-tertiary: #2a2c31;
+  --ui-accent: #6ea8fe;
+  --ui-red: #f0686a;
+  --ui-yellow: #e5b345;
+  --ui-green: #4fc483;
+  --ui-row-hover-background: #1b1d21;
+  --ui-row-active-background: #1d2633;
+  --ui-selection-background: #26406a;
+  --ui-shadow: #00000080;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --ui-base: #ffffff;
+  --ui-bg-chrome: #f5f6f8;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-quaternary: #eef0f3;
+  --ui-text-primary: #1b1d22;
+  --ui-text-secondary: #474b55;
+  --ui-text-tertiary: #737884;
+  --ui-text-quaternary: #a1a5ae;
+  --ui-stroke-secondary: #cfd3da;
+  --ui-stroke-tertiary: #e4e7eb;
+  --ui-accent: #2f6fde;
+  --ui-red: #d23c3f;
+  --ui-yellow: #b7790f;
+  --ui-green: #1f9b5a;
+  --ui-row-hover-background: #f4f5f7;
+  --ui-row-active-background: #e9f0fc;
+  --ui-selection-background: #cfe0ff;
+  --ui-shadow: #1b1d2233;
+  color-scheme: light;
+}
+
+/* A custom skin: warm paper background, teal accent. */
+:root[data-theme="skin"] {
+  --ui-base: #f6efe3;
+  --ui-bg-chrome: #efe5d4;
+  --ui-bg-elevated: #fbf6ee;
+  --ui-bg-quaternary: #eadfcb;
+  --ui-text-primary: #2d241b;
+  --ui-text-secondary: #5b4c3c;
+  --ui-text-tertiary: #85735f;
+  --ui-text-quaternary: #ab9a85;
+  --ui-stroke-secondary: #d2c2a8;
+  --ui-stroke-tertiary: #e3d6c0;
+  --ui-accent: #0f8b8d;
+  --ui-red: #c2412d;
+  --ui-yellow: #c0841a;
+  --ui-green: #4a8a3a;
+  --ui-row-hover-background: #efe6d6;
+  --ui-row-active-background: #dcebe4;
+  --ui-selection-background: #bfe1de;
+  --ui-shadow: #2d241b33;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ui-bg-chrome);
+  color: var(--ui-text-primary);
+  font:
+    13px / 1.45 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--ui-stroke-tertiary);
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
+}
+
+.bar a {
+  color: var(--ui-text-secondary);
+  margin-left: 6px;
+}
+
+.bar a.on {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+
+.shell {
+  display: flex;
+  align-items: stretch;
+  height: calc(100vh - 38px);
+}
+
+.sidebar {
+  flex: 0 0 210px;
+  padding: 12px 8px;
+  border-right: 1px solid var(--ui-stroke-tertiary);
+}
+
+.nav-row {
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: var(--ui-text-secondary);
+}
+
+.nav-row.active {
+  background: var(--ui-row-active-background);
+  color: var(--ui-text-primary);
+  font-weight: 600;
+}
+
+.pane {
+  flex: 0 0 auto;
+  height: 100%;
+  background: var(--ui-base);
+  border-right: 1px solid var(--ui-stroke-tertiary);
+  overflow: hidden;
+}
+
+.toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 8px;
+  z-index: 50;
+}
+
+.toast {
+  max-width: 340px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-stroke-secondary);
+  box-shadow: 0 6px 20px var(--ui-shadow);
+}
+
+.toast-error {
+  border-color: var(--ui-red);
+}
+
+.toast-success {
+  border-color: var(--ui-green);
+}

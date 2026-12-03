@@ -1,0 +1,7 @@
+# Test-only dependencies for the backend half. In the plugin host, fastapi and croniter come from Hermes core.
+# Required: the backend logic (dashboard/*.py except the plugin_api.py shell) is stdlib + croniter only.
+pytest>=8
+croniter>=2
+# Optional (route tests, tests/py/test_routes.py; skipped when absent):
+fastapi>=0.110
+httpx>=0.27

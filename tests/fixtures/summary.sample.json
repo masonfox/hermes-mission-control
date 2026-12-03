@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "generated_at": 1796160000,
+  "kanban": {
+    "ok": true,
+    "error": null,
+    "open_mode": "ro",
+    "cards": [
+      {
+        "id": "t_3b3fb006",
+        "title": "Merge duplicate Kierkegaard editions",
+        "assignee": "librarian",
+        "status": "blocked",
+        "block_kind": "needs_input",
+        "event_id": 17,
+        "since": 1795731600,
+        "reason": "ASK: Merge or keep both editions?\nOPTIONS: keep-both=Keep both, link as related | merge=Merge editions\nRECOMMEND: keep-both\nWHY: The Essential Kierkegaard is an anthology containing Fear and Trembling.\n\nTwo records share an ISBN prefix.",
+        "review_summary_full": null,
+        "session_id": null
+      },
+      {
+        "id": "t_7a9e0b11",
+        "title": "Review merge preview groups",
+        "assignee": "librarian",
+        "status": "blocked",
+        "block_kind": null,
+        "event_id": 20,
+        "since": 1795904400,
+        "reason": "Preview done, nothing merged. Awaiting Mason's approval per group.",
+        "review_summary_full": null,
+        "session_id": "20261129_090000_aa11"
+      },
+      {
+        "id": "t_5c1d2e30",
+        "title": "Grant NAS snapshot access",
+        "assignee": "ops",
+        "status": "blocked",
+        "block_kind": "capability",
+        "event_id": 19,
+        "since": 1795990800,
+        "reason": "Need Mason to grant snapshot access on the NAS.",
+        "review_summary_full": null,
+        "session_id": null
+      },
+      {
+        "id": "t_4a4b4c4d",
+        "title": "Add cron health endpoint",
+        "assignee": "default",
+        "status": "review",
+        "block_kind": null,
+        "event_id": 26,
+        "since": 1796073600,
+        "reason": "RECOMMEND: accept",
+        "review_summary_full": "RECOMMEND: accept\nAdded GET /health; 12 tests pass.",
+        "session_id": null
+      },
+      {
+        "id": "t_9f8e7d6c",
+        "title": "Rebuild search index",
+        "assignee": "dev",
+        "status": "blocked",
+        "block_kind": null,
+        "event_id": 25,
+        "since": 1796073600,
+        "reason": "worker crashed 3 times",
+        "review_summary_full": null,
+        "session_id": "20261201_070000_bb22"
+      }
+    ],
+    "bots": {
+      "default": {
+        "running": 0,
+        "ready": 0,
+        "todo": 0,
+        "triage": 0,
+        "scheduled": 0,
+        "review": 1,
+        "blocked_person": 0,
+        "waiting_cards_time": 0,
+        "done": 0,
+        "active": []
+      },
+      "dev": {
+        "running": 0,
+        "ready": 0,
+        "todo": 0,
+        "triage": 0,
+        "scheduled": 0,
+        "review": 0,
+        "blocked_person": 1,
+        "waiting_cards_time": 1,
+        "done": 0,
+        "active": []
+      },
+      "librarian": {
+        "running": 0,
+        "ready": 0,
+        "todo": 1,
+        "triage": 0,
+        "scheduled": 1,
+        "review": 0,
+        "blocked_person": 2,
+        "waiting_cards_time": 0,
+        "done": 2,
+        "active": []
+      },
+      "ops": {
+        "running": 1,
+        "ready": 1,
+        "todo": 0,
+        "triage": 0,
+        "scheduled": 0,
+        "review": 0,
+        "blocked_person": 1,
+        "waiting_cards_time": 2,
+        "done": 0,
+        "active": [
+          {
+            "id": "t_8e41c2a0",
+            "title": "Migrate Honcho DB backup to NAS snapshot",
+            "status": "running",
+            "latest": "Copied 3 of 5 snapshots",
+            "since": 1796152800
+          },
+          {
+            "id": "t_1a2b3c4d",
+            "title": "Rotate Tailscale keys",
+            "status": "ready",
+            "latest": "promoted_manual",
+            "since": 1796152800
+          }
+        ]
+      }
+    },
+    "totals": {
+      "running": 1,
+      "ready": 1,
+      "todo": 1,
+      "triage": 1,
+      "scheduled": 1,
+      "review": 1,
+      "blocked_person": 4,
+      "waiting_cards_time": 3,
+      "done": 2
+    },
+    "recent_done": [
+      {
+        "id": "t_5e6f7a8b",
+        "title": "Summarize weekly reading",
+        "assignee": "librarian",
+        "completed_at": 1796156400
+      }
+    ]
+  },
+  "cron": [
+    {
+      "profile": "default",
+      "state": "ok",
+      "error": null,
+      "jobs": [
+        {
+          "id": "a1b2c3d4e5f6",
+          "name": "morning brief",
+          "enabled": true,
+          "paused": false,
+          "schedule": {
+            "kind": "cron",
+            "minutes": null,
+            "expr": "0 7 * * *",
+            "run_at": null,
+            "display": "0 7 * * *"
+          },
+          "interval_seconds": 86400,
+          "last_run_at": 1796212803,
+          "next_run_at": 1796299200,
+          "created_at": 1793541600,
+          "last_status": "ok",
+          "last_error": null,
+          "last_delivery_error": null,
+          "failure_streak": 0,
+          "delivers_to_inbox": true
+        },
+        {
+          "id": "b2c3d4e5f6a1",
+          "name": "weekly review",
+          "enabled": true,
+          "paused": false,
+          "schedule": {
+            "kind": "cron",
+            "minutes": null,
+            "expr": "0 9 * * 1",
+            "run_at": null,
+            "display": "0 9 * * 1"
+          },
+          "interval_seconds": 604800,
+          "last_run_at": 1796047200,
+          "next_run_at": 1796652000,
+          "created_at": 1793541600,
+          "last_status": "delivery_failed",
+          "last_error": null,
+          "last_delivery_error": "inbox write failed",
+          "failure_streak": 0,
+          "delivers_to_inbox": true
+        },
+        {
+          "id": "c3d4e5f6a1b2",
+          "name": "hourly digest",
+          "enabled": true,
+          "paused": false,
+          "schedule": {
+            "kind": "cron",
+            "minutes": null,
+            "expr": "0 7-22 * * *",
+            "run_at": null,
+            "display": "0 7-22 * * *"
+          },
+          "interval_seconds": 3600,
+          "last_run_at": 1796180400,
+          "next_run_at": 1796212800,
+          "created_at": 1793541600,
+          "last_status": "ok",
+          "last_error": null,
+          "last_delivery_error": null,
+          "failure_streak": 0,
+          "delivers_to_inbox": false
+        },
+        {
+          "id": "d4e5f6a1b2c3",
+          "name": "one-off reminder",
+          "enabled": false,
+          "paused": false,
+          "schedule": {
+            "kind": "once",
+            "minutes": null,
+            "expr": null,
+            "run_at": 1796144400,
+            "display": "once at 12:00"
+          },
+          "interval_seconds": null,
+          "last_run_at": 1796144401,
+          "next_run_at": null,
+          "created_at": 1796058000,
+          "last_status": "error",
+          "last_error": "model timeout",
+          "last_delivery_error": null,
+          "failure_streak": 1,
+          "delivers_to_inbox": true
+        }
+      ]
+    },
+    {
+      "profile": "dev",
+      "state": "no_jobs",
+      "error": null,
+      "jobs": []
+    },
+    {
+      "profile": "librarian",
+      "state": "ok",
+      "error": null,
+      "jobs": [
+        {
+          "id": "0a1b2c3d4e5f",
+          "name": "new books",
+          "enabled": true,
+          "paused": false,
+          "schedule": {
+            "kind": "cron",
+            "minutes": null,
+            "expr": "30 6 * * *",
+            "run_at": null,
+            "display": "30 6 * * *"
+          },
+          "interval_seconds": 86400,
+          "last_run_at": 1796211000,
+          "next_run_at": 1796297400,
+          "created_at": 1794742200,
+          "last_status": "ok",
+          "last_error": null,
+          "last_delivery_error": null,
+          "failure_streak": 0,
+          "delivers_to_inbox": true
+        }
+      ]
+    },
+    {
+      "profile": "ops",
+      "state": "ok",
+      "error": null,
+      "jobs": [
+        {
+          "id": "e5f6a1b2c3d4",
+          "name": "infra scout",
+          "enabled": true,
+          "paused": false,
+          "schedule": {
+            "kind": "interval",
+            "minutes": 240,
+            "expr": null,
+            "run_at": null,
+            "display": "every 240m"
+          },
+          "interval_seconds": 14400,
+          "last_run_at": 1796187600,
+          "next_run_at": 1796202000,
+          "created_at": 1795161600,
+          "last_status": "error",
+          "last_error": "ssh: timeout",
+          "last_delivery_error": null,
+          "failure_streak": 1,
+          "delivers_to_inbox": true
+        },
+        {
+          "id": "f6a1b2c3d4e5",
+          "name": "disk watch",
+          "enabled": true,
+          "paused": true,
+          "schedule": {
+            "kind": "interval",
+            "minutes": 10,
+            "expr": null,
+            "run_at": null,
+            "display": "every 10m"
+          },
+          "interval_seconds": 600,
+          "last_run_at": null,
+          "next_run_at": null,
+          "created_at": 1795161600,
+          "last_status": null,
+          "last_error": null,
+          "last_delivery_error": null,
+          "failure_streak": 0,
+          "delivers_to_inbox": false
+        }
+      ]
+    }
+  ],
+  "profiles": ["default", "dev", "librarian", "ops"]
+}

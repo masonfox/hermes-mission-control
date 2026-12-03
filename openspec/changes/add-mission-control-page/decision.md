@@ -51,3 +51,12 @@ No service was restarted. Spike report files are in the dev profile scratch dire
 ## Remaining calls for Mason
 
 None blocking. Two things to know: Hermes Desktop on a remote backend needs a separate Install from Git step (documented in the README task), and rolling out the ask block to the bots is owned by default and is not part of this build.
+
+## Build-time decisions (Stage 2, 2026-12-03, after multi-review round 3)
+
+Made jointly by dev (`dev_decisions_mc.txt`); recorded by the finishing coordinator.
+
+1. **Check-then-write race on card actions: accepted known limit.** The event re-check stays; core is not touched. The window between the check and the `hermes kanban` write is milliseconds and every write is user-initiated after the 10 s undo hold. A core `--expect-event` verb (compare-and-set) is a follow-up for hermes-agent. Documented in README "Known limits" and design "Known limits accepted by dev". No code change.
+2. **Missing vs unreadable `jobs.json`.** A missing file is "no scheduled jobs" and healthy; a file that exists but is unreadable or corrupt is "job state unavailable" and the headline does not claim healthy. Approved design D4 / task 4.2 wins over the original spec scenario "Missing job file" (which said "unavailable"); the `dev` profile legitimately has no `jobs.json`. The scenario is corrected and a new scenario "Unreadable job file" carries the gap rule. **Refinement of DONE MEANS 8** (proposal.md, "Degrades safely"): a missing `jobs.json` is labeled "no scheduled jobs" (not a gap); a corrupt or unreadable one is a labeled gap ("job state unavailable"). Drill 7.5 is read with this meaning. Code: `dashboard/cron_read.py` now distinguishes absent from unreachable with one `stat` (POSIX `Path.exists()` reported a permission error as absent, which would have shown a healthy "no scheduled jobs"). Tests: `tests/py/test_cron.py` (missing, invalid, directory-in-place, permission denied simulated and real POSIX chmod), `tests/ts/headline.test.ts` (headline healthy for `no_jobs`, never healthy for `unreadable`; cron lines).
+3. **Same profile and session ID on two gateway connections: accepted known limit** (one backend, four distinct profiles today). No key-format change, no migration. Documented in README and design.
+4. **The seven small round-3/round-4 items are fixed**, one commit each with tests; see `build-report.md`.

@@ -1,0 +1,422 @@
+// The whole page as one pure value: every string the page shows (headline, since line, totals, item meta, bot rows,
+// cron lines, report rows, gap labels) is produced here from the loaded sources, so a test can render the page model
+// and check it (e.g. that every clock time uses the one 12-hour format). Components only lay it out.
+import type { Classified, NeedsYouItem } from './classify.ts'
+import { classify } from './classify.ts'
+import { failureStreak, isFailingStatus } from './failure.ts'
+import type { InboxItem, WaitingSession } from './gateway-types.ts'
+import type { SourceGap } from './headline.ts'
+import { botDisplayName, headline, sinceLastVisit, sinceLine, sourceName } from './headline.ts'
+import { formatClock, waitText } from './time.ts'
+import type { CardName, LinePart } from './totals.ts'
+import {
+  botStatusParts,
+  cardName,
+  cardNameText,
+  cronLine,
+  orderBots,
+  quietNoteLine,
+  totalsLine,
+  unavailableLine,
+  waitingByBot
+} from './totals.ts'
+import type { Translate } from './translate.ts'
+import { enT } from './translate.ts'
+import type { CronJob, StateResponse, Summary } from './types.ts'
+import { EMPTY_STATE } from './types.ts'
+import { matchesQuery } from './view-model.ts'
+
+// ── Loaded sources (what the data layer hands the page) ──
+
+/** `kanbanLastGoodAt`: epoch seconds of the last summary whose board read succeeded (kanban.ok), or null. It is
+ * tracked apart from the summary transport so a reachable backend with a failing board keeps the older time. */
+export type SummarySource =
+  | { ok: true; summary: Summary; at: number; kanbanLastGoodAt?: number | null }
+  | { ok: false; error: string; lastGoodAt: number | null; kanbanLastGoodAt?: number | null }
+
+export interface StateSource {
+  /** False when GET /state failed or the backend reported the file unreadable (state is then empty). */
+  ok: boolean
+  response: StateResponse
+}
+
+export interface ProfileSnapshot {
+  profile: string
+  /** False when this profile's gateway could not be read completely (a failed or malformed read, dropped rows, or
+   * an unknown approval lookup): a labeled gap. `reports` holds only rows that were read and valid (none when
+   * `inbox.list` itself failed). */
+  ok: boolean
+  error: string | null
+  reports: InboxItem[]
+  waiting: WaitingSession[]
+  /** Epoch seconds of the last successful read of this profile, or null. */
+  lastGoodAt: number | null
+}
+
+export interface GatewaySnapshot {
+  at: number
+  profiles: ProfileSnapshot[]
+}
+
+/** Every timer / gap label in the page uses epoch seconds. */
+export interface PageInput {
+  now: number
+  tz?: string
+  summary: SummarySource | null
+  state: StateSource | null
+  gateway: GatewaySnapshot | null
+  /** The last-visit baseline, fixed for the visit (captured at mount). */
+  lastVisitAt: number | null
+  filter: { bot: string | null; query: string }
+  /** Keys whose decision/review is held in the undo window (shown as pending, not hidden). */
+  t?: Translate
+}
+
+// ── View models ──
+
+export interface ItemVM {
+  key: string
+  item: NeedsYouItem
+  tag: string
+  bot: string | null
+  botName: string
+  /** Card items: title + id; other kinds: a plain title (id null). */
+  title: { title: string; id: string | null }
+  wait: string
+  stale: boolean
+  /** One-line summary shown collapsed (question, command, failure line). */
+  line: string | null
+  search: (string | null)[]
+}
+
+export interface ActiveVM {
+  card: CardName
+  status: 'running' | 'ready'
+  latest: string | null
+}
+
+export interface JobVM {
+  key: string
+  name: string
+  line: string
+  failing: boolean
+}
+
+export interface BotRowVM {
+  bot: string
+  name: string
+  tone: 'good' | 'muted' | 'warn' | 'bad'
+  parts: LinePart[]
+  /** "3 jobs · last checked 11:55 AM · next 3:55 PM". */
+  cron: string
+  /** Quiet failure notes (red dot): "infra scout failed 11:00 AM · next run 3:00 PM". */
+  notes: string[]
+  /** "unavailable · last good data 11:55 AM" when this profile's gateway cannot be read. */
+  unavailable: string | null
+  active: ActiveVM[]
+  jobs: JobVM[]
+  waitingOnYou: number
+}
+
+export interface ReportVM {
+  key: string
+  item: InboxItem
+  title: string
+  bot: string
+  botName: string
+  delivered: string
+  preview: string
+  unread: boolean
+  archived: boolean
+}
+
+export interface PageModel {
+  loading: boolean
+  headline: string
+  since: string | null
+  needsYou: ItemVM[]
+  /** True when Needs you has nothing at all (before search/filter) once the first load is complete, for the calm
+   * empty state. */
+  needsYouEmpty: boolean
+  needsYouGaps: string[]
+  totals: string | null
+  inFlightGap: string | null
+  bots: BotRowVM[]
+  reports: ReportVM[]
+  archived: ReportVM[]
+  reportsGaps: string[]
+  savedStateLabel: string | null
+  /** Every bot seen anywhere, for the "All bots" filter. */
+  botOptions: string[]
+  /** Visible (non-snoozed) Needs-you count, before search/filter: the nav badge. */
+  badgeCount: number
+  classified: Classified
+}
+
+const NONE_BOTS = new Set(['', 'none', 'unassigned'])
+
+function gapLine(source: string, lastGood: number | null, now: number, tz: string | undefined, t: Translate): string {
+  const parts = [t('gaps.cantReach', source)]
+  if (lastGood !== null) parts.push(t('gaps.lastGood', formatClock(lastGood, now, tz)))
+  return parts.join(' · ')
+}
+
+function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Translate): ItemVM {
+  const botName = item.bot === null ? t('needsYou.unassigned') : botDisplayName(item.bot)
+  const base = {
+    key: item.key,
+    item,
+    tag: t(`tags.${item.kind}`),
+    bot: item.bot,
+    botName,
+    wait: waitText(item.since, now, t),
+    stale: item.stale
+  }
+  switch (item.kind) {
+    case 'decision':
+      return {
+        ...base,
+        title: cardName(item.card.title, item.card.id),
+        line: item.ask.question === '' ? null : item.ask.question,
+        search: [item.card.title, item.card.id, item.ask.question]
+      }
+    case 'review':
+      return {
+        ...base,
+        title: cardName(item.card.title, item.card.id),
+        line: item.summary === '' ? null : (item.summary.split('\n')[0] ?? null),
+        search: [item.card.title, item.card.id, item.summary]
+      }
+    case 'approval': {
+      const title = item.sessionTitle ?? item.approval.description
+      return {
+        ...base,
+        title: { title: title === '' ? t('needsYou.approvalAsks', botName) : title, id: null },
+        line: item.approval.command === '' ? item.approval.description : item.approval.command,
+        search: [title, item.approval.command, item.approval.description, item.sessionId]
+      }
+    }
+    case 'clarify':
+      return {
+        ...base,
+        title: { title: item.sessionTitle ?? t('needsYou.clarifyWaiting', botName, null), id: null },
+        line: item.question ?? t('needsYou.clarifyWaiting', botName, item.sessionTitle),
+        search: [item.sessionTitle, item.question, item.sessionId]
+      }
+    case 'failed':
+      return {
+        ...base,
+        title: { title: item.job.name, id: null },
+        line:
+          item.job.last_run_at === null
+            ? null
+            : t('needsYou.failedLine', item.job.name, item.streak, formatClock(item.job.last_run_at, now, tz)),
+        search: [item.job.name, item.job.id, item.job.last_error]
+      }
+  }
+}
+
+function jobStatusText(job: CronJob, t: Translate): string {
+  if (isFailingStatus(job.last_status)) {
+    return job.last_status === 'delivery_failed' ? t('inFlight.status.deliveryFailed') : t('inFlight.status.failed')
+  }
+  if (job.paused || !job.enabled) return t('inFlight.status.paused')
+  if (job.last_status === null) return t('inFlight.status.notRun')
+  return t('inFlight.status.ok')
+}
+
+function jobVM(profile: string, job: CronJob, now: number, tz: string | undefined, t: Translate): JobVM {
+  const parts = [job.name, jobStatusText(job, t)]
+  if (job.last_run_at !== null) parts.push(t('inFlight.lastChecked', formatClock(job.last_run_at, now, tz)))
+  if (job.enabled && !job.paused && job.next_run_at !== null)
+    parts.push(t('inFlight.next', formatClock(job.next_run_at, now, tz)))
+  return {
+    key: `${profile}:${job.id}`,
+    name: job.name,
+    line: parts.join(' · '),
+    failing: failureStreak(job) > 0
+  }
+}
+
+function reportVM(r: InboxItem, archived: boolean, now: number, tz: string | undefined, t: Translate): ReportVM {
+  return {
+    key: `report:${r.profile}:${r.session_id}`,
+    item: r,
+    title: r.job_name === '' ? t('reports.untitled') : r.job_name,
+    bot: r.profile,
+    botName: botDisplayName(r.profile),
+    delivered: formatClock(r.delivered_at, now, tz),
+    preview: r.preview,
+    unread: r.unread,
+    archived
+  }
+}
+
+export function buildPage(input: PageInput): PageModel {
+  const t = input.t ?? enT
+  const { now, tz } = input
+  const summary = input.summary?.ok === true ? input.summary.summary : null
+  const kanbanOk = summary?.kanban.ok === true
+  const state = input.state?.response.state ?? EMPTY_STATE
+  const profiles = input.gateway?.profiles ?? []
+
+  const classified = classify({
+    now,
+    cards: kanbanOk ? summary.kanban.cards : [],
+    cron: summary?.cron ?? [],
+    waiting: profiles.flatMap(p => p.waiting),
+    reports: profiles.flatMap(p => p.reports),
+    state: { snoozes: state.snoozes, archived: state.archived }
+  })
+
+  // Gaps: the board, each profile's job state, each profile's gateway, and an unreadable saved state (classified
+  // with no snoozes, so a snoozed item counts as waiting).
+  const stateOk = input.state === null || (input.state.ok && input.state.response.ok)
+  const gaps: SourceGap[] = []
+  if (!stateOk) gaps.push({ kind: 'state' })
+  if (input.summary !== null && !kanbanOk) gaps.push({ kind: 'board' })
+  for (const c of summary?.cron ?? []) if (c.state === 'unreadable') gaps.push({ kind: 'jobs', profile: c.profile })
+  for (const p of profiles) if (!p.ok) gaps.push({ kind: 'gateway', profile: p.profile })
+
+  const boardLastGood = input.summary?.kanbanLastGoodAt ?? null
+  const boardGap =
+    input.summary !== null && !kanbanOk ? gapLine(sourceName({ kind: 'board' }, t), boardLastGood, now, tz, t) : null
+  const gatewayGaps = profiles
+    .filter(p => !p.ok)
+    .map(p => gapLine(sourceName({ kind: 'gateway', profile: p.profile }, t), p.lastGoodAt, now, tz, t))
+
+  // The first load is complete only when every source has settled (the loaders never throw: a failure settles as a
+  // labeled gap). Until then there is no headline and no badge, so a partial read never reads as "nothing needs you".
+  const loading = input.summary === null || input.gateway === null || input.state === null
+  const recentDone = kanbanOk ? summary.kanban.recent_done : []
+  const since = sinceLastVisit({
+    lastVisitAt: input.lastVisitAt,
+    items: classified.needsYou,
+    reports: classified.reports,
+    recentDone
+  })
+  const head = loading
+    ? ''
+    : headline(
+        {
+          items: classified.needsYou,
+          quietNotes: classified.inFlightNotes,
+          gaps,
+          lastVisitAt: input.lastVisitAt,
+          cardsDoneSince: kanbanOk ? (since?.cardsDone ?? null) : null,
+          now,
+          tz
+        },
+        t
+      )
+
+  // Filters.
+  const { bot, query } = input.filter
+  const botOk = (b: string | null) => bot === null || b === bot
+  const needsYou = classified.needsYou
+    .map(i => itemVM(i, now, tz, t))
+    .filter(vm => botOk(vm.bot) && matchesQuery([...vm.search, vm.title.title, vm.title.id], query))
+
+  // Bot rows.
+  const cronBy = new Map((summary?.cron ?? []).map(c => [c.profile, c]))
+  const gatewayBy = new Map(profiles.map(p => [p.profile, p]))
+  const allBots = orderBots(
+    [
+      ...(kanbanOk ? Object.keys(summary.kanban.bots) : []),
+      ...(summary?.profiles ?? []),
+      ...(summary?.cron ?? []).map(c => c.profile),
+      ...profiles.map(p => p.profile),
+      ...classified.needsYou.map(i => i.bot ?? '')
+    ].filter(b => !NONE_BOTS.has(b))
+  )
+  const waiting = waitingByBot(classified.needsYou)
+  const cardIds = new Set(
+    [...classified.needsYou, ...classified.snoozed].flatMap(i =>
+      i.kind === 'decision' || i.kind === 'review' ? [i.card.id] : []
+    )
+  )
+  const bots: BotRowVM[] = allBots
+    .filter(b => botOk(b))
+    .map(b => {
+      const board = kanbanOk ? summary.kanban.bots[b] : undefined
+      const n = waiting.get(b) ?? 0
+      const parts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds }, t)
+      const notes = classified.inFlightNotes.filter(q => q.profile === b).map(q => quietNoteLine(q, now, tz, t))
+      const gw = gatewayBy.get(b)
+      const unavailable = gw !== undefined && !gw.ok ? unavailableLine(gw.lastGoodAt, now, tz, t) : null
+      const active = (board?.active ?? [])
+        .filter(c => !cardIds.has(c.id))
+        .slice(0, 3)
+        .map(c => ({ card: cardName(c.title, c.id), status: c.status, latest: c.latest }))
+      const cron = summary === null ? t('gaps.jobStateUnavailable') : cronLine(cronBy.get(b), now, tz, t)
+      const jobs = (cronBy.get(b)?.jobs ?? []).map(j => jobVM(b, j, now, tz, t))
+      const tone: BotRowVM['tone'] =
+        unavailable !== null
+          ? 'muted'
+          : (board?.running ?? 0) > 0 || (board?.ready ?? 0) > 0
+            ? 'good'
+            : notes.length > 0
+              ? 'bad'
+              : 'muted'
+      return { bot: b, name: botDisplayName(b), tone, parts, cron, notes, unavailable, active, jobs, waitingOnYou: n }
+    })
+    .filter(row =>
+      matchesQuery(
+        [
+          row.name,
+          ...row.parts.map(p => (p.kind === 'card' ? cardNameText(p.card) : p.text)),
+          ...row.active.map(a => cardNameText(a.card)),
+          ...row.jobs.map(j => j.name)
+        ],
+        query
+      )
+    )
+
+  const reportOk = (r: ReportVM) => botOk(r.bot) && matchesQuery([r.title, r.preview, r.item.session_id], query)
+  const reports = classified.reports.map(r => reportVM(r, false, now, tz, t)).filter(reportOk)
+  const archived = classified.archivedReports.map(r => reportVM(r, true, now, tz, t)).filter(reportOk)
+
+  return {
+    loading,
+    headline: head,
+    since: sinceLine(since, now, tz, t),
+    needsYou,
+    needsYouEmpty: !loading && classified.needsYou.length === 0,
+    needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],
+    // Board-scoped counts; when any other source (a profile's job state or gateway, the saved state) is missing
+    // or the saved state is still pending they are labeled as not complete, never presented as the whole picture.
+    totals: kanbanOk
+      ? [
+          totalsLine({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t),
+          ...(gaps.length > 0 || input.state === null ? [t('gaps.notComplete')] : [])
+        ].join(' · ')
+      : null,
+    inFlightGap: boardGap,
+    bots,
+    reports,
+    archived,
+    reportsGaps: gatewayGaps,
+    savedStateLabel: stateOk ? null : (input.state?.response.label ?? t('gaps.savedStateUnreadable')),
+    botOptions: allBots,
+    badgeCount: classified.needsYou.length,
+    classified
+  }
+}
+
+/** All strings of a page model, for tests (e.g. the one-time-format check). */
+export function pageStrings(m: PageModel): string[] {
+  const out: string[] = [m.headline, ...(m.since === null ? [] : [m.since]), ...m.needsYouGaps, ...m.reportsGaps]
+  if (m.totals !== null) out.push(m.totals)
+  if (m.inFlightGap !== null) out.push(m.inFlightGap)
+  for (const i of m.needsYou) {
+    const title = i.title.id === null ? i.title.title : cardNameText({ title: i.title.title, id: i.title.id })
+    out.push(i.tag, i.wait, title, ...(i.line === null ? [] : [i.line]))
+  }
+  for (const b of m.bots) {
+    out.push(b.cron, ...b.notes, ...b.jobs.map(j => j.line), ...b.parts.map(p => (p.kind === 'card' ? '' : p.text)))
+    if (b.unavailable !== null) out.push(b.unavailable)
+    for (const a of b.active) if (a.latest !== null) out.push(a.latest)
+  }
+  for (const r of [...m.reports, ...m.archived]) out.push(r.title, r.delivered)
+  return out.filter(s => s !== '')
+}

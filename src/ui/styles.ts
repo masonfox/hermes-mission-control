@@ -1,0 +1,205 @@
+// Inline style objects. Theme variables only (light, dark and custom skins); amber (--ui-yellow) means stale only,
+// accent means "waiting on you", red means failure.
+import type { CSSProperties } from 'react'
+
+export const color = {
+  primary: 'var(--ui-text-primary)',
+  secondary: 'var(--ui-text-secondary)',
+  tertiary: 'var(--ui-text-tertiary)',
+  quaternary: 'var(--ui-text-quaternary)',
+  accent: 'var(--ui-accent)',
+  stale: 'var(--ui-yellow)',
+  failure: 'var(--ui-red)',
+  stroke: 'var(--ui-stroke-tertiary)',
+  strokeStrong: 'var(--ui-stroke-secondary)',
+  panel: 'var(--ui-bg-quaternary)',
+  hover: 'var(--ui-row-hover-background)'
+} as const
+
+export const s = {
+  page: (narrow: boolean): CSSProperties => ({
+    maxWidth: 880,
+    margin: '0 auto',
+    padding: narrow ? '16px 16px 32px' : '28px 32px 40px',
+    color: color.primary,
+    fontSize: 13,
+    lineHeight: 1.45,
+    outline: 'none',
+    boxSizing: 'border-box',
+    width: '100%'
+  }),
+  scroller: { height: '100%', overflowY: 'auto', overflowX: 'hidden' } as CSSProperties,
+  headline: (narrow: boolean): CSSProperties => ({
+    fontSize: narrow ? 18 : 21,
+    fontWeight: 600,
+    lineHeight: 1.3,
+    margin: '0 0 8px',
+    color: color.primary
+  }),
+  toolbar: (narrow: boolean): CSSProperties => ({
+    display: 'flex',
+    flexDirection: narrow ? 'column' : 'row',
+    alignItems: narrow ? 'stretch' : 'center',
+    gap: narrow ? 8 : 12,
+    margin: '0 0 20px',
+    color: color.tertiary
+  }),
+  sinceLine: { flex: '1 1 auto', minWidth: 0, color: color.tertiary } as CSSProperties,
+  section: { margin: '0 0 24px' } as CSSProperties,
+  sectionHead: {
+    display: 'flex',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+    flexWrap: 'wrap',
+    padding: '0 0 6px',
+    margin: '0 0 2px',
+    borderBottom: `1px solid ${color.stroke}`
+  } as CSSProperties,
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: 600,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+    color: color.secondary,
+    margin: 0
+  } as CSSProperties,
+  dim: { color: color.tertiary } as CSSProperties,
+  faint: { color: color.quaternary } as CSSProperties,
+  small: { fontSize: 12 } as CSSProperties,
+  gap: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    color: color.secondary,
+    fontSize: 12,
+    padding: '6px 0'
+  } as CSSProperties,
+  row: {
+    position: 'relative',
+    borderBottom: `1px solid ${color.stroke}`,
+    borderRadius: 4,
+    cursor: 'default'
+  } as CSSProperties,
+  rowHead: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: '9px 10px 9px 8px',
+    cursor: 'pointer',
+    outline: 'none'
+  } as CSSProperties,
+  rowBody: { flex: '1 1 auto', minWidth: 0 } as CSSProperties,
+  title: {
+    color: color.primary,
+    fontWeight: 500,
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
+    wordBreak: 'break-word'
+  } as CSSProperties,
+  cardId: { fontSize: 11, color: color.quaternary, fontWeight: 400, whiteSpace: 'nowrap' } as CSSProperties,
+  meta: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '2px 8px',
+    fontSize: 12,
+    color: color.tertiary,
+    marginTop: 2
+  } as CSSProperties,
+  tag: {
+    fontSize: 11,
+    fontWeight: 600,
+    color: color.secondary,
+    border: `1px solid ${color.stroke}`,
+    borderRadius: 4,
+    padding: '0 5px',
+    lineHeight: '16px'
+  } as CSSProperties,
+  line: { color: color.secondary, marginTop: 3, whiteSpace: 'normal', overflowWrap: 'anywhere' } as CSSProperties,
+  chevron: (deg: number): CSSProperties => ({
+    flex: '0 0 auto',
+    marginTop: 2,
+    color: color.tertiary,
+    transform: `rotate(${deg}deg)`,
+    transition: 'transform 120ms ease'
+  }),
+  expanded: (narrow: boolean): CSSProperties => ({
+    display: 'flex',
+    flexDirection: narrow ? 'column' : 'row',
+    gap: narrow ? 12 : 16,
+    padding: narrow ? '0 10px 12px 10px' : '0 12px 14px 30px'
+  }),
+  col: { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 } as CSSProperties,
+  recPanel: (narrow: boolean): CSSProperties => ({
+    flex: narrow ? '0 0 auto' : '0 0 260px',
+    background: color.panel,
+    borderRadius: 6,
+    padding: 12,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8
+  }),
+  recHead: { fontSize: 12, fontWeight: 600, color: color.secondary } as CSSProperties,
+  actions: { display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' } as CSSProperties,
+  text: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: color.secondary } as CSSProperties,
+  code: {
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+    fontFamily: 'var(--font-mono, ui-monospace, monospace)',
+    fontSize: 12,
+    background: color.panel,
+    borderRadius: 4,
+    padding: '6px 8px',
+    margin: 0,
+    color: color.primary
+  } as CSSProperties,
+  helper: { fontSize: 11, color: color.tertiary } as CSSProperties,
+  textarea: { width: '100%', minHeight: 64, resize: 'vertical', boxSizing: 'border-box' } as CSSProperties,
+  link: {
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    margin: 0,
+    font: 'inherit',
+    color: color.accent,
+    cursor: 'pointer',
+    textAlign: 'left'
+  } as CSSProperties,
+  dotRed: {
+    display: 'inline-block',
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    background: color.failure,
+    flex: '0 0 auto'
+  } as CSSProperties,
+  dotUnread: {
+    display: 'inline-block',
+    width: 7,
+    height: 7,
+    borderRadius: 999,
+    background: color.accent,
+    flex: '0 0 auto',
+    marginTop: 6
+  } as CSSProperties,
+  pending: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    fontSize: 12,
+    color: color.secondary,
+    marginTop: 4
+  } as CSSProperties,
+  footer: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '4px 14px',
+    fontSize: 11,
+    color: color.tertiary,
+    paddingTop: 10,
+    borderTop: `1px solid ${color.stroke}`
+  } as CSSProperties,
+  empty: { padding: '14px 10px', color: color.secondary } as CSSProperties
+}

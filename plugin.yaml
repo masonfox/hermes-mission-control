@@ -1,0 +1,17 @@
+name: hermes-mission-control
+label: Mission Control
+version: 0.1.0
+description: >
+  Mission Control for Hermes: one page that answers "what needs me, and is everything else moving?"
+  across the default, ops, dev and librarian bots. Needs you (cards blocked on you, reviews, approvals,
+  failed jobs at the failure threshold), In flight (one row per bot with cron health), and Reports (the
+  native Inbox, continued as a conversation). Read-only aggregation; no model calls.
+author: Mason Fox
+license: MIT
+homepage: https://github.com/masonfox/hermes-mission-control
+requires_hermes: ">=0.22.0"
+tags: [desktop, dashboard, kanban, cron, inbox]
+# UI plugin: desktop/plugin.js (opt-in) plus the backend router mounted at /api/plugins/hermes-mission-control/
+# once the plugin is listed in plugins.enabled. register() intentionally registers no tools or hooks.
+provides_tools: []
+provides_hooks: []
