@@ -10,7 +10,7 @@
 //   last visit or no card finished since then (nothing is invented).
 // - Broken but not on Mason: one quiet failure names the job as "<profile> <job name>" with "once" / "twice" /
 //   "<n> times" (round-2 wording "has failed twice"); several give "Nothing needs you, but 3 jobs have failed."
-// - Offline source: any gap (board, a profile's job state, a profile's gateway) replaces the opening with
+// - Offline source: any gap (board, a profile's job state, a profile's gateway, saved state) replaces the opening with
 //   "Can't reach <sources>; <n> things need you." or, at zero, "Can't reach <sources>, so this may not be
 //   everything." It never says "Nothing needs you" while a source is down.
 import type { NeedsYouItem, QuietNote } from './classify.ts'
@@ -20,8 +20,13 @@ import type { Translate } from './translate.ts'
 import { enT } from './translate.ts'
 import type { RecentDone } from './types.ts'
 
-/** A data source the page could not read. The saved-state file is labeled separately and is not a gap here. */
-export type SourceGap = { kind: 'board' } | { kind: 'jobs'; profile: string } | { kind: 'gateway'; profile: string }
+/** A data source the page could not read. An unreadable saved-state file is one too: its snoozes decide which
+ * items count as waiting. */
+export type SourceGap =
+  | { kind: 'board' }
+  | { kind: 'jobs'; profile: string }
+  | { kind: 'gateway'; profile: string }
+  | { kind: 'state' }
 
 /** "librarian" -> "Librarian". */
 export function botDisplayName(bot: string): string {
@@ -31,6 +36,7 @@ export function botDisplayName(bot: string): string {
 export function sourceName(gap: SourceGap, t: Translate = enT): string {
   if (gap.kind === 'board') return t('sources.board')
   if (gap.kind === 'jobs') return t('sources.jobState', gap.profile)
+  if (gap.kind === 'state') return t('sources.savedState')
   return t('sources.gateway', gap.profile)
 }
 

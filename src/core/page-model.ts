@@ -269,8 +269,11 @@ export function buildPage(input: PageInput): PageModel {
     state: { snoozes: state.snoozes, archived: state.archived }
   })
 
-  // Gaps: the board, each profile's job state, each profile's gateway.
+  // Gaps: the board, each profile's job state, each profile's gateway, and an unreadable saved state (classified
+  // with no snoozes, so a snoozed item counts as waiting).
+  const stateOk = input.state === null || (input.state.ok && input.state.response.ok)
   const gaps: SourceGap[] = []
+  if (!stateOk) gaps.push({ kind: 'state' })
   if (input.summary !== null && !kanbanOk) gaps.push({ kind: 'board' })
   for (const c of summary?.cron ?? []) if (c.state === 'unreadable') gaps.push({ kind: 'jobs', profile: c.profile })
   for (const p of profiles) if (!p.ok) gaps.push({ kind: 'gateway', profile: p.profile })
@@ -373,8 +376,6 @@ export function buildPage(input: PageInput): PageModel {
   const reports = classified.reports.map(r => reportVM(r, false, now, tz, t)).filter(reportOk)
   const archived = classified.archivedReports.map(r => reportVM(r, true, now, tz, t)).filter(reportOk)
 
-  const stateOk = input.state === null || (input.state.ok && input.state.response.ok)
-
   return {
     loading,
     headline: head,
@@ -382,12 +383,12 @@ export function buildPage(input: PageInput): PageModel {
     needsYou,
     needsYouEmpty: !loading && classified.needsYou.length === 0,
     needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],
-    // Board-scoped counts; when any other source (a profile's job state or gateway) is missing they are labeled
-    // as not complete, never presented as the whole picture.
+    // Board-scoped counts; when any other source (a profile's job state or gateway, the saved state) is missing
+    // or the saved state is still pending they are labeled as not complete, never presented as the whole picture.
     totals: kanbanOk
       ? [
           totalsLine({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t),
-          ...(gaps.length > 0 ? [t('gaps.notComplete')] : [])
+          ...(gaps.length > 0 || input.state === null ? [t('gaps.notComplete')] : [])
         ].join(' · ')
       : null,
     inFlightGap: boardGap,

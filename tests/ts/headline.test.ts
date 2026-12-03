@@ -206,3 +206,28 @@ test('a partial first load shows no headline, no badge and no calm empty state u
   assert.match(done.headline, /^Nothing needs you/)
   assert.equal(done.needsYouEmpty, true)
 })
+
+test('unreadable or pending saved state qualifies the totals, and unreadable state is a headline gap', () => {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value
+  assert.ok(summary !== null)
+  const empty = { ...summary, kanban: { ...summary.kanban, cards: [] }, cron: [] }
+  const base = { now: NOW, tz: TZ, lastVisitAt: null, filter: { bot: null, query: '' } }
+  const gateway = { at: NOW, profiles: [] }
+  const src = { ok: true as const, summary: empty, at: NOW }
+  const stateOf = (ok: boolean) => ({
+    ok,
+    response: {
+      ok,
+      label: ok ? null : 'saved state unreadable',
+      state: { version: 1, snoozes: [], archived: [], last_visit_at: null }
+    }
+  })
+  const healthy = buildPage({ ...base, summary: src, state: stateOf(true), gateway })
+  assert.doesNotMatch(healthy.totals ?? '', /Counts may be incomplete/)
+  const failed = buildPage({ ...base, summary: src, state: stateOf(false), gateway })
+  assert.match(failed.totals ?? '', /Counts may be incomplete\.$/)
+  assert.doesNotMatch(failed.headline, /^Nothing needs you/)
+  assert.match(failed.headline, /saved state/)
+  const pending = buildPage({ ...base, summary: src, state: null, gateway })
+  assert.match(pending.totals ?? '', /Counts may be incomplete\.$/)
+})
