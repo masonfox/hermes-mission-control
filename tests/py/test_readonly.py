@@ -1,0 +1,218 @@
+"""Read-only proof (task 4.4, build check 7.3, carry-in a: ``docs/research/kanban-readonly-probe.md``).
+
+The read paths (``reads.build_summary`` / ``reads.read_state``, which ``GET /summary`` and ``GET /state`` return
+as is) run against a 0444 database and 0444 job files, against a database with a live writer (WAL files
+present) and an idle one (no WAL files), through the ``query_only`` fallback, and through ``immutable=1``.
+In every case the main database file's hash and mtime are unchanged and the only files that may appear are
+SQLite's own ``-wal``/``-shm`` side files, with an empty ``-wal`` (a reader never writes a frame). Observed on
+Windows (SQLite 3.53): ``mode=ro`` opens the idle 0444 database and still creates both side files when the
+directory is writable; ``immutable=1`` creates none.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import sqlite3
+import stat
+import sys
+
+import pytest
+
+from mc_fixtures import NOW, load
+
+reads = load("reads")
+kr = load("kanban_read")
+SIDE_FILES = {"kanban.db-wal", "kanban.db-shm"}
+# open mode -> new files a reader may leave behind (WAL absent at the start)
+ALLOWED_NEW = {"ro": SIDE_FILES, "query_only": SIDE_FILES, "immutable": set()}
+
+
+def _assert_new_files(root, before, after, mode):
+    new = set(after) - set(before)
+    print(f"  new files ({mode}): {sorted(new)}")
+    assert new <= ALLOWED_NEW[mode], f"unexpected new files for {mode}: {new}"
+    if "kanban.db-wal" in new:
+        assert os.path.getsize(root / "kanban.db-wal") == 0, "a reader wrote WAL frames"
+
+
+def _snapshot(root):
+    out = {}
+    for dirpath, _dirs, files in os.walk(root):
+        for name in files:
+            path = os.path.join(dirpath, name)
+            with open(path, "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+            out[os.path.relpath(path, root).replace(os.sep, "/")] = (digest, os.stat(path).st_mtime_ns)
+    return out
+
+
+def _sha(path):
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def _no_side_files(root):
+    for name in SIDE_FILES:
+        if (root / name).exists():
+            os.remove(root / name)
+
+
+def _read_only(paths):
+    for path in paths:
+        os.chmod(path, stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH)  # 0444 (read-only attribute on Windows)
+
+
+def _writable(paths):
+    for path in paths:
+        if os.path.exists(path):
+            os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
+
+
+@pytest.fixture
+def frozen(hermes_root):
+    """0444 database, job files and state file (the 7.3 setup); restored for tmp cleanup."""
+    _no_side_files(hermes_root)
+    state = hermes_root / "plugin-data" / "hermes-mission-control" / "state.json"
+    state.parent.mkdir(parents=True)
+    state.write_text('{"version": 1, "snoozes": [], "archived": ["report:default:x"], "last_visit_at": null}',
+                     encoding="utf-8")
+    files = [hermes_root / "kanban.db", state, *hermes_root.rglob("jobs.json")]
+    _read_only(files)
+    yield hermes_root
+    _writable(files)
+
+
+def test_read_paths_change_nothing_on_a_0444_board_and_job_files(frozen):
+    before = _snapshot(frozen)
+    summary = reads.build_summary(NOW)
+    state = reads.read_state()
+    after = _snapshot(frozen)
+    mode = summary["kanban"]["open_mode"]
+    print(f"open_mode on 0444 idle board ({sys.platform}): {mode}")
+    assert summary["kanban"]["ok"] is True and summary["kanban"]["totals"]["blocked_person"] == 4
+    assert [p["state"] for p in summary["cron"]] == ["ok", "no_jobs", "ok", "ok"]
+    assert state["ok"] is True and state["state"]["archived"] == ["report:default:x"]
+    for name, fingerprint in before.items():
+        assert after[name] == fingerprint, f"{name} changed"
+    _assert_new_files(frozen, before, after, mode)
+
+
+def test_wal_present_with_a_live_writer(hermes_root):
+    """WAL files present: a writer holds the database open with an uncheckpointed commit in ``-wal``."""
+    db = hermes_root / "kanban.db"
+    writer = sqlite3.connect(db)
+    try:
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at, started_at) "
+                       "VALUES ('t_feed0001', 'Live writer card', 'dev', 'running', ?, ?)", (NOW - 60, NOW - 60))
+        writer.commit()
+        assert (hermes_root / "kanban.db-wal").exists() and (hermes_root / "kanban.db-shm").exists()
+        main_before = (_sha(db), os.stat(db).st_mtime_ns)
+        wal_before = _sha(hermes_root / "kanban.db-wal")
+        summary = reads.build_summary(NOW)
+        kanban = summary["kanban"]
+        print(f"open_mode with WAL present ({sys.platform}): {kanban['open_mode']}")
+        assert kanban["ok"] is True and kanban["open_mode"] in ("ro", "query_only")
+        assert kanban["totals"]["running"] == 2  # the committed row still in -wal is seen
+        assert kanban["bots"]["dev"]["active"][0]["id"] == "t_feed0001"
+        assert (_sha(db), os.stat(db).st_mtime_ns) == main_before
+        assert _sha(hermes_root / "kanban.db-wal") == wal_before
+    finally:
+        writer.close()
+
+
+def test_wal_absent_idle_board(hermes_root):
+    """WAL files absent: the idle state after a checkpoint and last close (where macOS refuses ``mode=ro``)."""
+    db = hermes_root / "kanban.db"
+    _no_side_files(hermes_root)
+    with open(db, "rb") as handle:
+        header = handle.read(20)
+    assert header[18:20] == b"\x02\x02"  # file format bytes 2/2: still a WAL database
+    before = _snapshot(hermes_root)
+    summary = reads.build_summary(NOW)
+    mode = summary["kanban"]["open_mode"]
+    print(f"open_mode with WAL absent ({sys.platform}): {mode}")
+    assert summary["kanban"]["ok"] is True and summary["kanban"]["totals"]["done"] == 2
+    after = _snapshot(hermes_root)
+    assert after["kanban.db"] == before["kanban.db"]
+    _assert_new_files(hermes_root, before, after, mode)
+
+
+def _macos_refusal(uri):
+    raise sqlite3.OperationalError("unable to open database file")
+
+
+def test_query_only_fallback_refuses_writes(hermes_root, monkeypatch):
+    """Simulate macOS: ``mode=ro`` refuses an idle WAL database; the fallback is a ``query_only`` connection."""
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    db = hermes_root / "kanban.db"
+    _no_side_files(hermes_root)
+    main_before = (_sha(db), os.stat(db).st_mtime_ns)
+    summary = reads.build_summary(NOW)
+    assert summary["kanban"]["ok"] is True and summary["kanban"]["open_mode"] == "query_only"
+    assert summary["kanban"]["totals"]["blocked_person"] == 4
+    conn, mode = kr.open_readonly(db)
+    try:
+        assert mode == "query_only"
+        for statement in ("INSERT INTO tasks (id, title, status, created_at) VALUES ('t_x', 'x', 'todo', 1)",
+                          "UPDATE tasks SET status = 'done'", "DELETE FROM task_events",
+                          "CREATE TABLE evil (a)", "DROP TABLE tasks"):
+            with pytest.raises(sqlite3.OperationalError, match="readonly"):
+                conn.execute(statement)
+    finally:
+        conn.close()
+    assert (_sha(db), os.stat(db).st_mtime_ns) == main_before
+    assert set(os.listdir(hermes_root)) - {"kanban.db", "cron", "profiles"} <= SIDE_FILES
+
+
+def test_other_ro_errors_are_a_gap_not_a_fallback(hermes_root, monkeypatch):
+    def broken(uri):
+        raise sqlite3.OperationalError("database disk image is malformed")
+
+    def must_not_run(path):
+        raise AssertionError("fallback used for a non-open error")
+
+    monkeypatch.setattr(kr, "_open_ro", broken)
+    monkeypatch.setattr(kr, "_open_query_only", must_not_run)
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is False and "malformed" in kanban["error"]
+
+
+def test_immutable_only_when_no_wal_file(hermes_root, monkeypatch):
+    """Both earlier attempts fail (read-only directory): ``immutable=1`` when no ``-wal`` exists, else a gap."""
+    def refuse(path):
+        raise sqlite3.OperationalError("attempt to write a readonly database")
+
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    monkeypatch.setattr(kr, "_open_query_only", refuse)
+    _no_side_files(hermes_root)
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is True and kanban["open_mode"] == "immutable" and kanban["totals"]["review"] == 1
+    (hermes_root / "kanban.db-wal").write_bytes(b"")
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is False and kanban["open_mode"] is None and "WAL" in kanban["error"]
+    assert kanban["cards"] == [] and kanban["totals"]["blocked_person"] == 0  # never fabricated
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX directory permissions")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root ignores permissions")
+def test_read_only_directory_real_permissions(hermes_root, monkeypatch):
+    """0444 file in a 0555 directory with no WAL files (the third macOS row), ``mode=ro`` refused as on macOS."""
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    _no_side_files(hermes_root)
+    db = hermes_root / "kanban.db"
+    before = _snapshot(hermes_root)
+    os.chmod(db, 0o444)
+    os.chmod(hermes_root, 0o555)
+    try:
+        kanban = reads.build_summary(NOW)["kanban"]
+    finally:
+        os.chmod(hermes_root, 0o755)
+        os.chmod(db, 0o644)
+    print(f"open_mode in a read-only directory ({sys.platform}): {kanban['open_mode']}")
+    assert kanban["ok"] is True and kanban["open_mode"] in ("query_only", "immutable")
+    assert kanban["totals"]["blocked_person"] == 4
+    after = _snapshot(hermes_root)
+    assert after["kanban.db"][0] == before["kanban.db"][0]
+    assert set(after) == set(before)  # nothing could be created in a 0555 directory

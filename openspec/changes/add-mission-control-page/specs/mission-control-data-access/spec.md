@@ -35,11 +35,19 @@ The state file SHALL be written only by the backend's state route, one allow-lis
 - **THEN** the page renders with no snoozes or archives, labels "saved state unreadable", and a later write replaces it with valid content
 
 ### Requirement: Read paths cannot write
-Every read path SHALL open the kanban database through a read-only connection (SQLite `mode=ro`), SHALL read job-state files without locking or rewriting them, and SHALL use only list, get, or snapshot-resume gateway calls. A read request MUST NOT modify any file, row, session, or read state (the plugin's state file is written only by the allow-listed state route, never by a read).
+Read paths SHALL open the kanban database read-only: SQLite `mode=ro`; if that cannot open the file, a normal connection with `query_only` on; if that fails too, `immutable` only when no WAL file exists; else a labeled gap. They SHALL read job files without locking or rewriting them and use only list, get, or snapshot-resume gateway calls. A read MUST NOT change any database content, file, row, session, or read state.
 
 #### Scenario: Read-only filesystem
 - **WHEN** the backend read routes run against a database file and job-state files made read-only
-- **THEN** they return data and no file content, mtime, or hash changes
+- **THEN** they return data, the database and job-state files keep their content, mtime, and hash, and the only new files are SQLite's own WAL side files
+
+#### Scenario: Idle database without WAL files
+- **WHEN** the database was checkpointed and closed, so no WAL files exist, and `mode=ro` is refused (as on macOS)
+- **THEN** the read uses the `query_only` connection (or `immutable` in a read-only directory), returns the board, any write through that connection is refused, and the main database file is unchanged
+
+#### Scenario: Database with a live writer
+- **WHEN** a writer holds the database open with committed rows still in its WAL file
+- **THEN** the read connection sees those rows, `immutable` is never used, and the main database file is unchanged
 
 #### Scenario: Static guarantee
 - **WHEN** a GET route can reach a write call

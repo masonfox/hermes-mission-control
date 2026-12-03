@@ -31,19 +31,19 @@ Product code is not started. Apply happens only after the joint decision in `dec
 
 ## 4. Python backend, read paths
 
-- [ ] 4.1 `GET /summary`: stdlib `sqlite3` `mode=ro` queries on `<root>/kanban.db`; per-bot counts, active cards, recent done, Needs-you candidates with block event id and reason
-- [ ] 4.2 Cron health reader for each profile's `jobs.json` under the root home (tolerant, read-only, labeled gaps; no `jobs.json` is "no scheduled jobs"); run interval via `croniter`
-- [ ] 4.3 `GET /state`: read the state file, treat missing/invalid as empty and label it
-- [ ] 4.4 Read-only guarantee tests: 0444 database, hash/mtime unchanged, no new files; static check that no GET handler reaches a write call
-- [ ] 4.5 Fixtures built from sanitized live shapes (blocked needs_input, capability, untyped, dependency, transient, review, scheduled, todo with stale kind)
+- [x] 4.1 `GET /summary`: stdlib `sqlite3` `mode=ro` queries on `<root>/kanban.db`; per-bot counts, active cards, recent done, Needs-you candidates with block event id and reason
+- [x] 4.2 Cron health reader for each profile's `jobs.json` under the root home (tolerant, read-only, labeled gaps; no `jobs.json` is "no scheduled jobs"); run interval via `croniter`
+- [x] 4.3 `GET /state`: read the state file, treat missing/invalid as empty and label it
+- [x] 4.4 Read-only guarantee tests: 0444 database, hash/mtime unchanged, no new files; static check that no GET handler reaches a write call
+- [x] 4.5 Fixtures built from sanitized live shapes (blocked needs_input, capability, untyped, dependency, transient, review, scheduled, todo with stale kind)
 
 ## 5. Python backend, write paths (allow-list)
 
-- [ ] 5.1b `POST /cards/{id}/reply`: comment only via `hermes kanban comment` (no unblock); the reply and the decision are separate calls so a retry after a failed unblock does not repeat the comment (the answer route sends comment then unblock and treats an existing identical `DECISION:` comment as done); verify the comment author shown on the card
-- [ ] 5.1 `POST /cards/{id}/answer`: stale-event conflict check, `hermes kanban comment` with the `DECISION:` text, `hermes kanban unblock` once (idempotent)
-- [ ] 5.2 `POST /cards/{id}/review`: accept via `hermes kanban complete`; request changes via `hermes kanban comment` then `hermes kanban reopen-review` (the human path; `request-changes` is the reviewer-run verb and does not apply to a card sitting in review)
-- [ ] 5.3 `PUT /state`: one allow-listed operation per call (snooze, unsnooze, archive, unarchive, set last-visit), schema-validated, inter-process file lock (separate profile plugin hosts) + re-read + temp-file + fsync + `os.replace`; prune snoozes that expired and entries for cards that are done or gone so the size limit is never reached
-- [ ] 5.4 Test that unlisted mutating calls fail the suite; test interrupted-write and corrupt-file behavior
+- [x] 5.1b `POST /cards/{id}/reply`: comment only via `hermes kanban comment` (no unblock); the reply and the decision are separate calls so a retry after a failed unblock does not repeat the comment (the answer route sends comment then unblock and treats an existing identical `DECISION:` comment as done); verify the comment author shown on the card
+- [x] 5.1 `POST /cards/{id}/answer`: stale-event conflict check, `hermes kanban comment` with the `DECISION:` text, `hermes kanban unblock` once (idempotent)
+- [x] 5.2 `POST /cards/{id}/review`: accept via `hermes kanban complete`; request changes via `hermes kanban comment` then `hermes kanban reopen-review` (the human path; `request-changes` is the reviewer-run verb and does not apply to a card sitting in review)
+- [x] 5.3 `PUT /state`: one allow-listed operation per call (snooze, unsnooze, archive, unarchive, set last-visit), schema-validated, inter-process file lock (separate profile plugin hosts) + re-read + temp-file + fsync + `os.replace`; prune snoozes that expired and entries for cards that are done or gone so the size limit is never reached
+- [x] 5.4 Test that unlisted mutating calls fail the suite; test interrupted-write and corrupt-file behavior
 
 ## 6. Desktop/web half
 

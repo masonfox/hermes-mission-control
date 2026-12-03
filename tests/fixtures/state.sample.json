@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "label": null,
+  "state": {
+    "version": 1,
+    "snoozes": [
+      { "key": "card:t_3b3fb006", "until": 1796200000 },
+      { "key": "approval:ops:20261202_071500_c3d4:req_1", "until": 1796180000 },
+      { "key": "job:ops:e5f6a1b2c3d4", "until": 1796246400 }
+    ],
+    "archived": ["report:default:20261201_070000_abcd", "report:librarian:20261202_063000_ef01"],
+    "last_visit_at": 1796120000
+  }
+}
