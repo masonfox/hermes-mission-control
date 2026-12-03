@@ -134,6 +134,7 @@ test('expanded fallback item: one column with reply, Send & resume, Send note, S
   p.expand('t_7a9e0b11')
   const all = p.nodes().map(n => p.text(n))
   assert.ok(!all.some(t => /recommends$/.test(t)), 'fallback has a recommends panel')
+  assert.ok(all.includes('You can undo for 10 seconds.'), 'fallback lacks the undo note')
   for (const label of ['Send & resume', 'Send note', 'Open thread →']) assert.ok(p.button(label), label)
   assert.ok(p.nodes().some(n => n.type === 'Button' && /^Snooze/.test(p.text(n))))
 })

@@ -486,7 +486,19 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   )
 
   // Fallback item (no recommendation, no decision buttons): one column.
-  if (buttons.length === 0) return <TwoColumn left={left} right={null} />
+  if (buttons.length === 0) {
+    return (
+      <TwoColumn
+        left={
+          <>
+            {left}
+            <div style={s.helper}>{ctl.t('needsYou.undoNote')}</div>
+          </>
+        }
+        right={null}
+      />
+    )
+  }
 
   const right = (
     <RecommendsPanel
