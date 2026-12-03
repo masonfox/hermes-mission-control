@@ -69,14 +69,24 @@ function setup(ctx: PluginContext): void {
 
   // Badge while the page is closed: a slow background refresh that fills the same query cache the page reads.
   let busy = false
+  // Each source is published as soon as it is read, and only while the page is still closed and nothing newer (a
+  // page read or write) has replaced the cached value since this read started: a slow read never lands over newer
+  // foreground data.
+  async function publish<T>(key: readonly unknown[], load: () => Promise<T>): Promise<T> {
+    const before = queryClient.getQueryData<T>(key)
+    const value = await load()
+    if (!pageOpen && queryClient.getQueryData<T>(key) === before) queryClient.setQueryData(key, value)
+    return value
+  }
   const background = async () => {
     if (pageOpen || busy) return
     busy = true
     try {
-      const [summary, state, gateway] = await Promise.all([ds.loadSummary(), ds.loadState(), ds.loadGateway()])
-      queryClient.setQueryData(KEYS.summary, summary)
-      queryClient.setQueryData(KEYS.state, state)
-      queryClient.setQueryData(KEYS.gateway, gateway)
+      const [summary, state, gateway] = await Promise.all([
+        publish(KEYS.summary, ds.loadSummary),
+        publish(KEYS.state, ds.loadState),
+        publish(KEYS.gateway, ds.loadGateway)
+      ])
       const now = Math.floor(Date.now() / 1000)
       const m = buildPage({
         now,
