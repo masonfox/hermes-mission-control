@@ -24,8 +24,8 @@ import { EMPTY_STATE } from '../core/types.ts'
 import type { HostLike, RestLike, Route } from './host.ts'
 import { errorText, routeName } from './host.ts'
 
-/** The profiles the page covers. Used as the routes when the host cannot list any (older Desktop, the Webapp
- * without routing); a profile missing from a listed inventory is shown as unavailable. */
+/** The profiles the page covers. Used as the routes when the host has no route discovery (older Desktop, the
+ * Webapp without routing); a profile missing from a listed inventory, even an empty one, is shown as unavailable. */
 export const FALLBACK_PROFILES: readonly string[] = ['default', 'ops', 'dev', 'librarian']
 
 /** Profile routes are re-listed at most this often (`host.profileRoutes()` refreshes the profile list). */
@@ -78,8 +78,9 @@ export function createDataSource(opts: {
   const describe = new Map<string, Promise<boolean>>()
 
   async function listRoutes(): Promise<Route[]> {
-    if (clock() - routesAt < ROUTES_TTL_MS && routes.length > 0) return routes
-    let next: Route[] = []
+    if (clock() - routesAt < ROUTES_TTL_MS) return routes
+    // null = no route discovery on this host; [] = an authoritative empty inventory (every profile unavailable).
+    let next: Route[] | null = null
     if (typeof host.profileRoutes === 'function') {
       try {
         const got = await host.profileRoutes()
@@ -94,8 +95,7 @@ export function createDataSource(opts: {
         // No routing on this host: use the fallback names through requestProfile(name, ...).
       }
     }
-    if (next.length === 0) next = [...FALLBACK_PROFILES]
-    routes = next
+    routes = next ?? [...FALLBACK_PROFILES]
     routesAt = clock()
     return routes
   }

@@ -594,3 +594,27 @@ test('dropped session rows are a gap; a wholly dropped approval list stays unkno
   })
   assert.ok(!m.needsYou.some(i => i.bot === 'dev'))
 })
+
+test('an authoritative empty route inventory shows the four profiles unavailable; no discovery uses the fallback names', async () => {
+  const f = fakes()
+  f.host.profileRoutes = async () => {
+    f.calls.push({ kind: 'rpc', name: 'profileRoutes' })
+    return []
+  }
+  const ds = createDataSource({ host: f.host, rest: f.rest, clock: () => NOW_S * 1000 })
+  const gateway = await ds.loadGateway()
+  assert.deepEqual(gateway.profiles.map(p => [p.profile, p.ok, p.error]).sort(), [
+    ['default', false, 'no route'],
+    ['dev', false, 'no route'],
+    ['librarian', false, 'no route'],
+    ['ops', false, 'no route']
+  ])
+  assert.ok(!f.calls.some(c => c.name === 'inbox.list'))
+  await ds.loadGateway() // the empty inventory is cached like any other
+  assert.equal(f.calls.filter(c => c.name === 'profileRoutes').length, 1)
+
+  const legacy = fakes({ routes: false })
+  const old = await createDataSource({ host: legacy.host, rest: legacy.rest, clock: () => NOW_S * 1000 }).loadGateway()
+  assert.ok(old.profiles.every(p => p.ok))
+  assert.deepEqual(old.profiles.map(p => p.profile).sort(), ['default', 'dev', 'librarian', 'ops'])
+})
