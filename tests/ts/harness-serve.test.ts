@@ -1,21 +1,26 @@
 import assert from 'node:assert/strict'
+import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { request } from 'node:http'
-import { createServer } from 'node:net'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { guardStateResponse, guardSummary } from '../../src/core/guards.ts'
 
-function freePort(): Promise<number> {
+/** Starts the harness server on port 0 and resolves to the port it reports binding (no free-port race). */
+function startServer(): Promise<{ port: number; child: ChildProcess }> {
+  const child = spawn(process.execPath, ['scripts/harness/serve.mjs'], {
+    env: { ...process.env, PORT: '0' },
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
+  let out = ''
   return new Promise((ok, fail) => {
-    const s = createServer()
-    s.once('error', fail)
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address()
-      const port = typeof addr === 'object' && addr ? addr.port : 0
-      s.close(() => ok(port))
+    child.stdout.on('data', (d: Buffer) => {
+      out += d.toString()
+      const m = /harness: http:\/\/127\.0\.0\.1:(\d+)\//.exec(out)
+      if (m) ok({ port: Number(m[1]), child })
     })
+    child.once('exit', code => fail(new Error(`harness exited early (${code})`)))
   })
 }
 
@@ -31,18 +36,8 @@ function get(port: number, path: string): Promise<number> {
 }
 
 test('the harness server answers malformed URL encoding with 400 and keeps running', async () => {
-  const port = await freePort()
-  const child = spawn(process.execPath, ['scripts/harness/serve.mjs'], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ['ignore', 'pipe', 'pipe']
-  })
+  const { port, child } = await startServer()
   try {
-    await new Promise<void>((ok, fail) => {
-      child.stdout.on('data', (d: Buffer) => {
-        if (d.toString().includes('harness:')) ok()
-      })
-      child.once('exit', code => fail(new Error(`harness exited early (${code})`)))
-    })
     assert.equal(await get(port, '/%E0%A4%A'), 400)
     assert.equal(child.exitCode, null)
     assert.equal(await get(port, '/index.html'), 200)
@@ -111,18 +106,8 @@ test('live-fallback: t_4853ea09 has a null reason and the second card carries th
 })
 
 test('the harness server serves React from node_modules and the ask-block fixture (no CDN)', async () => {
-  const port = await freePort()
-  const child = spawn(process.execPath, ['scripts/harness/serve.mjs'], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ['ignore', 'pipe', 'pipe']
-  })
+  const { port, child } = await startServer()
   try {
-    await new Promise<void>((ok, fail) => {
-      child.stdout.on('data', (d: Buffer) => {
-        if (d.toString().includes('harness:')) ok()
-      })
-      child.once('exit', code => fail(new Error(`harness exited early (${code})`)))
-    })
     for (const path of ['/vendor/react.js', '/vendor/jsx-runtime.js', '/vendor/react-dom-client.js'])
       assert.equal(await get(port, path), 200, path)
     assert.equal(await get(port, '/fixtures/ask-block/t_4853ea09.reason.txt'), 200)

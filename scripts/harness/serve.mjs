@@ -1,4 +1,5 @@
-// Zero-network static server for the render harness: http://127.0.0.1:4317/
+// Zero-network static server for the render harness: http://127.0.0.1:4317/ (PORT=0 binds a free port; the first
+// stdout line, "Mission Control harness: http://127.0.0.1:<port>/", names the port actually bound).
 // Serves scripts/harness/* at the root (including React as ES modules from scripts/harness/vendor/, built by
 // build-vendor.mjs, so no CDN is needed), the real bundle at /desktop/plugin.js (run `npm run build` first), and the
 // ask-block fixtures under /fixtures/ask-block/ (read by the live-fallback scenario).
@@ -54,7 +55,9 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Mission Control harness: http://127.0.0.1:${PORT}/`)
+  const addr = server.address()
+  const port = typeof addr === 'object' && addr ? addr.port : PORT
+  console.log(`Mission Control harness: http://127.0.0.1:${port}/`)
   console.log('  ?scenario=busy|healthy|degraded|frame1|frame3|live-fallback  ?theme=dark|light|skin  ?w=desktop|phone')
   console.log('  ?open=<card id>  expands that item;  ?keys=j,j,Enter  replays key presses after load')
 })

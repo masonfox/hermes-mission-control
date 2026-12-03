@@ -87,18 +87,21 @@ export function freePort() {
   })
 }
 
-/** Starts scripts/harness/serve.mjs on a free port. Resolves to { origin, stop }. */
+/** Starts scripts/harness/serve.mjs on port 0 and reads the port it bound from its first stdout line, so no other
+ * process can take the port between choosing and binding it. Resolves to { origin, stop }. */
 export async function startHarness() {
   const { spawn } = await import('node:child_process')
-  const port = await freePort()
   const child = spawn(process.execPath, [join(ROOT, 'scripts', 'harness', 'serve.mjs')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit']
   })
-  await new Promise((ok, fail) => {
+  let out = ''
+  const port = await new Promise((ok, fail) => {
     child.stdout.on('data', d => {
-      if (d.toString().includes('harness:')) ok()
+      out += d.toString()
+      const m = /harness: http:\/\/127\.0\.0\.1:(\d+)\//.exec(out)
+      if (m) ok(Number(m[1]))
     })
     child.once('exit', code => fail(new Error(`harness exited early (${code})`)))
   })
