@@ -101,11 +101,12 @@ export interface NoteGating {
   note: string | null
 }
 
-/** Fix 4: "Approve with note" and Send need non-whitespace text; the UI says why while disabled. */
+/** Fix 4: "Approve with note" and Send need non-whitespace text; the UI says why while disabled ("Type a reply to
+ * enable"). `showSend` is used by the report reply box only; Needs-you send buttons are always shown (sendButtons). */
 export function noteGating(text: string, t: Translate = enT): NoteGating {
   const note = text.trim()
   const has = note !== ''
-  return { approveWithNote: has, helper: has ? null : t('needsYou.noteHelper'), showSend: has, note: has ? note : null }
+  return { approveWithNote: has, helper: has ? null : t('needsYou.replyHelper'), showSend: has, note: has ? note : null }
 }
 
 export interface RowTreatment {
@@ -157,4 +158,119 @@ export function matchesQuery(fields: readonly (string | null | undefined)[], que
   const q = query.trim().toLowerCase()
   if (q === '') return true
   return fields.some(f => typeof f === 'string' && f.toLowerCase().includes(q))
+}
+
+// ── Resume actions (needs-you-queue "Send & resume", "Send note", "Resume without reply"; design D1, D3) ──
+
+/** The three card writes a blocked card offers besides its decision buttons. */
+export type ResumeKind = 'resume' | 'note' | 'resume-only'
+
+/** The status a resume is expected to leave the card in: todo while a parent is still open, else ready. */
+export function predictedStatus(openParents: number): 'ready' | 'todo' {
+  return openParents > 0 ? 'todo' : 'ready'
+}
+
+/**
+ * The held message, naming the resulting status: "Sent · librarian will resume", "Sent · back to todo, waits on
+ * 1 card", "Sent · stays blocked", "Resumed · librarian will pick it up". `bot` is the raw profile name.
+ */
+export function resumeStatusText(kind: ResumeKind, bot: string, openParents: number, t: Translate = enT): string {
+  if (kind === 'note') return t('needsYou.heldNote')
+  if (kind === 'resume-only') {
+    return openParents > 0 ? t('needsYou.heldResumedTodo', openParents) : t('needsYou.heldResumedReady', bot)
+  }
+  return openParents > 0 ? t('needsYou.heldSentTodo', openParents) : t('needsYou.heldSentReady', bot)
+}
+
+/**
+ * After a resume was sent: the message stating the actual status when it differs from the prediction, else null.
+ * A todo the page did not predict has an unknown number of open parents, so it is not counted.
+ */
+export function resumeCorrectionText(
+  predictedOpenParents: number,
+  actualStatus: string | null | undefined,
+  bot: string,
+  t: Translate = enT
+): string | null {
+  if (typeof actualStatus !== 'string' || actualStatus === '') return null
+  if (actualStatus === predictedStatus(predictedOpenParents)) return null
+  if (actualStatus === 'todo') return t('needsYou.actualTodo')
+  if (actualStatus === 'ready') return t('needsYou.actualReady', bot)
+  return t('needsYou.actualOther', actualStatus)
+}
+
+/** The item kinds the row actions are decided from (a structural subset of classify's NeedsYouItem). */
+export type RowItem =
+  | { kind: 'decision'; ask: AskBlock; card: { status: string } }
+  | { kind: 'review'; recommendation: ReviewRecommendation | null; card: { status: string } }
+  | { kind: 'approval' }
+  | { kind: 'clarify' }
+  | { kind: 'failed' }
+
+/**
+ * The main action a collapsed row offers, right-aligned, behaving exactly like the same control in the expanded
+ * item: the recommended decision or review button (held 10 s), "Reply" (expands and focuses the reply box) when a
+ * decision has no recommended button, Allow and Deny for an approval, and Open thread otherwise.
+ */
+export type RowMainAction =
+  | { kind: 'decide'; button: DecisionButton }
+  | { kind: 'review'; button: ReviewButton }
+  | { kind: 'reply'; label: string }
+  | { kind: 'approval'; allow: string; deny: string }
+  | { kind: 'open-thread'; label: string }
+
+export function rowMainAction(item: RowItem, t: Translate = enT): RowMainAction {
+  switch (item.kind) {
+    case 'decision': {
+      const b = recommendedDecision(item.ask, t)
+      return b === null ? { kind: 'reply', label: t('actions.reply') } : { kind: 'decide', button: b }
+    }
+    case 'review': {
+      const b = reviewButtons(item.recommendation, t).find(x => x.recommended)
+      return b === undefined ? { kind: 'reply', label: t('actions.reply') } : { kind: 'review', button: b }
+    }
+    case 'approval':
+      return { kind: 'approval', allow: t('actions.allow'), deny: t('actions.deny') }
+    default:
+      return { kind: 'open-thread', label: t('actions.openThread') }
+  }
+}
+
+export interface RowMenuEntry {
+  id: 'resume-only'
+  label: string
+}
+
+/** The ⋯ menu: "Resume without reply" on a blocked card only; nothing (no ⋯ at all) for every other item. */
+export function rowMenu(item: RowItem, t: Translate = enT): RowMenuEntry[] {
+  if (item.kind === 'decision' && item.card.status === 'blocked') {
+    return [{ id: 'resume-only', label: t('actions.resumeWithoutReply') }]
+  }
+  return []
+}
+
+/** True for a blocked card, which gets Send & resume and Send note under its reply box. */
+export function isBlockedCard(item: RowItem): boolean {
+  return item.kind === 'decision' && item.card.status === 'blocked'
+}
+
+export interface SendButtons {
+  resume: { label: string; variant: ButtonTone; disabled: boolean }
+  note: { label: string; variant: ButtonTone; disabled: boolean }
+  /** "Type a reply to enable" while the box is empty, else null. */
+  helper: string | null
+}
+
+/**
+ * Send & resume and Send note are always shown on a blocked card and disabled until the box has non-whitespace
+ * text. On a fallback card (no decision buttons) Send & resume is the filled primary action; on a card with
+ * decision buttons both are outlined so the recommended option stays the only filled action.
+ */
+export function sendButtons(text: string, hasButtons: boolean, t: Translate = enT): SendButtons {
+  const empty = text.trim() === ''
+  return {
+    resume: { label: t('actions.sendResume'), variant: hasButtons ? 'outline' : 'default', disabled: empty },
+    note: { label: t('actions.sendNote'), variant: 'outline', disabled: empty },
+    helper: empty ? t('needsYou.replyHelper') : null
+  }
 }

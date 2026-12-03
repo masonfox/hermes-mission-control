@@ -25,7 +25,7 @@
 ## 3. Core: actions, view-model and chips
 
 - [x] 3.1 Add `resumeCard(cardId, {event_id, text?})` to `src/data/actions.ts` and to the allow-list enumeration in `tests/ts/data-allowlist.test.ts`. Verify: the test "no write outside the allow-list" passes and fails if `resumeCard` is removed from the list.
-- [ ] 3.2 Add the held-message text to `src/core/view-model.ts`, verified by unit tests for each case:
+- [x] 3.2 Add the held-message text to `src/core/view-model.ts`, verified by unit tests for each case:
   - `resumeStatusText(kind, bot, openParents)`: will resume, back to todo with N, stays blocked, will pick it up
   - the post-send correction text when the returned status differs
   - `rowMainAction(item)`: Decision buttons, Reply, Accept/Request changes, Allow/Deny, Open thread

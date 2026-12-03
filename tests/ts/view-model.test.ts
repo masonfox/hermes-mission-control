@@ -16,10 +16,16 @@ import {
   hasApproveWithNote,
   navLabel,
   noteGating,
+  predictedStatus,
   ROW_TOKENS,
   replyBoxInitialState,
+  resumeCorrectionText,
+  resumeStatusText,
   reviewButtons,
-  rowTreatment
+  rowMainAction,
+  rowMenu,
+  rowTreatment,
+  sendButtons
 } from '../../src/core/view-model.ts'
 import { readJson, report, waiting } from './helpers.ts'
 
@@ -185,7 +191,7 @@ test('mockup fix 4: Approve with note gated on typed text with helper text', () 
   for (const empty of ['', '   ', '\n\t ']) {
     const g = noteGating(empty)
     assert.equal(g.approveWithNote, false)
-    assert.equal(g.helper, 'Type a note to enable')
+    assert.equal(g.helper, 'Type a reply to enable')
     assert.equal(g.showSend, false)
     assert.equal(g.note, null)
   }
@@ -261,4 +267,75 @@ test('mockup fix 6: one 12-hour time format everywhere', () => {
 test('nav label carries the count only when > 0', () => {
   assert.equal(navLabel(0), 'Mission Control')
   assert.equal(navLabel(3), 'Mission Control · 3')
+})
+
+// ── Resume actions (revise-mission-control-ui task 3.2) ──
+
+test('resumeStatusText: the held message names the resulting status', () => {
+  assert.equal(resumeStatusText('resume', 'librarian', 0), 'Sent · librarian will resume')
+  assert.equal(resumeStatusText('resume', 'librarian', 1), 'Sent · back to todo, waits on 1 card')
+  assert.equal(resumeStatusText('resume', 'librarian', 2), 'Sent · back to todo, waits on 2 cards')
+  assert.equal(resumeStatusText('note', 'librarian', 3), 'Sent · stays blocked')
+  assert.equal(resumeStatusText('resume-only', 'librarian', 0), 'Resumed · librarian will pick it up')
+  assert.equal(resumeStatusText('resume-only', 'ops', 1), 'Resumed · back to todo, waits on 1 card')
+  assert.equal(predictedStatus(0), 'ready')
+  assert.equal(predictedStatus(2), 'todo')
+})
+
+test('resumeCorrectionText: only when the returned status differs from the prediction', () => {
+  assert.equal(resumeCorrectionText(0, 'ready', 'librarian'), null)
+  assert.equal(resumeCorrectionText(1, 'todo', 'librarian'), null)
+  assert.equal(resumeCorrectionText(0, undefined, 'librarian'), null)
+  assert.match(resumeCorrectionText(0, 'todo', 'librarian') ?? '', /back to todo/)
+  assert.equal(resumeCorrectionText(1, 'ready', 'librarian'), 'Resumed · librarian will pick it up')
+  assert.equal(resumeCorrectionText(0, 'running', 'librarian'), 'Sent · the card is now running')
+})
+
+const blocked = { status: 'blocked' }
+const either = parseAskBlock('ASK: Merge?\nOPTIONS: keep-both=Keep both | merge=Merge editions\nRECOMMEND: keep-both')
+const noRec = parseAskBlock('ASK: Merge?\nOPTIONS: keep-both=Keep both | merge=Merge editions')
+const fallback = parseAskBlock('Upload failed with invalid_format.')
+
+test('rowMainAction: decision button, Reply, Accept/Request changes, Allow/Deny, Open thread', () => {
+  const d = rowMainAction({ kind: 'decision', ask: either, card: blocked })
+  assert.equal(d.kind, 'decide')
+  assert.equal(d.kind === 'decide' ? d.button.label : '', 'Keep both')
+  assert.deepEqual(rowMainAction({ kind: 'decision', ask: fallback, card: blocked }), { kind: 'reply', label: 'Reply' })
+  assert.deepEqual(rowMainAction({ kind: 'decision', ask: noRec, card: blocked }), { kind: 'reply', label: 'Reply' })
+  const yes = rowMainAction({ kind: 'decision', ask: parseAskBlock('ASK: Ship it?\nRECOMMEND: yes'), card: blocked })
+  assert.equal(yes.kind === 'decide' ? yes.button.label : '', 'Approve')
+  const acc = rowMainAction({ kind: 'review', recommendation: 'accept', card: { status: 'review' } })
+  assert.equal(acc.kind === 'review' ? acc.button.label : '', 'Accept')
+  const chg = rowMainAction({ kind: 'review', recommendation: 'changes', card: { status: 'review' } })
+  assert.equal(chg.kind === 'review' ? chg.button.label : '', 'Request changes')
+  assert.deepEqual(rowMainAction({ kind: 'approval' }), { kind: 'approval', allow: 'Allow', deny: 'Deny' })
+  assert.deepEqual(rowMainAction({ kind: 'failed' }), { kind: 'open-thread', label: 'Open thread →' })
+  assert.deepEqual(rowMainAction({ kind: 'clarify' }), { kind: 'open-thread', label: 'Open thread →' })
+})
+
+test('rowMenu: Resume without reply on blocked cards only', () => {
+  assert.deepEqual(rowMenu({ kind: 'decision', ask: fallback, card: blocked }), [
+    { id: 'resume-only', label: 'Resume without reply' }
+  ])
+  assert.deepEqual(rowMenu({ kind: 'review', recommendation: 'accept', card: { status: 'review' } }), [])
+  assert.deepEqual(rowMenu({ kind: 'approval' }), [])
+  assert.deepEqual(rowMenu({ kind: 'failed' }), [])
+  assert.deepEqual(rowMenu({ kind: 'clarify' }), [])
+})
+
+test('sendButtons: always shown, disabled while empty; filled only on a fallback card', () => {
+  const empty = sendButtons('  ', false)
+  assert.equal(empty.resume.disabled, true)
+  assert.equal(empty.note.disabled, true)
+  assert.equal(empty.helper, 'Type a reply to enable')
+  const typed = sendButtons('go with A', false)
+  assert.equal(typed.resume.disabled, false)
+  assert.equal(typed.helper, null)
+  assert.equal(typed.resume.variant, 'default')
+  assert.equal(typed.note.variant, 'outline')
+  const withButtons = sendButtons('go with A', true)
+  assert.equal(withButtons.resume.variant, 'outline')
+  assert.equal(withButtons.note.variant, 'outline')
+  assert.equal(sendButtons('x', true).resume.label, 'Send & resume')
+  assert.equal(sendButtons('x', true).note.label, 'Send note')
 })
