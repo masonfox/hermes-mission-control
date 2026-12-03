@@ -152,8 +152,11 @@ test('opening a report reads its transcript (describe once per profile, cached) 
   f.calls.length = 0
   assert.equal(await ds.loadReportText('default', 'default_r1'), 'The full report.')
   assert.equal(await ds.loadReportText('default', 'default_r1'), 'The full report.')
-  const rpc = f.calls.filter(c => c.kind === 'rpc').map(c => c.name)
-  assert.deepEqual(rpc, ['runtime.describe', 'session.transcript', 'session.transcript'])
+  // The full call log (any transport): an extra REST read or write would show up here.
+  assert.deepEqual(
+    f.calls.map(c => `${c.kind} ${c.name}`),
+    ['rpc runtime.describe', 'rpc session.transcript', 'rpc session.transcript']
+  )
   const t = f.calls.find(c => c.name === 'session.transcript')
   assert.deepEqual(t?.params, { session_id: 'default_r1', order: 'latest', limit: 10 })
 })
