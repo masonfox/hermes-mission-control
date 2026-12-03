@@ -28,7 +28,7 @@ METHOD_WRITES = {"write_text", "write_bytes", "unlink", "mkdir", "touch", "rmdir
 WRITE_MODULE_IMPORTS = {"subprocess", "shutil", "tempfile", "msvcrt", "fcntl"}
 SQL_WRITE = re.compile(r"^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|VACUUM|ATTACH|REINDEX)\b", re.I)
 SQL_CALLS = {"execute", "executemany", "executescript"}
-SQL_PRAGMA_WRITE = re.compile(r"PRAGMA\s+(?!query_only\b|table_info\b)\w+\s*=", re.I)
+SQL_PRAGMA_WRITE = re.compile(r"PRAGMA\s+(?!query_only\b|table_info\b|wal_autocheckpoint\b)\w+\s*=", re.I)
 STDLIB = set(sys.stdlib_module_names)
 
 
@@ -120,6 +120,7 @@ def test_checker_catches_unlisted_mutations():
     for sample in samples:
         assert write_calls(ast.parse(sample)), sample
     for harmless in ["open('f', encoding='utf-8')", "open('f', 'rb')", "conn.execute('PRAGMA query_only=1')",
+                     "conn.execute('PRAGMA wal_autocheckpoint=0')",
                      "conn.execute('SELECT 1')", "'x'.replace('a', 'b')"]:
         assert write_calls(ast.parse(harmless)) == [], harmless
 

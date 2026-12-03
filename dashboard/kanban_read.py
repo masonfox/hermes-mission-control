@@ -4,8 +4,9 @@ Never imports ``hermes_cli.kanban_db`` (its ``connect()`` runs schema migrations
 import) and never writes. Opening follows ``docs/research/kanban-readonly-probe.md``:
 
 1. ``file:<path>?mode=ro``;
-2. on "unable to open database file" (macOS on an idle WAL database with no ``-shm``), a normal connection
-   with ``PRAGMA query_only=1``: SQLite refuses every write statement; like any reader it may create the
+2. on "unable to open database file" (macOS on an idle WAL database with no ``-shm``), a ``mode=rw``
+   connection with ``PRAGMA query_only=1``, only when no ``-wal`` holds frames, with checkpoint-on-close and
+   auto-checkpoint off: SQLite refuses every write statement; like any reader it may create the
    ``-wal``/``-shm`` side files, never changing the main database file;
 3. if that fails too (read-only directory), ``immutable=1``, but only when no ``-wal`` file exists, so every
    committed row is in the main file;
@@ -46,8 +47,17 @@ def _open_ro(uri: str) -> sqlite3.Connection:
 
 
 def _open_query_only(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(path), timeout=OPEN_TIMEOUT_S)
+    """``query_only`` fallback that cannot change the main file: refused when the ``-wal`` holds frames (closing
+    the last connection would checkpoint them), opened ``mode=rw`` (never creates a missing file), with
+    checkpoint-on-close and auto-checkpoint off."""
+    wal = Path(f"{path}-wal")
+    if wal.exists() and wal.stat().st_size > 0:
+        raise sqlite3.OperationalError("live WAL: query_only fallback refused")
+    conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=rw", uri=True, timeout=OPEN_TIMEOUT_S)
     try:
+        if hasattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE"):
+            conn.setconfig(sqlite3.SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, True)
+        conn.execute("PRAGMA wal_autocheckpoint=0")
         conn.execute("PRAGMA query_only=1")
         if conn.execute("PRAGMA query_only").fetchone()[0] != 1:
             raise sqlite3.OperationalError("query_only not honored")

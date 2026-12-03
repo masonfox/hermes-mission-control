@@ -171,6 +171,34 @@ def test_query_only_fallback_refuses_writes(hermes_root, monkeypatch):
     assert set(os.listdir(hermes_root)) - {"kanban.db", "cron", "profiles"} <= SIDE_FILES
 
 
+def test_query_only_fallback_never_checkpoints_committed_wal_frames(hermes_root, monkeypatch):
+    """A ``-wal`` with committed frames and no open connection: the fallback, as the last connection to close,
+    would checkpoint them into the main file, so it is refused (a labeled gap) and nothing changes."""
+    monkeypatch.setattr(kr, "_open_ro", _macos_refusal)
+    db = hermes_root / "kanban.db"
+    _no_side_files(hermes_root)
+    writer = sqlite3.connect(db)
+    writer.setconfig(sqlite3.SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, True)
+    writer.execute("PRAGMA wal_autocheckpoint=0")
+    writer.execute("INSERT INTO tasks (id, title, assignee, status, created_at) "
+                   "VALUES ('t_walonly1', 'WAL only', 'dev', 'todo', 1)")
+    writer.commit()
+    writer.close()
+    wal = hermes_root / "kanban.db-wal"
+    assert wal.exists() and wal.stat().st_size > 0
+    before = (_sha(db), os.stat(db).st_mtime_ns, _sha(wal))
+    kanban = reads.build_summary(NOW)["kanban"]
+    assert kanban["ok"] is False and kanban["open_mode"] is None and "WAL" in kanban["error"]
+    assert (_sha(db), os.stat(db).st_mtime_ns, _sha(wal)) == before
+
+
+def test_query_only_fallback_never_creates_a_missing_database(tmp_path):
+    missing = tmp_path / "kanban.db"
+    with pytest.raises(sqlite3.OperationalError):
+        kr._open_query_only(missing)
+    assert not missing.exists()
+
+
 def test_other_ro_errors_are_a_gap_not_a_fallback(hermes_root, monkeypatch):
     def broken(uri):
         raise sqlite3.OperationalError("database disk image is malformed")
