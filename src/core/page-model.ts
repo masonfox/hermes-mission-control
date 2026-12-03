@@ -42,7 +42,9 @@ export interface StateSource {
 
 export interface ProfileSnapshot {
   profile: string
-  /** False when this profile's gateway could not be read; its reports are omitted. */
+  /** False when this profile's gateway could not be read completely (a failed or malformed read, dropped rows, or
+   * an unknown approval lookup): a labeled gap. `reports` holds only rows that were read and valid (none when
+   * `inbox.list` itself failed). */
   ok: boolean
   error: string | null
   reports: InboxItem[]
@@ -256,14 +258,13 @@ export function buildPage(input: PageInput): PageModel {
   const kanbanOk = summary?.kanban.ok === true
   const state = input.state?.response.state ?? EMPTY_STATE
   const profiles = input.gateway?.profiles ?? []
-  const gatewayOk = profiles.filter(p => p.ok)
 
   const classified = classify({
     now,
     cards: kanbanOk ? summary.kanban.cards : [],
     cron: summary?.cron ?? [],
     waiting: profiles.flatMap(p => p.waiting),
-    reports: gatewayOk.flatMap(p => p.reports),
+    reports: profiles.flatMap(p => p.reports),
     state: { snoozes: state.snoozes, archived: state.archived }
   })
 

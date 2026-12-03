@@ -62,7 +62,7 @@ test('approvals, clarify and failed items are not counted as waiting on you in t
       {
         profile: 'ops',
         session: { id: 's', title: null, source: 'desktop', status: 'waiting', last_active: NOW, started_at: NOW },
-        approvals: null,
+        approvals: [],
         clarify: null
       }
     ],

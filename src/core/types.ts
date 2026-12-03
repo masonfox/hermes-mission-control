@@ -161,4 +161,7 @@ export const EMPTY_STATE: Readonly<StateFile> = Object.freeze({
 export interface Guarded<T> {
   value: T
   dropped: number
+  /** Set when the envelope itself was malformed (e.g. a list field missing or not an array): `value` is then an
+   * empty stand-in, not a confirmed empty list. */
+  invalid?: true
 }

@@ -129,7 +129,7 @@ test('guardList counts what it drops', () => {
   assert.deepEqual(r, { value: [1, 2], dropped: 2 })
   assert.deepEqual(
     guardList('no', () => 1),
-    { value: [], dropped: 0 }
+    { value: [], dropped: 0, invalid: true }
   )
 })
 

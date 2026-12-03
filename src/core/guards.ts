@@ -59,9 +59,10 @@ function numOrNull(v: unknown): number | null {
   return isNum(v) ? v : null
 }
 
-/** Applies `item` to every element of `raw`; invalid elements are dropped and counted. A non-array is an empty list. */
+/** Applies `item` to every element of `raw`; invalid elements are dropped and counted. A non-array is an empty
+ * stand-in marked `invalid` (the caller decides whether that is a gap). */
 export function guardList<T>(raw: unknown, item: (v: unknown) => T | null): Guarded<T[]> {
-  if (!Array.isArray(raw)) return { value: [], dropped: 0 }
+  if (!Array.isArray(raw)) return { value: [], dropped: 0, invalid: true }
   const value: T[] = []
   let dropped = 0
   for (const v of raw) {

@@ -112,21 +112,32 @@ export function createDataSource(opts: {
       host.requestProfile<unknown>(route, 'session.active_list', {})
     ])
     const errors: string[] = []
-    const reports = inbox.status === 'fulfilled' ? guardInboxList(inbox.value, profile).value : []
+    // A malformed envelope or dropped rows are a gap, never a healthy empty read; valid rows are kept.
+    const inboxG = inbox.status === 'fulfilled' ? guardInboxList(inbox.value, profile) : null
+    const reports = inboxG?.value ?? []
     if (inbox.status === 'rejected') errors.push(`inbox.list: ${errorText(inbox.reason)}`)
-    const sessions = active.status === 'fulfilled' ? guardActiveList(active.value).value : []
+    else if (inboxG?.invalid) errors.push('inbox.list: invalid response')
+    else if ((inboxG?.dropped ?? 0) > 0) errors.push(`inbox.list: ${inboxG?.dropped} invalid items`)
+    const activeG = active.status === 'fulfilled' ? guardActiveList(active.value) : null
+    const sessions = activeG?.value ?? []
     if (active.status === 'rejected') errors.push(`session.active_list: ${errorText(active.reason)}`)
+    else if (activeG?.invalid) errors.push('session.active_list: invalid response')
 
     const waiting: WaitingSession[] = await Promise.all(
       sessions
         .filter(s => s.status === 'waiting')
         .map(async session => {
+          // null = unknown (failed or malformed lookup), kept apart from a confirmed empty list.
           let approvals: WaitingSession['approvals'] = null
           try {
-            approvals = guardApprovalPending(
+            const g = guardApprovalPending(
               await host.requestProfile<unknown>(route, 'approval.pending', { session_id: session.id })
-            ).value
-          } catch {
+            )
+            if (g.invalid) errors.push('approval.pending: invalid response')
+            else if (g.dropped > 0) errors.push(`approval.pending: ${g.dropped} invalid items`)
+            approvals = g.invalid ? null : g.value
+          } catch (e) {
+            errors.push(`approval.pending: ${errorText(e)}`)
             approvals = null
           }
           return { profile, route, session, approvals, clarify: clarify.get(session.id) ?? null }
@@ -141,7 +152,7 @@ export function createDataSource(opts: {
       profile,
       ok,
       error: ok ? null : errors.join('; '),
-      reports: inbox.status === 'fulfilled' ? reports.map(r => ({ ...r, route })) : [],
+      reports: reports.map(r => ({ ...r, route })),
       waiting,
       lastGoodAt: lastGood.get(routeKey(route)) ?? null
     }

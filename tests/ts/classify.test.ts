@@ -100,8 +100,8 @@ test('IN: a waiting session with no approval => Clarify item (question only when
   assert.ok(plain?.kind === 'clarify')
   assert.equal(plain.key, 'clarify:ops:s_live_1:waiting')
   assert.equal(plain.question, null)
-  const failedCall = classify(input({ waiting: [waiting({ approvals: null })] })).needsYou[0]
-  assert.equal(failedCall?.kind, 'clarify')
+  // Approvals unknown (the lookup failed): no fabricated Clarify item unless a clarify event was seen.
+  assert.deepEqual(classify(input({ waiting: [waiting({ approvals: null })] })).needsYou, [])
   const withEvent = classify(
     input({
       waiting: [
@@ -119,6 +119,17 @@ test('IN: a waiting session with no approval => Clarify item (question only when
     })
   ).needsYou[0]
   assert.ok(withEvent?.kind === 'clarify' && withEvent.question === 'Which branch?')
+  // An observed clarify event still justifies the item while the approval lookup is unknown.
+  const event = {
+    kind: 'clarify' as const,
+    prompt_id: 'p',
+    execution_generation: 1,
+    question: 'Which disk?',
+    choices: [],
+    multi_select: false
+  }
+  const unknownWithEvent = classify(input({ waiting: [waiting({ approvals: null, clarify: event })] })).needsYou[0]
+  assert.ok(unknownWithEvent?.kind === 'clarify' && unknownWithEvent.question === 'Which disk?')
 })
 
 test('OUT: sessions that are not waiting', () => {
@@ -416,7 +427,9 @@ test('property: one event, one home (500 random worlds)', () => {
       const keys =
         w.approvals !== null && w.approvals.length > 0
           ? w.approvals.map(a => itemKeys.approval(w.profile, w.session.id, a.request_id))
-          : [itemKeys.clarify(w.profile, w.session.id)]
+          : w.approvals === null && w.clarify === null
+            ? []
+            : [itemKeys.clarify(w.profile, w.session.id)]
       for (const k of keys) assert.deepEqual(homes[k], ['needsYou'], `seed ${seed}: ${k}`)
     }
     // A failed run's report has no report home (its event is the job failure, which has its own home).

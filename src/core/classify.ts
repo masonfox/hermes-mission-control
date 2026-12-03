@@ -153,6 +153,9 @@ function waitingItems(w: WaitingSession, now: number): NeedsYouItem[] {
     }))
   }
   const clarify: ClarifyRequestEvent | null = w.clarify
+  // Approvals unknown (the lookup failed): only an observed clarify event justifies a Clarify item; the profile's
+  // gateway gap carries the rest.
+  if (w.approvals === null && clarify === null) return []
   return [
     {
       ...common,
