@@ -7,7 +7,7 @@ with headless Chromium (playwright-core), with no network and no Hermes login. I
 2. `scripts/visual/capture.mjs` captures the built page into `built/frame-{1,3,5}.png`. It composes `frame-{1,3,5}-side-by-side.png` (design left, built right) and writes `live-fallback-{dark,light,skin}.png`.
 3. `scripts/visual/contrast.mjs` measures the reply field in dark, light and the preset skin. It exits non-zero on a miss.
 
-The browser comes from `PLAYWRIGHT_CHROMIUM_PATH`, or else the newest `chromium-*` in the Playwright cache. Chromium runs with its sandbox on; set `MC_VISUAL_NO_SANDBOX=1` to turn it off only on a host that cannot run it (some containers, root on Linux). Every request outside 127.0.0.1 is aborted. React for the harness is vendored under `scripts/harness/vendor/`.
+The browser comes from `PLAYWRIGHT_CHROMIUM_PATH`, or else the newest `chromium-*` in the Playwright cache. Chromium runs with its sandbox on; set `MC_VISUAL_NO_SANDBOX=1` to turn it off only on a host that cannot run it (some containers, root on Linux). Every request outside the script's own 127.0.0.1 server (exact origin, port included) is aborted. React for the harness is vendored under `scripts/harness/vendor/`.
 
 The harness replaces only the Hermes SDK (`scripts/harness/sdk-stub.js`). Its UI-kit stand-ins use the same `--ui-*` variables, and `harness.css` carries the real Hermes v0.23.6 `.desktop-input-chrome` rules. Those rules were copied from `apps/desktop/src/styles.css` at a6d60ed (tag v0.23.6), with the ring and card colors resolved from the nous dark, nous light and solarized presets. The page code is the real bundle.
 

@@ -87,10 +87,11 @@ const browser = await launch()
 try {
   const page = await browser.newPage()
   page.on('pageerror', e => console.error('[render-frames] page error:', e.message))
+  const origin = `http://127.0.0.1:${port}`
   await page.route('**/*', route =>
-    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
   )
-  await page.goto(`http://127.0.0.1:${port}/`)
+  await page.goto(`${origin}/`)
   await page.waitForFunction(() => window.ready === true)
   mkdirSync(OUT, { recursive: true })
   for (const [n, width] of Object.entries(PAGES).map(([k, w]) => [Number(k), w])) {

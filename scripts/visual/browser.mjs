@@ -114,7 +114,8 @@ export const CLOCK = {
 /**
  * Opens one harness view and waits until it has settled (<html data-harness-ready>).
  * opts: { scenario, theme, w ('desktop'|'phone'), open (card id to expand), keys, clock (Date) }.
- * Only 127.0.0.1 is reachable: every other request is aborted, so a check can never depend on the network.
+ * Only the harness origin is reachable: every other request (other hosts, other 127.0.0.1 ports) is aborted,
+ * so a check can never depend on the network or on another local service.
  * Resolves to { page, errors } where errors collects console errors and page errors.
  */
 export async function openHarness(browser, origin, opts) {
@@ -132,7 +133,7 @@ export async function openHarness(browser, origin, opts) {
   })
   page.on('pageerror', e => errors.push(e.message))
   await page.route('**/*', route =>
-    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
   )
   if (opts.clock) await page.clock.setFixedTime(opts.clock)
   const q = new URLSearchParams({ scenario: opts.scenario, theme: opts.theme, w: phone ? 'phone' : 'desktop' })
