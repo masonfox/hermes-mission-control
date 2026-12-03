@@ -28,6 +28,7 @@ MAX_BYTES = 256 * 1024
 PAST_SLACK_S = 24 * 3600
 FUTURE_LIMIT_S = 60 * 24 * 3600
 LOCK_TIMEOUT_S = 10.0
+MAX_EPOCH_S = 2**53  # stored timestamps beyond this are not representable as page numbers
 OPS = {
     "snooze": {"op", "key", "until"},
     "unsnooze": {"op", "key"},
@@ -50,7 +51,13 @@ def empty_state() -> dict:
 
 
 def _is_number(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    """A finite epoch-seconds number within +-MAX_EPOCH_S. Ints are compared directly (never coerced to float,
+    which raises OverflowError for very large JSON integers); ``math.isfinite`` applies to floats only."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return -MAX_EPOCH_S <= value <= MAX_EPOCH_S
 
 
 def validate_state(data) -> dict:

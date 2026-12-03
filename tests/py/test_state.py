@@ -53,6 +53,8 @@ def test_missing_file_is_empty_and_unlabeled(client, hermes_root):
     '{"version": 1, "snoozes": [{"key": "card:t_1", "until": 1e400}], "archived": []}',
     '{"version": 1, "snoozes": [], "archived": [], "last_visit_at": 1e400}',
     '{"version": 1, "snoozes": [], "archived": [], "last_visit_at": NaN}',
+    '{"version": 1, "snoozes": [{"key": "card:t_1", "until": 1%s}], "archived": []}' % ("0" * 400),
+    '{"version": 1, "snoozes": [], "archived": [], "last_visit_at": 1%s}' % ("0" * 400),
 ])
 def test_corrupt_file_is_labeled_and_replaced_by_a_write(client, hermes_root, content):
     path = _path(hermes_root)
@@ -115,6 +117,8 @@ def test_operations_round_trip(client):
     {"op": "snooze", "key": "card:t_1", "until": "tomorrow"},
     {"op": "set_last_visit", "at": NOW + 61 * D},
     {"op": "set_last_visit"},
+    {"op": "snooze", "key": "card:t_1", "until": 10**400},
+    {"op": "set_last_visit", "at": -(10**400)},
 ])
 def test_invalid_operations_are_422_and_write_nothing(client, hermes_root, body):
     status, _response = client.put(body)
