@@ -173,11 +173,11 @@ test('mockup fix 3: report reply box starts empty with placeholder only', () => 
   assert.equal(enT('reports.continueWith', 'default'), 'Continue with default')
   assert.equal(noteGating(box.value).showSend, false)
   // Both reply boxes start from replyBoxInitialState(), and Send is gated on typed text.
-  for (const f of ['reports.tsx', 'needs-you.tsx']) {
-    const src = uiSource(f)
-    assert.match(src, /useState\(replyBoxInitialState\(\)\.value\)/, f)
-    assert.match(src, /gate\.showSend/, f)
-  }
+  // (The decision/review notes are page-level drafts, shared with the `a` shortcut, starting from the same value.)
+  assert.match(uiSource('reports.tsx'), /useState\(replyBoxInitialState\(\)\.value\)/)
+  assert.match(uiSource('needs-you.tsx'), /ctl\.draft\(vm\.key\)/)
+  assert.match(uiSource('page.tsx'), /drafts\.get\(key\) \?\? replyBoxInitialState\(\)\.value/)
+  for (const f of ['reports.tsx', 'needs-you.tsx']) assert.match(uiSource(f), /gate\.showSend/, f)
 })
 
 test('mockup fix 4: Approve with note gated on typed text with helper text', () => {

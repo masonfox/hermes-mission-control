@@ -27,7 +27,7 @@ import { buildPage } from '../core/page-model.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import { snoozeUntil } from '../core/snooze.ts'
 import { createUndoRunner } from '../core/undo.ts'
-import { recommendedDecision } from '../core/view-model.ts'
+import { noteGating, recommendedDecision, replyBoxInitialState } from '../core/view-model.ts'
 import type { StateOp } from '../data/actions.ts'
 import type { Route } from '../data/host.ts'
 import { isConflict } from '../data/host.ts'
@@ -244,6 +244,17 @@ export function MissionControlPage() {
     [actions, stateOp, t]
   )
 
+  // Decision/review notes live here (not in the panels) so the `a` shortcut attaches the same typed note.
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map())
+  const setDraft = useCallback((itemKey: string, text: string) => {
+    setDrafts(prev => {
+      const next = new Map(prev)
+      if (text === '') next.delete(itemKey)
+      else next.set(itemKey, text)
+      return next
+    })
+  }, [])
+
   const hold = useCallback(
     (itemKey: string, action: HeldAction, label: string) => {
       // A decision/review for this item and event that is still being written cannot be queued again.
@@ -326,6 +337,8 @@ export function MissionControlPage() {
     setSnoozeOpen,
     pending,
     sending,
+    draft: key => drafts.get(key) ?? replyBoxInitialState().value,
+    setDraft,
     hold,
     undo: key => {
       runner.undo(key)
@@ -375,6 +388,9 @@ export function MissionControlPage() {
       case 'a': {
         if (vm === undefined || pending.has(vm.key) || sending.has(vm.key)) return
         const item = vm.item
+        // The typed note goes with whichever option is chosen, here as on the buttons.
+        const note = noteGating(drafts.get(vm.key) ?? '', t).note
+        const withNote = note === null ? {} : { note }
         if (item.kind === 'decision') {
           const b = recommendedDecision(item.ask, t)
           if (b === null) return
@@ -387,11 +403,13 @@ export function MissionControlPage() {
               body: {
                 event_id: item.card.event_id,
                 decision: b.decision,
-                ...(b.optionLabel === null ? {} : { label: b.optionLabel })
+                ...(b.optionLabel === null ? {} : { label: b.optionLabel }),
+                ...withNote
               }
             },
             b.label
           )
+          setDraft(vm.key, '')
         } else if (item.kind === 'review' && item.recommendation !== null) {
           e.preventDefault()
           hold(
@@ -399,10 +417,11 @@ export function MissionControlPage() {
             {
               kind: 'review',
               cardId: item.card.id,
-              body: { event_id: item.card.event_id, action: item.recommendation }
+              body: { event_id: item.card.event_id, action: item.recommendation, ...withNote }
             },
             t(item.recommendation === 'accept' ? 'actions.accept' : 'actions.requestChanges')
           )
+          setDraft(vm.key, '')
         }
         return
       }

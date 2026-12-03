@@ -5,13 +5,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import type { ApprovalItem, ClarifyItem, DecisionItem, FailedItem, ReviewItem } from '../core/classify.ts'
 import type { ItemVM } from '../core/page-model.ts'
-import {
-  decisionButtons,
-  hasApproveWithNote,
-  noteGating,
-  replyBoxInitialState,
-  reviewButtons
-} from '../core/view-model.ts'
+import { decisionButtons, hasApproveWithNote, noteGating, reviewButtons } from '../core/view-model.ts'
 import { isConflict } from '../data/host.ts'
 import { useMC } from './context.tsx'
 import { usePage } from './page-ctl.tsx'
@@ -96,7 +90,8 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   const { actions } = useMC()
   const { item, vm } = props
   const ask = item.ask
-  const [text, setText] = useState(replyBoxInitialState().value)
+  const text = ctl.draft(vm.key)
+  const setText = (v: string) => ctl.setDraft(vm.key, v)
   const [busy, setBusy] = useState(false)
   const gate = noteGating(text, ctl.t)
   const buttons = decisionButtons(ask, ctl.t)
@@ -224,7 +219,8 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
 function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
   const ctl = usePage()
   const { item, vm } = props
-  const [text, setText] = useState(replyBoxInitialState().value)
+  const text = ctl.draft(vm.key)
+  const setText = (v: string) => ctl.setDraft(vm.key, v)
   const gate = noteGating(text, ctl.t)
   const held = ctl.pending.has(vm.key) || ctl.sending.has(vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')

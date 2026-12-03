@@ -67,3 +67,22 @@ test('the in-flight guard survives the page being closed and reopened during the
   write.resolve()
   await run.flush()
 })
+
+test('the a shortcut sends the typed decision note with the recommended option', async () => {
+  const { run, root, write, cardWrites } = await pageWithSlowCardWrites()
+  write.resolve()
+  const nodes = () => run.R.allNodes(root.tree())
+  const box = nodes().find(n => n.type === 'Textarea')
+  assert.ok(box !== undefined)
+  ;(box.props.onChange as (e: unknown) => void)({ target: { value: '  keep the newer scan  ' } })
+  // Focus is back on the expanded row (not in the text box); press a.
+  const main = nodes().find(n => n.type === 'main')
+  assert.ok(main !== undefined)
+  main.dom.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' }))
+  await run.advance(10_000)
+  assert.equal(cardWrites().length, 1)
+  const body = cardWrites()[0]?.params as { note?: string; decision: string }
+  assert.equal(body.note, 'keep the newer scan')
+  // The note is used once: the box is cleared.
+  assert.equal(nodes().find(n => n.type === 'Textarea')?.props.value ?? '', '')
+})
