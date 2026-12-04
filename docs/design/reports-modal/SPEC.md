@@ -96,7 +96,7 @@ Group row (button, full width, `padding 10px 12px`, grid `14px | 1fr`, chevron a
 - Header: title 15px/600; meta line 12px tertiary (bot, full date, age, status pill, "Only run" tag when n = 1);
   stepper `‹` older, `›` newer (disabled at the ends), then close `✕`. Arrow glyphs point along the rail (down the rail
   = older = left), and both carry `aria-label`s ("Older run" / "Newer run") and tooltips with the key.
-- Rail: `--ui-base` background, 1px left border. Row = marker | date | state word. Marker: red 6px dot for failed,
+- Rail: `--ui-bg-elevated` background (never `--ui-base`, which is the host ink colour), 1px left border. Row = marker | date | state word. Marker: red 6px dot for failed,
   accent 7px dot for unread, none otherwise. State word: `latest`, `failed`, or `running`. Current run: active tint
   (`--ui-row-active-background`), primary text, 600 weight, `aria-current="true"`. Date format is always
   weekday + date + time ("Fri Dec 4, 7:01 AM") so same-day runs never look alike.

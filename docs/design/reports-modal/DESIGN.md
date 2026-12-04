@@ -20,7 +20,7 @@ no hero, no feature tiles.
 
 | Variable | Dark | Role |
 |---|---|---|
-| `--ui-base` | `#111214` | app canvas |
+| `--ui-base` | host ink (foreground) | NOT a canvas: `--ui-text-primary` derives from it. Never use it as a background. |
 | `--ui-bg-chrome` | `#17181b` | page pane background |
 | `--ui-bg-elevated` | `#202226` | reply field fill |
 | `--ui-bg-quaternary` | `#23252a` | recessed panel: code, table head, inline code, recommend panel |
