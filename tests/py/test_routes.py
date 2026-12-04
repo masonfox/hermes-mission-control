@@ -126,3 +126,35 @@ def test_resume_route(client, hermes_root, fake_cli, monkeypatch):
     assert failed.status_code == 502
     assert {k: failed.json()[k] for k in ("error", "step", "code")} == {"error": "cli_failed", "step": "unblock",
                                                                       "code": 1}
+
+
+def test_failed_cli_step_is_logged_for_gateway_log(client, hermes_root, fake_cli, monkeypatch, caplog):
+    # A refused write used to leave nothing in the Hermes logs; the logger name routes to gateway.log (prefix
+    # ``hermes_plugins``) and every WARNING reaches errors.log.
+    monkeypatch.setenv("MC_FAKE_FAIL", "comment")
+    blocked = _event_id(hermes_root, "t_7a9e0b11", "blocked")
+    with caplog.at_level("WARNING", logger="hermes_plugins.hermes_mission_control"):
+        response = client.post("/cards/t_7a9e0b11/resume", json={"event_id": blocked, "text": "Do both"})
+    assert response.status_code == 502 and response.json()["step"] == "comment"
+    text = "\n".join(f"{r.name} {r.levelname} {r.getMessage()}" for r in caplog.records)
+    assert "hermes_plugins.hermes_mission_control WARNING" in text
+    assert "step=comment" in text and "task_id=t_7a9e0b11" in text and "returncode=1" in text
+    assert "status=502" in text and "error=cli_failed" in text
+
+
+def test_conflict_and_invalid_are_logged_with_status(client, hermes_root, fake_cli, caplog):
+    with caplog.at_level("WARNING", logger="hermes_plugins.hermes_mission_control"):
+        assert client.post("/cards/t_7a9e0b11/resume", json={"event_id": 1, "text": "x"}).status_code == 409
+    assert any("task_id=t_7a9e0b11" in r.getMessage() and "status=409" in r.getMessage() for r in caplog.records)
+
+
+def test_cli_that_cannot_start_is_logged(hermes_root, monkeypatch, caplog):
+    from mc_fixtures import load
+
+    actions = load("actions")
+    monkeypatch.setattr(actions, "CLI_PREFIX", ["/nonexistent/hermes"])
+    with caplog.at_level("WARNING", logger="hermes_plugins.hermes_mission_control"):
+        with pytest.raises(actions.ActionError):
+            actions._step("comment", "comment", "t_abc12345", "--author", "mason", "--", "hi")
+    assert any("step=comment" in r.getMessage() and "task_id=t_abc12345" in r.getMessage()
+               and "FileNotFoundError" in r.getMessage() for r in caplog.records)

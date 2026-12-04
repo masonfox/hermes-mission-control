@@ -12,6 +12,7 @@ Verified against the real CLI (Hermes v0.23.6) on a temporary board: see ``docs/
 from __future__ import annotations
 
 import importlib.util
+import logging
 import os
 import re
 import sqlite3
@@ -20,6 +21,9 @@ import sys
 import threading
 import zlib
 from pathlib import Path
+
+# ``hermes_plugins`` is a prefix Hermes routes to gateway.log; every WARNING also lands in errors.log.
+logger = logging.getLogger("hermes_plugins.hermes_mission_control")
 
 ALLOWED_VERBS = frozenset({"comment", "unblock", "complete", "reopen-review"})
 AUTHOR = "mason"
@@ -81,13 +85,22 @@ def _kanban(verb: str, *args: str) -> subprocess.CompletedProcess:
                           stdin=subprocess.DEVNULL, check=False)
 
 
+def _tail(text: str | None, limit: int = 500) -> str:
+    return (text or "").strip()[-limit:]
+
+
 def _step(step: str, verb: str, *args: str) -> None:
+    task_id = args[0] if args else None
     try:
         proc = _kanban(verb, *args)
     except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("kanban %s failed to run: step=%s task_id=%s error=%s: %s", verb, step, task_id,
+                       type(exc).__name__, _tail(str(exc)))
         raise ActionError(502, {"error": "cli_failed", "step": step, "detail": str(exc)[:500]}) from exc
     if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip()[-500:]
+        detail = _tail(proc.stderr or proc.stdout)
+        logger.warning("kanban %s failed: step=%s task_id=%s returncode=%s stderr_tail=%r", verb, step, task_id,
+                       proc.returncode, detail)
         raise ActionError(502, {"error": "cli_failed", "step": step, "code": proc.returncode, "detail": detail})
 
 

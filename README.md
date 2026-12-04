@@ -180,6 +180,11 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
+### 0.3.2
+
+- **Card-action failures are logged.** A refused or failed card write (answer, reply, resume, review) now logs a WARNING (`hermes_plugins.hermes_mission_control`: card id, HTTP status, step, CLI return code and stderr tail), so it appears in `gateway.log` and `errors.log`.
+- **Clearer "Could not send" toast.** A backend that predates the route (404/405 after a plugin update without a gateway restart) says to restart the gateway; a failed `hermes kanban` command points at `errors.log`; anything else keeps the generic message.
+
 ### 0.3.0
 
 - **Reports grouped by type.** One row per report type (unread types first, then newest) with a one-line summary. Opening a type shows the latest run in a viewer dialog with a run rail (most recent 30, "Show older"), `[` / `]` stepping, archive and Continue-with-bot on the viewed run, and a deep link `#/mission-control?report=<job>&run=<run>`.
