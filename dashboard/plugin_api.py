@@ -21,6 +21,7 @@ GET handlers reach only ``reads`` (a static test walks the call graph and fails 
 from __future__ import annotations
 
 import importlib.util
+import logging
 import sys
 import time
 from pathlib import Path
@@ -29,6 +30,7 @@ from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
+logger = logging.getLogger("hermes_plugins.hermes_mission_control")
 
 
 def _sibling(name: str):
@@ -79,7 +81,14 @@ def _card_action(handler, card_id: str, body):
     try:
         return handler(card_id, body)
     except _actions.ActionError as exc:
+        # Every refused or failed card write reaches the page as a toast; leave a line for it in the Hermes logs.
+        logger.warning("card action %s refused: task_id=%s status=%s error=%s step=%s",
+                       getattr(handler, "__name__", "?"), card_id, exc.status, exc.body.get("error"),
+                       exc.body.get("step"))
         return JSONResponse(status_code=exc.status, content=exc.body)
+    except Exception:
+        logger.exception("card action %s crashed: task_id=%s", getattr(handler, "__name__", "?"), card_id)
+        raise
 
 
 @router.post("/cards/{card_id}/answer")

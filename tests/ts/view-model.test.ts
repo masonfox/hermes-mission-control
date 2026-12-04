@@ -19,7 +19,9 @@ import {
   navLabel,
   noteGating,
   predictedStatus,
+  REC_DISPLAY,
   ROW_TOKENS,
+  recommendationDisplay,
   replyBoxInitialState,
   resumeCorrectionText,
   resumeStatusText,
@@ -581,4 +583,38 @@ test('phone job cards: status, tone, LAST and NEXT for every job state; the desk
     line: 'paused failing job · failed · last checked Tue 3:00 AM'
   })
   assert.equal(ops.jobs.find(x => x.key === 'ops:j_pfail')?.failing, true)
+})
+
+test('recommends panel: long labels and recommendations are clamped in the view model, the full label is kept', () => {
+  const longLabel = 'Keep every follow-up log for ninety days, compressed'
+  const ask = parseAskBlock(
+    `ASK: Which retention policy?\nOPTIONS: long=${longLabel} | short=Keep 30 days\nRECOMMEND: long`
+  )
+  const [first, second] = decisionButtons(ask)
+  assert.ok(first !== undefined && second !== undefined)
+  assert.equal(first.label.length <= REC_DISPLAY.buttonLabel, true)
+  assert.equal(first.label, 'Keep every follow-up log for ninety…')
+  assert.equal(first.fullLabel, longLabel)
+  // What is written back is untouched: the DECISION comment carries the full label.
+  assert.equal(first.optionLabel, longLabel)
+  assert.equal(second.label, 'Keep 30 days')
+
+  const rec = recommendationDisplay('x'.repeat(300))
+  assert.equal(rec?.length, REC_DISPLAY.recommendation)
+  assert.equal(recommendationDisplay('  Merge it now.  '), 'Merge it now.')
+  assert.equal(recommendationDisplay('   '), null)
+  assert.equal(recommendationDisplay(null), null)
+})
+
+test('recommends panel: styles let long text wrap inside the panel (min-width 0, wrapping buttons)', () => {
+  const css = readFileSync('src/ui/styles.ts', 'utf8')
+  const panel = /recPanel:[\s\S]*?\n {2}\}\),/.exec(css)?.[0] ?? ''
+  assert.match(panel, /minWidth: 0/)
+  assert.match(panel, /overflowWrap: 'anywhere'/)
+  const btn = /optionBtn: \{[\s\S]*?\n {2}\}/.exec(css)?.[0] ?? ''
+  assert.match(btn, /whiteSpace: 'normal'/)
+  assert.match(btn, /overflowWrap: 'anywhere'/)
+  assert.doesNotMatch(btn, /ellipsis|nowrap/)
+  const ui = readFileSync('src/ui/needs-you.tsx', 'utf8')
+  assert.equal((ui.match(/style=\{s\.optionBtn\}/g) ?? []).length, 2)
 })

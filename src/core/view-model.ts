@@ -5,13 +5,37 @@ import { decisionNote } from './ask-block.ts'
 import type { Translate } from './translate.ts'
 import { enT } from './translate.ts'
 
+/** Display guidance for the "<bot> recommends" panel (ask-block skill: one short sentence, short option labels).
+ * The parser's caps stay as they are (label 60, rationale 240); the view clamps defensively below them so a long
+ * value can never blow up the panel. The full label still travels in the DECISION comment (`optionLabel`). */
+export const REC_DISPLAY = Object.freeze({ recommendation: 120, buttonLabel: 40 })
+
+/** Cuts `text` to `max` characters with a trailing "…", at a word boundary when one falls in the last 40% of the cut. */
+export function clampWords(text: string, max: number): string {
+  const v = text.trim()
+  if (v.length <= max) return v
+  const cut = v.slice(0, max - 1)
+  const sp = cut.lastIndexOf(' ')
+  return `${(sp >= Math.floor(max * 0.6) ? cut.slice(0, sp) : cut).trimEnd()}…`
+}
+
+/** The recommendation text the panel shows: trimmed and cut to REC_DISPLAY.recommendation characters. */
+export function recommendationDisplay(text: string | null): string | null {
+  if (text === null) return null
+  const v = clampWords(text, REC_DISPLAY.recommendation)
+  return v === '' ? null : v
+}
+
 /** The SDK Button variants the page uses: `default` is filled, `outline` is outlined. */
 export type ButtonTone = 'default' | 'outline'
 
 export interface DecisionButton {
   /** Stable React key. */
   id: string
+  /** Button text: clamped to REC_DISPLAY.buttonLabel. */
   label: string
+  /** The unclamped label, for the tooltip. */
+  fullLabel: string
   variant: ButtonTone
   recommended: boolean
   /** What is written back: an option key, or 'yes' / 'no'. */
@@ -32,7 +56,8 @@ export function decisionButtons(ask: AskBlock, t: Translate = enT): DecisionButt
       const recommended = ask.recommendation === o.key
       return {
         id: `opt:${o.key}`,
-        label: o.label,
+        label: clampWords(o.label, REC_DISPLAY.buttonLabel),
+        fullLabel: o.label,
         variant: recommended ? 'default' : 'outline',
         recommended,
         decision: o.key,
@@ -47,6 +72,7 @@ export function decisionButtons(ask: AskBlock, t: Translate = enT): DecisionButt
       return {
         id: `yn:${d}`,
         label: t(d === 'yes' ? 'actions.approve' : 'actions.decline'),
+        fullLabel: t(d === 'yes' ? 'actions.approve' : 'actions.decline'),
         variant: recommended ? 'default' : 'outline',
         recommended,
         decision: d,
