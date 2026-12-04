@@ -80,6 +80,10 @@ the lettered form and new limits in `openspec/changes/revise-mission-control-ui/
   2,000 (the page clamps long text on display). More than 4 options, or anything invalid, shows the
   question with a reply box and no buttons. A `RECOMMEND` that names an unknown key shows the options with
   no recommendation, marked "recommendation unclear".
+- **Keep it tight** (`openspec/changes/fix-recommends-panel-overflow/`): `RECOMMEND:` is one short sentence
+  (about 120 characters at most) and option labels about 40, with steps and caveats in the detail after the
+  blank line. The page clamps button text to 40 characters (full label in the tooltip and the `DECISION:`
+  record) and the recommendation line to 120, and wraps whatever is left inside the panel.
 - **Answer written back**: choosing an option adds the card comment `DECISION: <key> (<Label>)` (or
   `DECISION: yes` / `DECISION: no`) followed by any typed note, then unblocks the card once.
 
@@ -176,7 +180,7 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
-### 0.3.1
+### 0.3.2
 
 - **Card-action failures are logged.** A refused or failed card write (answer, reply, resume, review) now logs a WARNING (`hermes_plugins.hermes_mission_control`: card id, HTTP status, step, CLI return code and stderr tail), so it appears in `gateway.log` and `errors.log`.
 - **Clearer "Could not send" toast.** A backend that predates the route (404/405 after a plugin update without a gateway restart) says to restart the gateway; a failed `hermes kanban` command points at `errors.log`; anything else keeps the generic message.

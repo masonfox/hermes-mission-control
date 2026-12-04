@@ -145,7 +145,7 @@ test('live lettered ask: options listed with full text, short-label buttons, rat
   const all = p.nodes().map(n => p.text(n))
   assert.ok(all.some(t => t.startsWith('(A)Upload the EPUB as a new Dock file, finalize it, then discard 244')))
   assert.ok(all.some(t => t.startsWith('(C)Do nothing; leave mobi 244 in the Dock')))
-  const a = p.button('Upload the EPUB as a new Dock file, finalize it, then disca…')
+  const a = p.button('Upload the EPUB as a new Dock file,…')
   assert.equal(a.props.variant, 'default')
   assert.ok(p.button('Do nothing; leave mobi 244 in the Dock'))
   assert.ok(
@@ -291,11 +291,7 @@ test('the a shortcut on the live lettered card sends the same body as the option
   p.expand('t_4853ea09')
   const main = p.nodes().find(n => n.type === 'main') as HostNode
   main.dom.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' }))
-  assert.ok(
-    p
-      .nodes()
-      .some(n => p.text(n) === 'Upload the EPUB as a new Dock file, finalize it, then disca… · librarian will resume')
-  )
+  assert.ok(p.nodes().some(n => p.text(n) === 'Upload the EPUB as a new Dock file,… · librarian will resume'))
   await p.run.advance(10_000)
   const w = p.cardWrites()
   assert.equal(w.length, 1)

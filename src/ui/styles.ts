@@ -213,7 +213,23 @@ export const s = {
     overflowWrap: 'anywhere'
   } as CSSProperties,
   optionKey: { color: color.tertiary, fontWeight: 600 } as CSSProperties,
-  recText: { color: color.primary, fontWeight: 600, overflowWrap: 'anywhere' } as CSSProperties,
+  recText: { color: color.primary, fontWeight: 600, overflowWrap: 'anywhere', minWidth: 0 } as CSSProperties,
+  /** A decision button in the recommends panel: the label wraps over several lines (no single clipped line) and
+   * the button grows with it, never wider than the panel. */
+  optionBtn: {
+    display: 'block',
+    width: '100%',
+    maxWidth: '100%',
+    minWidth: 0,
+    height: 'auto',
+    boxSizing: 'border-box',
+    whiteSpace: 'normal',
+    overflowWrap: 'anywhere',
+    overflow: 'visible',
+    textOverflow: 'clip',
+    textAlign: 'left',
+    lineHeight: 1.3
+  } as CSSProperties,
   /** Buttons stacked at full width in the recommends panel. */
   stack: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6 } as CSSProperties,
   line: { color: color.secondary, marginTop: 3, whiteSpace: 'normal', overflowWrap: 'anywhere' } as CSSProperties,
@@ -233,6 +249,11 @@ export const s = {
   col: { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 } as CSSProperties,
   recPanel: (narrow: boolean): CSSProperties => ({
     flex: narrow ? '0 0 auto' : '0 0 260px',
+    // min-width:0 + overflow-wrap: a long unbroken string can never push the panel past its column.
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+    overflowWrap: 'anywhere',
     background: color.panel,
     borderRadius: 6,
     padding: 12,
@@ -241,6 +262,8 @@ export const s = {
     gap: 8
   }),
   recHead: {
+    minWidth: 0,
+    overflowWrap: 'anywhere',
     fontSize: 11,
     fontWeight: 600,
     letterSpacing: 0.6,

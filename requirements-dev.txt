@@ -5,3 +5,7 @@ croniter>=2
 # Optional (route tests, tests/py/test_routes.py; skipped when absent):
 fastapi>=0.110
 httpx>=0.27
+# CI pin: opentelemetry-api 1.46.0 made _logs.get_logger() args keyword-only, but fastapi 0.165.1 telemetry
+# (fastapi/telemetry/_asgi.py) still passes them positionally -> TypeError on every request. Not plugin code.
+# Remove once fastapi ships a fix.
+opentelemetry-api<1.46
