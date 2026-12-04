@@ -58,7 +58,7 @@
 
   Verify in the harness that the head reads "2 scheduled cards" and the chevron uses the secondary color.
 - [x] 4.3 In the narrow bot expansion, use a single "Scheduled jobs · <n>" heading, or the existing gap text when there are no jobs or the state is unreadable, followed by D7 job cards: name plus a tinted status pill that begins with a 6 px dot in the pill's state color (green / red / neutral), then the LAST and NEXT fields. Keep the bot dot tone mapping unchanged. Verify in the harness that the never-run and paused jobs have the same structure as ok jobs, that the failing job's pill and dot are red, that ok pills have green dots, and that neutral pills have neutral dots.
-- [ ] 4.4 Add page tests for the narrow In-flight markup: the chip count matches `totalsParts`; the jobs heading includes the count; every job renders both LAST and NEXT labels; and the `narrow: false` output is unchanged. Verify with `npm test`.
+- [x] 4.4 Add page tests for the narrow In-flight markup: the chip count matches `totalsParts`; the jobs heading includes the count; every job renders both LAST and NEXT labels; and the `narrow: false` output is unchanged. Verify with `npm test`.
 
 ## 5. Build and docs
 
