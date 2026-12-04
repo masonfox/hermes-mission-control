@@ -2,7 +2,7 @@
 
 ## 1. Review gate and baseline
 
-- [ ] 1.1 Joint review of this proposal is recorded in `openspec/changes/improve-mobile-layout/decision.md`, which covers the design assumptions 1–6 (especially D6, the bot dot tone, and D7, the "Today" prefix). Verify the file exists and every assumption is marked kept or changed before any code task starts.
+- [x] 1.1 Joint review of this proposal is recorded in `openspec/changes/improve-mobile-layout/decision.md`, which covers the design assumptions 1–6 (especially D6, the bot dot tone, and D7, the "Today" prefix). Verify the file exists and every assumption is marked kept or changed before any code task starts.
 - [ ] 1.2 Add `MC_PLUGIN_BUNDLE` support to `scripts/harness/serve.mjs`: when it is set, `/desktop/plugin.js` serves that file. Extend `tests/ts/harness-serve.test.ts` with a case that sets the env var and checks that the alternate bytes are served. Verify with `npm test`.
 - [ ] 1.3 Add the `w=mobile` harness width: a 390 px pane with `narrow: true`, in `main.js`, the `sdk-stub.js` viewport atom and `browser.mjs` `openHarness`, leaving `w=phone` at 400 px. Verify `npm run harness` with `?w=mobile` renders a 390 px pane, and that frame 5 output is unchanged.
 - [ ] 1.4 Add the `mobile` scenario to `scripts/harness/fixtures.js` (design D8):
