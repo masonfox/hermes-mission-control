@@ -176,6 +176,10 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
+### 0.3.0
+
+- **Reports grouped by type.** One row per report type (unread types first, then newest) with a one-line summary. Opening a type shows the latest run in a viewer dialog with a run rail (most recent 30, "Show older"), `[` / `]` stepping, archive and Continue-with-bot on the viewed run, and a deep link `#/mission-control?report=<job>&run=<run>`.
+
 ### 0.2.1
 
 - **CI: PR version-bump check.** A pull request must raise the version in `plugin.yaml` (and `package.json`, `dashboard/manifest.json`) above `main` and above any existing `vX.Y.Z` tag, or the `version-bump` job fails and says what to change.
