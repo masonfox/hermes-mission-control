@@ -797,8 +797,40 @@ function mobileScenario(now) {
   }
 }
 
+/** long-rec: the overflow regression (t_fb7fb908). Two blocked decisions whose recommendation and option text are far
+ * past the ask-block guidance (rec <= ~120 chars, labels <= ~40): a lettered ask (the PR #6 shape) and a key=label ask
+ * with 60-char labels, an unbroken 90-character token and a 240-char rationale. Both start in the mobile layout. */
+function longRecScenario(now) {
+  const data = mobileScenario(now)
+  const LONG = 'Merge it now and rely on the release workflow to cut the tag, then verify the published release notes'
+  const TOKEN = 'a'.repeat(90)
+  data.summary.kanban.cards = [
+    card({
+      id: 't_7f0a0001',
+      title: 'Mission Control PR #6: render markdown in report bodies and decide how to land it',
+      assignee: 'dev',
+      event_id: 7001,
+      since: now - 3 * H,
+      session_id: '20261203_073000_dev1',
+      reason: `ASK: How should PR #6 land?\nOPTIONS: (A) ${LONG}. Squash keeps history tidy. (B) Rebase first, wait for the CI re-run to finish green, then merge with a merge commit so the release notes show every commit. (C) Hold until the design review of the reports modal is signed off by Mason.\nRECOMMEND: A. ${LONG}, because every check is green and the version bump is already on main so nothing else blocks it from going out today.\nWHY: ${LONG}.\n\nDetail goes here.`
+    }),
+    card({
+      id: 't_7f0a0002',
+      title: 'Pick the retention policy for follow-up logs',
+      assignee: 'ops',
+      event_id: 7002,
+      since: now - 5 * H,
+      session_id: '20261203_073000_ops7',
+      reason: `ASK: Which retention policy?\nOPTIONS: keep-short=Keep follow-up logs for thirty days then delete them | keep-long=Keep every follow-up log for ninety days, compressed | token=${TOKEN}\nRECOMMEND: keep-short\nWHY: ${LONG}.\n\nDetail.`
+    })
+  ]
+  data.summary.kanban.totals = { ...data.summary.kanban.totals, blocked_person: 2, review: 0 }
+  return data
+}
+
 /** One scenario: everything the stub needs. `extras.liveAskReason`: the block-event-3061 text for live-fallback. */
 export function scenario(name, now, extras = {}) {
+  if (name === 'long-rec') return longRecScenario(now)
   if (name === 'markdown') return withMarkdownReports(frameScenario('frame3', now), now)
   if (name.startsWith('reports')) {
     return withReportGroups(frameScenario('frame3', now), now, {

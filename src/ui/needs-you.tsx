@@ -23,6 +23,7 @@ import {
   hasApproveWithNote,
   isBlockedCard,
   noteGating,
+  recommendationDisplay,
   resumeStatusText,
   reviewButtons,
   reviewHeldText,
@@ -439,9 +440,17 @@ function TwoColumn(props: { left: ReactNode; right: ReactNode | null }) {
   const ctl = usePage()
   return (
     <div style={s.expanded(ctl.narrow)}>
-      {ctl.narrow && props.right !== null ? <div style={s.recPanel(true)}>{props.right}</div> : null}
+      {ctl.narrow && props.right !== null ? (
+        <div data-mc-rec="" style={s.recPanel(true)}>
+          {props.right}
+        </div>
+      ) : null}
       <div style={s.col}>{props.left}</div>
-      {!ctl.narrow && props.right !== null ? <div style={s.recPanel(false)}>{props.right}</div> : null}
+      {!ctl.narrow && props.right !== null ? (
+        <div data-mc-rec="" style={s.recPanel(false)}>
+          {props.right}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -466,7 +475,7 @@ function RecommendsPanel(props: {
   return (
     <>
       <div style={s.recHead}>{props.head}</div>
-      {props.recommendation === null ? null : <div style={s.recText}>{props.recommendation}</div>}
+      {props.recommendation === null ? null : <Clamp style={s.recText}>{props.recommendation}</Clamp>}
       {props.rationale === null ? null : (
         <Clamp style={s.small}>
           <ChipText text={props.rationale} />
@@ -564,7 +573,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
     <RecommendsPanel
       head={ask.recommendationUnclear ? ctl.t('needsYou.recommendationUnclear') : ctl.t('needsYou.recommends', bot)}
       rationale={ask.recommendationNote ?? null}
-      recommendation={recommended === null ? null : recommended.label}
+      recommendation={recommended === null ? null : recommendationDisplay(recommended.fullLabel)}
     >
       <div style={s.stack}>
         {buttons.map(b => (
@@ -573,6 +582,8 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
             key={b.id}
             onClick={() => holdDecision(ctl, vm, item, b, gate.note)}
             size="sm"
+            style={s.optionBtn}
+            title={b.fullLabel}
             variant={b.variant}
           >
             {b.label}
@@ -653,6 +664,7 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
             key={b.id}
             onClick={() => holdReview(ctl, vm, item, b.id, b.label)}
             size="sm"
+            style={s.optionBtn}
             variant={b.variant}
           >
             {b.label}
