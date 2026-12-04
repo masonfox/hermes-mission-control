@@ -1,7 +1,7 @@
 /* Theme variables for the harness: the --ui-* names the plugin and the stub kit use. The plugin itself ships no
    colors; only this harness (standing in for the app's theme) defines them. */
 :root[data-theme="dark"] {
-  --ui-base: #111214;
+  --ui-base: #ffd9b5; /* host: the INK (foreground) colour, not the canvas (host: --ui-base = --theme-foreground) */
   --ui-bg-chrome: #17181b;
   --ui-bg-elevated: #202226;
   --ui-bg-quaternary: #23252a;
@@ -23,7 +23,7 @@
 }
 
 :root[data-theme="light"] {
-  --ui-base: #ffffff;
+  --ui-base: #1b1d22; /* ink, as in the host */
   --ui-bg-chrome: #f5f6f8;
   --ui-bg-elevated: #ffffff;
   --ui-bg-quaternary: #eef0f3;
@@ -46,7 +46,7 @@
 
 /* A custom skin: warm paper background, teal accent. */
 :root[data-theme="skin"] {
-  --ui-base: #f6efe3;
+  --ui-base: #2d241b; /* ink, as in the host */
   --ui-bg-chrome: #efe5d4;
   --ui-bg-elevated: #fbf6ee;
   --ui-bg-quaternary: #eadfcb;
@@ -131,7 +131,7 @@ body {
 .pane {
   flex: 0 0 auto;
   height: 100%;
-  background: var(--ui-base);
+  background: var(--ui-bg-chrome);
   border-right: 1px solid var(--ui-stroke-tertiary);
   overflow: hidden;
   /* A containing block for the report viewer's fixed scrim, so it covers the plugin pane (not the fake sidebar) and a 390 px pane shows a phone-sized sheet. */

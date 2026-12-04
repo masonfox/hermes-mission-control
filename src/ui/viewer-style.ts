@@ -142,7 +142,9 @@ export const v = {
     display: 'grid',
     gridTemplateRows: 'auto minmax(0, 1fr)',
     minHeight: 0,
-    background: 'var(--ui-base)'
+    // NOT --ui-base: in the host that is the INK colour (--ui-base = --theme-foreground; --ui-text-primary derives from
+    // it), so it painted the rail light peach on dark themes. --ui-bg-elevated is a surface step above the dialog.
+    background: 'var(--ui-bg-elevated)'
   } as CSSProperties,
   railHead: {
     padding: '12px 12px 8px',
