@@ -304,5 +304,22 @@ export const s = {
   // above are shared with desktop and are never edited for the phone layout. ──
 
   /** A hyphenated title word kept on one line (CardTitle keepHyphens). */
-  noWrap: { whiteSpace: 'nowrap' } as CSSProperties
+  noWrap: { whiteSpace: 'nowrap' } as CSSProperties,
+  /** Needs-you collapsed row on phone (design D2): header, title, meta row, action row. */
+  phoneCard: { display: 'grid', gap: 4, minWidth: 0 } as CSSProperties,
+  /** Phone card header: tag and bot on the left, the wait on the right. */
+  phoneCardHead: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    fontSize: 12,
+    color: color.tertiary
+  } as CSSProperties,
+  phoneCardWho: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } as CSSProperties,
+  /** The wait: the one strong element of the header (stale overrides the color with amber). */
+  phoneWait: { flex: '0 0 auto', fontWeight: 600, color: color.secondary, whiteSpace: 'nowrap' } as CSSProperties,
+  phoneTitle: { fontSize: 15, lineHeight: 1.35 } as CSSProperties,
+  /** The phone action row; gridTemplateColumns is set per row (main actions 1fr each, ⋯ 44px). */
+  phoneActions: { display: 'grid', gap: 6, alignItems: 'stretch', marginTop: 6 } as CSSProperties
 }

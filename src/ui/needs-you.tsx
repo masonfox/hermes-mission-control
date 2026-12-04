@@ -198,8 +198,9 @@ function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
   )
 }
 
-/** The right-aligned main action of a collapsed row, plus ⋯ on blocked cards. */
-function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean }) {
+/** The right-aligned main action of a collapsed row, plus ⋯ on blocked cards. `phone`: laid out as the full-width
+ * phone action row (PhoneActions) instead of the desktop row trail. */
+function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean; phone?: boolean }) {
   const ctl = usePage()
   const { actions } = useMC()
   const { vm } = props
@@ -209,7 +210,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   const main = rowMainAction(item, ctl.t)
   const menu = item.kind === 'decision' && isBlockedCard(item) ? <MoreMenu item={item} vm={vm} /> : null
   // Expanded, the panel holds the main action; the row keeps only ⋯.
-  if (props.expanded) return menu
+  if (props.expanded) return props.phone === true ? <PhoneActions count={0} menu={menu} /> : menu
   let control: ReactNode = null
   if (main.kind === 'decide' && item.kind === 'decision') {
     const b = main.button
@@ -275,11 +276,44 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
       )
     }
   }
+  if (props.phone === true) {
+    return (
+      <PhoneActions count={control === null ? 0 : main.kind === 'approval' ? 2 : 1} menu={menu}>
+        {control}
+      </PhoneActions>
+    )
+  }
   return (
     <>
       {control}
       {menu}
     </>
+  )
+}
+
+/**
+ * The phone action row (design D2, D3): a full-width grid. The main action fills the row (Allow and Deny share it
+ * equally) and ⋯ takes a 44 px column at the right edge; with no main action (an expanded row) the first column is
+ * left empty so ⋯ stays right. `data-mc-phone-actions` gives every control a 44 x 44 px minimum through the page's
+ * scoped style. Clicks inside never toggle the row.
+ */
+function PhoneActions(props: { count: number; menu: ReactNode; children?: ReactNode }) {
+  if (props.count === 0 && props.menu === null) return null
+  const columns = [
+    ...(props.count === 0 ? ['minmax(0, 1fr)'] : Array.from({ length: props.count }, () => 'minmax(0, 1fr)')),
+    ...(props.menu === null ? [] : ['44px'])
+  ]
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: stops clicks on the row's own buttons from toggling it.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard activation of the inner buttons never reaches the row.
+    <div
+      data-mc-phone-actions=""
+      onClick={e => e.stopPropagation()}
+      style={{ ...s.phoneActions, gridTemplateColumns: columns.join(' ') }}
+    >
+      {props.count === 0 ? <span /> : props.children}
+      {props.menu}
+    </div>
   )
 }
 
@@ -320,22 +354,31 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
     </>
   )
   if (ctl.narrow) {
-    // Phone (frame 5): tag, bot and wait on the first line, then the title and the meta line, then the actions,
-    // left-aligned.
+    // Phone card (design D2): a header with the tag and bot on the left and the wait on the right (the one strong
+    // element; amber when stale), the full-width title with no inline id and no split hyphenated words, a meta row
+    // starting with the card id, then the full-width action row.
+    const id = vm.title.id
     return (
-      <div style={{ display: 'grid', gap: 3 }}>
-        <div style={s.meta}>
-          {tag}
-          <span>{meta.bot}</span>
-          <span style={s.faint}>·</span>
-          {wait}
+      <div style={s.phoneCard}>
+        <div style={s.phoneCardHead}>
+          <span style={s.phoneCardWho}>
+            {tag}
+            <span>{meta.bot}</span>
+          </span>
+          <span style={vm.stale ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
         </div>
-        <CardTitle id={vm.title.id} title={vm.title.title} weight={600} />
-        {meta.rest === null ? null : <div style={s.metaLine}>{meta.rest}</div>}
+        <div style={s.phoneTitle}>
+          <CardTitle id={id} idPlacement="none" keepHyphens title={vm.title.title} weight={600} />
+        </div>
+        {id === null && meta.rest === null ? null : (
+          <div style={s.metaLine}>
+            {id === null ? null : <span style={s.cardId}>{id}</span>}
+            {id !== null && meta.rest !== null ? <span style={s.faint}> · </span> : null}
+            {meta.rest === null ? null : <span>{meta.rest}</span>}
+          </div>
+        )}
         {notes}
-        <ActionStrip>
-          <RowActions expanded={props.expanded} failedSession={props.failedSession} vm={vm} />
-        </ActionStrip>
+        <RowActions expanded={props.expanded} failedSession={props.failedSession} phone vm={vm} />
       </div>
     )
   }
@@ -357,17 +400,6 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
         </div>
         {notes}
       </div>
-    </div>
-  )
-}
-
-/** Controls rendered inside the row head: their clicks never toggle the row. */
-function ActionStrip(props: { children: ReactNode }) {
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: stops clicks on the row's own buttons from toggling it.
-    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard activation of the inner buttons never reaches the row.
-    <div onClick={e => e.stopPropagation()} style={s.actions}>
-      {props.children}
     </div>
   )
 }
