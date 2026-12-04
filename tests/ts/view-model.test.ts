@@ -430,6 +430,33 @@ test('bot-row search matches the status line shown: phoneParts on a narrow viewp
   )
 })
 
+test('bot-row search leaves out job names on the phone when the job state is unreadable; desktop unchanged', () => {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
+  const page = (state: 'ok' | 'unreadable', narrow: boolean | undefined) =>
+    buildPage({
+      now: NOW,
+      tz: 'America/Chicago',
+      summary: {
+        ok: true,
+        summary: { ...summary, cron: [{ ...cronProfile('ops', [job({ name: 'zz hidden scout' })]), state }] },
+        at: NOW
+      },
+      state: { ok: true, response: guardStateResponse(readJson('tests/fixtures/state.sample.json')).value },
+      gateway: { at: NOW, profiles: [] },
+      lastVisitAt: null,
+      filter: { bot: null, query: 'zz hidden scout' },
+      narrow
+    })
+  const has = (m: PageModel) => m.bots.some(b => b.bot === 'ops')
+  // On the phone the unreadable profile shows only the gap, so its hidden job name does not match.
+  assert.equal(has(page('unreadable', true)), false)
+  assert.notEqual(page('unreadable', false).bots.find(b => b.bot === 'ops')?.jobsGap ?? null, null)
+  // Readable job state on the phone, and desktop either way, still match the job name.
+  assert.equal(has(page('ok', true)), true)
+  assert.equal(has(page('unreadable', false)), true)
+  assert.equal(has(page('unreadable', undefined)), true)
+})
+
 // ── Phone job cards (improve-mobile-layout task 2.4): status pill text and tone, LAST and NEXT ──
 
 const at = (mo: number, d: number, h: number, mi = 0) => Date.UTC(2026, mo - 1, d, h, mi) / 1000
