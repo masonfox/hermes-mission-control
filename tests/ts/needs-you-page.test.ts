@@ -319,8 +319,5 @@ test('desktop titles render exactly as before: plain title text then the inline 
     .within(p.row('t_3b3fb006'))
     .find(n => n.type === 'span' && n.children.some(c => c.type === 'span' && p.text(c) === '(t_3b3fb006)'))
   assert.ok(title, 'no title span with an inline id')
-  assert.equal(
-    p.text(title),
-    'Preview native-scan duplicates: Fear and Trembling and The Essential Kierkegaard (t_3b3fb006)'
-  )
+  assert.equal(p.text(title), 'Merge duplicate Kierkegaard editions (t_3b3fb006)')
 })
