@@ -1,15 +1,36 @@
-# Visual checks (revise-mission-control-ui, tasks 4 and 7)
+# Visual checks (revise-mission-control-ui, tasks 4 and 7; improve-mobile-layout, tasks 1 and 6)
 
 `npm run visual` renders the **committed** `desktop/plugin.js` in the local fixture harness (`scripts/harness/`)
-with headless Chromium (playwright-core), with no network and no Hermes login. It runs three steps:
+with headless Chromium (playwright-core), with no network and no Hermes login. It runs four steps:
 
 1. `scripts/visual/render-frames.mjs` renders design frames 1, 3 and 5 from `docs/design/Mission Control — Design Directions.pdf` with pdf.js into `design/frame-{1,3,5}.png`. This runs only when an output is missing, or with `npm run visual -- --frames`. The output is byte-identical across runs.
-2. `scripts/visual/capture.mjs` captures the built page into `built/frame-{1,3,5}.png`. It composes `frame-{1,3,5}-side-by-side.png` (design left, built right) and writes `live-fallback-{dark,light,skin}.png`.
-3. `scripts/visual/contrast.mjs` measures the reply field in dark, light and the preset skin. It exits non-zero on a miss.
+2. `scripts/visual/capture.mjs` captures the built page into `built/frame-{1,3,5}.png`. It composes `frame-{1,3,5}-side-by-side.png` (design left, built right) and writes `live-fallback-{dark,light,skin}.png`. It also writes the 390 px phone sections `mobile/{needs-you,in-flight}-after.png` (see [Phone layout](#phone-layout-improve-mobile-layout)) and measures the phone tap targets with Playwright `boundingBox`, failing the run when ⋯ or the main action of the blocked decision, or any other control in a phone action row, is under 44 × 44 px.
+3. `scripts/visual/desktop-diff.mjs` renders five desktop shots from the base bundle and from the working bundle and compares them pixel by pixel, with zero tolerance (see [Desktop regression diff](#desktop-regression-diff)). It exits non-zero on any differing pixel.
+4. `scripts/visual/contrast.mjs` measures the reply field in dark, light and the preset skin. It exits non-zero on a miss.
 
 The browser comes from `PLAYWRIGHT_CHROMIUM_PATH`, or else the newest `chromium-*` in the Playwright cache. Chromium runs with its sandbox on; set `MC_VISUAL_NO_SANDBOX=1` to turn it off only on a host that cannot run it (some containers, root on Linux). Every request outside the script's own 127.0.0.1 server (exact origin, port included) is aborted. React for the harness is vendored under `scripts/harness/vendor/`.
 
 The harness replaces only the Hermes SDK (`scripts/harness/sdk-stub.js`). Its UI-kit stand-ins use the same `--ui-*` variables, and `harness.css` carries the real Hermes v0.23.6 `.desktop-input-chrome` rules. Those rules were copied from `apps/desktop/src/styles.css` at a6d60ed (tag v0.23.6), with the ring and card colors resolved from the nous dark, nous light and solarized presets. The page code is the real bundle.
+
+## Harness options
+
+Run the harness with `npm run harness` (`npm run build` first) and open http://127.0.0.1:4317/.
+
+| Option | Meaning |
+|---|---|
+| `?scenario=busy\|healthy\|degraded\|frame1\|frame3\|live-fallback\|mobile` | Fixture data (`scripts/harness/fixtures.js`). `mobile` is the phone check: a blocked ops Decision "Arm the dead-man's switch for the nightly re-index of the ingest queue" with ⋯, a stale Review with a long hyphenated title, an Approval, a Failed job, one snoozed card (totals "2 waiting on you · 4 waiting on cards/time · 5 scheduled · 140 done · 1 snoozed"), and an ops bot with five jobs: ok today, ok on another weekday, last run more than 7 days ago, never run, and paused. The visual scripts render it at the morning clock (Thu 11:30 AM). |
+| `?w=desktop\|phone\|mobile` | Pane width: `desktop` 1100 px; `phone` 400 px (narrow, the width of design frame 5); `mobile` 390 px (narrow, an iPhone). |
+| `?theme=dark\|light\|skin` | Theme variables. |
+| `?open=<card id>`, `?keys=j,j,Enter` | Expand an item; replay key presses after load. |
+| `MC_PLUGIN_BUNDLE=<path> npm run harness` | Serve that file at `/desktop/plugin.js` instead of the working bundle, e.g. a pre-change bundle written with `git show efbbdb0:desktop/plugin.js > /tmp/base.js`. |
+
+## Phone layout (improve-mobile-layout)
+
+`npm run visual` writes `mobile/needs-you-after.png` and `mobile/in-flight-after.png`: the Needs-you and In-flight sections of the `mobile` scenario at `w=mobile` (390 px), dark, with the ops bot expanded in In flight. `npm run visual -- --before` also writes `mobile/{needs-you,in-flight}-before.png` from the base bundle (`git show <rev>:desktop/plugin.js`, served through `MC_PLUGIN_BUNDLE`); `--base <rev>` picks the revision, default `efbbdb0` (the branch base). The before pair is committed once, so later runs regenerate only the after pair.
+
+## Desktop regression diff
+
+`scripts/visual/desktop-diff.mjs` (also runnable alone: `node scripts/visual/desktop-diff.mjs [--base <rev>]`) captures frame 1 (`frame1`, `open=t_3b3fb006`), frame 3 (`frame3`) and the live fallback (`open=t_4853e306`) in dark, light and skin. It renders each once from the base bundle (default `efbbdb0`) and once from the working `desktop/plugin.js`, with the same browser, clock, viewport and `deviceScaleFactor: 1`, animations off. Each pair is compared pixel by pixel in Chromium (`getImageData`), with zero tolerance. On any difference it writes a red-overlay PNG per shot to `desktop-diff/` (git-ignored) and exits 1. It was proven to catch a deliberate 1 px change: the section box radius 6 → 7 px gave about 220 differing pixels per shot.
 
 ## Files
 

@@ -40,8 +40,48 @@ const FRAMES = [
   { n: 5, scenario: 'frame1', w: 'phone', open: FRAME_OPEN, clock: CLOCK.morning, label: 'phone, busy, expanded' }
 ]
 
+/** The smallest tap target allowed in the phone action row (needs-you-queue "Phone tap targets"). */
+const MIN_TAP = 44
+
+/**
+ * Measures the phone tap targets (task 6.4) with Playwright boundingBox: ⋯ and the main action ("Arm it") of the
+ * blocked dead-man's-switch decision, plus every other control in a phone action row. Returns the failures.
+ */
+async function measureTapTargets(page) {
+  const failures = []
+  const row = page.locator('[data-mc-row]').filter({ hasText: 't_9f2c1a77' }).first()
+  const named = [
+    ['⋯ (More actions)', row.getByRole('button', { name: 'More actions', exact: true })],
+    ['main action (Arm it)', row.getByRole('button', { name: 'Arm it', exact: true })]
+  ]
+  for (const [label, loc] of named) {
+    const box = (await loc.count()) === 1 ? await loc.boundingBox() : null
+    if (box === null) {
+      failures.push(`${label}: not found`)
+      continue
+    }
+    const size = `${Math.round(box.width)} x ${Math.round(box.height)} px`
+    console.log(`capture: tap target ${label}: ${size}`)
+    if (box.width < MIN_TAP || box.height < MIN_TAP) failures.push(`${label}: ${size}`)
+  }
+  const all = page.locator('[data-mc-phone-actions] button')
+  const n = await all.count()
+  if (n === 0) failures.push('no [data-mc-phone-actions] controls rendered')
+  for (let i = 0; i < n; i++) {
+    const b = all.nth(i)
+    const box = await b.boundingBox()
+    if (box !== null && (box.width < MIN_TAP || box.height < MIN_TAP)) {
+      const name = ((await b.getAttribute('aria-label')) ?? (await b.textContent()) ?? '').trim()
+      failures.push(`${name}: ${Math.round(box.width)} x ${Math.round(box.height)} px`)
+    }
+  }
+  if (failures.length === 0)
+    console.log(`capture: all ${n} phone action controls are at least ${MIN_TAP} x ${MIN_TAP} px`)
+  return failures
+}
+
 /** The 390 px Needs-you and In-flight sections of the mobile scenario, ops expanded in In flight. Returns the
- * console errors seen. */
+ * console errors seen, plus (for the working bundle, `suffix` "after") any tap target under 44 x 44 px. */
 async function captureMobile(browser, origin, suffix) {
   const { page, errors, close } = await openHarness(browser, origin, {
     scenario: 'mobile',
@@ -50,6 +90,9 @@ async function captureMobile(browser, origin, suffix) {
     clock: CLOCK.morning
   })
   try {
+    if (suffix === 'after') {
+      for (const f of await measureTapTargets(page)) errors.push(`tap target under ${MIN_TAP} x ${MIN_TAP} px: ${f}`)
+    }
     const sections = page.locator('.pane section')
     await sections.nth(1).locator('[data-mc-row] > [role="button"]').filter({ hasText: /^ops/ }).click()
     await page.mouse.move(0, 0)
@@ -134,7 +177,7 @@ async function main() {
       const errors = await captureMobile(browser, origin, suffix)
       if (errors.length > 0) {
         failed = true
-        console.error(`capture: console errors in mobile (${suffix}):\n  ${errors.join('\n  ')}`)
+        console.error(`capture: mobile (${suffix}) failed:\n  ${errors.join('\n  ')}`)
       }
     }
     const page = await browser.newPage()

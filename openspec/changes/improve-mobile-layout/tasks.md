@@ -63,7 +63,7 @@
 ## 5. Build and docs
 
 - [x] 5.1 Run `npm run build` to rebuild `desktop/plugin.js`, then run `npm run check`. Verify that it is green (lint, typecheck, tests, bundle check).
-- [ ] 5.2 Document the `w=mobile` mode, the `mobile` scenario, `MC_PLUGIN_BUNDLE`, `--before` and the desktop diff in the visual-check / harness docs (`docs/visual-checks/README.md`, or the header comments of the touched scripts if no README exists). Verify that the documented commands run as written.
+- [x] 5.2 Document the `w=mobile` mode, the `mobile` scenario, `MC_PLUGIN_BUNDLE`, `--before` and the desktop diff in the visual-check / harness docs (`docs/visual-checks/README.md`, or the header comments of the touched scripts if no README exists). Verify that the documented commands run as written.
 
 ## 6. Verification (integration)
 
