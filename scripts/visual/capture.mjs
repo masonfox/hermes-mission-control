@@ -42,12 +42,15 @@ const FRAMES = [
 
 /** The smallest tap target allowed in the phone action row (needs-you-queue "Phone tap targets"). */
 const MIN_TAP = 44
+/** The lowest effective opacity (the element's times all its ancestors') a required phone control may have. */
+const MIN_OPACITY = 0.9
 
 /**
  * Measures the phone tap targets (task 6.4) with Playwright boundingBox. Each expected control of the mobile fixture
- * must be present once in its row, visible and at least 44 x 44 px: ⋯ and the main action ("Arm it") of the blocked
- * dead-man's-switch decision, Allow and Deny on the approval, Accept on the review and Open thread on the failed job.
- * Every other visible control in a phone action row is size-checked too. Returns the failures.
+ * must be present once in its row, visible, at an effective opacity (product over it and its ancestors) of at least
+ * 0.9, and at least 44 x 44 px: ⋯ and the main action ("Arm it") of the blocked dead-man's-switch decision, Allow and
+ * Deny on the approval, Accept on the review and Open thread on the failed job. Every other visible control in a
+ * phone action row is size-checked too. Returns the failures.
  */
 async function measureTapTargets(page) {
   const failures = []
@@ -71,8 +74,15 @@ async function measureTapTargets(page) {
       continue
     }
     const size = `${Math.round(box.width)} x ${Math.round(box.height)} px`
-    console.log(`capture: tap target ${label}: ${size}`)
-    if (box.width < MIN_TAP || box.height < MIN_TAP) failures.push(`${label}: ${size}`)
+    const opacity = await loc.evaluate(el => {
+      let o = 1
+      for (let n = el; n !== null; n = n.parentElement) o *= Number.parseFloat(getComputedStyle(n).opacity)
+      return o
+    })
+    console.log(`capture: tap target ${label}: ${size}, opacity ${opacity}`)
+    if (box.width < MIN_TAP || box.height < MIN_TAP)
+      failures.push(`${label}: ${size}, under ${MIN_TAP} x ${MIN_TAP} px`)
+    if (!(opacity >= MIN_OPACITY)) failures.push(`${label}: effective opacity ${opacity} below ${MIN_OPACITY}`)
   }
   const all = page.locator('[data-mc-phone-actions] button')
   const n = await all.count()
@@ -82,7 +92,9 @@ async function measureTapTargets(page) {
     const box = await b.boundingBox()
     if (box !== null && (box.width < MIN_TAP || box.height < MIN_TAP)) {
       const name = ((await b.getAttribute('aria-label')) ?? (await b.textContent()) ?? '').trim()
-      failures.push(`${name}: ${Math.round(box.width)} x ${Math.round(box.height)} px`)
+      failures.push(
+        `${name}: ${Math.round(box.width)} x ${Math.round(box.height)} px, under ${MIN_TAP} x ${MIN_TAP} px`
+      )
     }
   }
   if (failures.length === 0)
@@ -154,8 +166,9 @@ async function measureChips(page) {
 }
 
 /** The 390 px Needs-you and In-flight sections of the mobile scenario, ops expanded in In flight. Returns the
- * console errors seen, plus (for the working bundle, `suffix` "after") any tap target under 44 x 44 px and any
- * totals-chip layout failure (not two columns over three rows, or a chip that wraps). */
+ * console errors seen, plus (for the working bundle, `suffix` "after") any tap target under 44 x 44 px or below 0.9
+ * effective opacity and any totals-chip layout failure (not in the two-column row-major grid, overlapping, or a chip
+ * that wraps). */
 async function captureMobile(browser, origin, suffix) {
   const { page, errors, close } = await openHarness(browser, origin, {
     scenario: 'mobile',
@@ -165,7 +178,7 @@ async function captureMobile(browser, origin, suffix) {
   })
   try {
     if (suffix === 'after') {
-      for (const f of await measureTapTargets(page)) errors.push(`tap target under ${MIN_TAP} x ${MIN_TAP} px: ${f}`)
+      for (const f of await measureTapTargets(page)) errors.push(`tap target: ${f}`)
       for (const f of await measureChips(page)) errors.push(`totals chips: ${f}`)
     }
     const sections = page.locator('.pane section')
