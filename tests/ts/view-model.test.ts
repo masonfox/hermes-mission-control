@@ -442,6 +442,15 @@ test('phone job cards: status, tone, LAST and NEXT for every job state; the desk
       last_status: 'delivery_failed',
       last_run_at: at(12, 3, 16),
       next_run_at: null
+    }),
+    job({
+      id: 'j_pfail',
+      name: 'paused failing job',
+      paused: true,
+      last_status: 'error',
+      failure_streak: 2,
+      last_run_at: at(12, 1, 9),
+      next_run_at: null
     })
   ]
   const ops = jobsPage(jobs).bots.find(b => b.bot === 'ops')
@@ -487,4 +496,13 @@ test('phone job cards: status, tone, LAST and NEXT for every job state; the desk
     next: '—',
     line: 'delivery job · delivery failed · last checked 10:00 AM'
   })
+  // Paused with a failed last run: the phone pill reads paused (neutral); the desktop line and the failure
+  // indicator are unchanged.
+  assert.deepEqual(row('j_pfail'), {
+    status: { text: 'paused', tone: 'neutral' },
+    last: 'Tue 3:00 AM',
+    next: 'Paused',
+    line: 'paused failing job · failed · last checked Tue 3:00 AM'
+  })
+  assert.equal(ops.jobs.find(x => x.key === 'ops:j_pfail')?.failing, true)
 })

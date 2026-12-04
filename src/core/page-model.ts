@@ -254,8 +254,11 @@ function jobStatus(job: CronJob, t: Translate): JobStatusVM {
 }
 
 function jobVM(profile: string, job: CronJob, now: number, tz: string | undefined, t: Translate): JobVM {
+  // The desktop line keeps the failure-first status; the phone pill puts paused or disabled first, so it agrees
+  // with the "Paused" NEXT field (the failure indicator still comes from `failing`).
   const status = jobStatus(job, t)
   const paused = job.paused || !job.enabled
+  const pill: JobStatusVM = paused ? { text: t('inFlight.status.paused'), tone: 'neutral' } : status
   const parts = [job.name, status.text]
   if (job.last_run_at !== null) parts.push(t('inFlight.lastChecked', formatClock(job.last_run_at, now, tz)))
   if (job.enabled && !job.paused && job.next_run_at !== null)
@@ -265,7 +268,7 @@ function jobVM(profile: string, job: CronJob, now: number, tz: string | undefine
     name: job.name,
     line: parts.join(' · '),
     failing: failureStreak(job) > 0,
-    status,
+    status: pill,
     last: job.last_run_at === null ? t('inFlight.never') : formatDayClock(job.last_run_at, now, tz, t),
     next: paused
       ? t('inFlight.pausedNext')
