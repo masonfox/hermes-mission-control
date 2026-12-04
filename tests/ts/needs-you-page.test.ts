@@ -370,7 +370,11 @@ test('phone: the id moves from the title to the start of the meta row; hyphenate
   const bot = row.find(n => n.type === 'span' && p.text(n) === 'ops')
   assert.deepEqual(bot?.props.style as object, { minWidth: 0, overflowWrap: 'anywhere' })
   const tag = row.find(n => n.type === 'span' && p.text(n) === 'Decision')
-  assert.equal((tag?.props.style as { flexShrink?: number } | undefined)?.flexShrink, 0)
+  const tagStyle = tag?.props.style as { flexShrink?: number; fontWeight?: number; color?: string } | undefined
+  assert.equal(tagStyle?.flexShrink, 0)
+  // The tag is quieter than the wait: tertiary text at regular weight.
+  assert.equal(tagStyle?.fontWeight, 400)
+  assert.equal(tagStyle?.color, 'var(--ui-text-tertiary)')
 })
 
 test('phone: expanded, the id returns inline in the title and leaves the meta row (no empty row, no stray middot)', async () => {

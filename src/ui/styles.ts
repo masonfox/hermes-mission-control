@@ -325,11 +325,12 @@ export const s = {
     color: color.tertiary
   } as CSSProperties,
   phoneCardWho: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } as CSSProperties,
-  /** The phone header's type tag: the desktop tag box, never shrunk by a long bot name. */
+  /** The phone header's type tag (design D2): the desktop tag box in tertiary text at regular weight, so the wait
+   * stays the one strong element; never shrunk by a long bot name. */
   phoneTag: {
     fontSize: 11,
-    fontWeight: 600,
-    color: color.secondary,
+    fontWeight: 400,
+    color: color.tertiary,
     border: `1px solid ${color.stroke}`,
     borderRadius: 4,
     padding: '0 5px',
