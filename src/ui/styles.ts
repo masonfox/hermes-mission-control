@@ -1,9 +1,10 @@
 // Inline style objects. Theme variables only (light, dark and custom skins); amber (--ui-yellow) means stale only,
 // accent means "waiting on you", red means failure.
 import type { CSSProperties } from 'react'
+import type { JobStatusVM } from '../core/page-model.ts'
 
 /** A phone job's state (JobStatusVM tone): the pill tint and its leading dot. */
-type JobTone = 'ok' | 'bad' | 'neutral'
+type JobTone = JobStatusVM['tone']
 const TONE_COLOR: Record<JobTone, string> = {
   ok: 'var(--ui-green)',
   bad: 'var(--ui-red)',
