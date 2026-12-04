@@ -141,6 +141,10 @@ export const en = {
     snoozedUntil: (time: string) => `Snoozed until ${time}`,
     staleChanged: 'This card changed since you opened it. The page has been refreshed.',
     sendFailed: 'Could not send. Nothing was changed.',
+    backendStale:
+      'Could not send: the Mission Control backend is older than this page. Restart the Hermes gateway, then try again. Nothing was changed.',
+    cliFailed:
+      'Could not send: the Hermes kanban command failed. Nothing was changed. The details are in the Hermes logs (errors.log).',
     partialFailed: 'Comment saved, but the card did not move. Choose again to finish.',
     respondFailed: 'Could not answer here. Open the thread to answer it there.',
     openThreadUnavailable: 'Open this thread from the sidebar; this version of Hermes cannot open it from here.',

@@ -64,6 +64,32 @@ export function isConflict(e: unknown): boolean {
 }
 
 /**
+ * True when a REST error says the route does not exist on the running backend (a plain 404/405, or the framework's
+ * "Not Found" / "Method Not Allowed" body): a gateway started before the plugin gained the route. The backend's own
+ * 404 (`{"error": "not_found"}`, an unknown card) is not this.
+ */
+export function isMissingRoute(e: unknown): boolean {
+  const status = statusOf(e)
+  const message = errorText(e)
+  if (bodyError(message) !== null) return false
+  if (status !== null) return status === 404 || status === 405
+  return /^\s*(404|405)\b/.test(message) || /\b(Not Found|Method Not Allowed)\b/.test(message)
+}
+
+/** True when the backend reports that the `hermes kanban` command it ran failed (502 `{"error": "cli_failed"}`). */
+export function isCliFailure(e: unknown): boolean {
+  const message = errorText(e)
+  if (bodyError(message) === 'cli_failed') return true
+  if (typeof e === 'object' && e !== null) {
+    const r = e as { body?: unknown; data?: unknown; detail?: unknown; response?: { data?: unknown } }
+    for (const b of [r.body, r.data, r.detail, r.response?.data]) {
+      if (typeof b === 'object' && b !== null && (b as { error?: unknown }).error === 'cli_failed') return true
+    }
+  }
+  return false
+}
+
+/**
  * The step a failed card write names (`{"error": "cli_failed", "step": "comment" | "unblock"}`, contract
  * "POST /cards/{id}/resume"), from a structured body or from the "<status>: <body>" error message the Desktop
  * transport throws. Null when the error names no step.

@@ -281,7 +281,7 @@ test('a 409 when the held resume is sent refreshes the queue and says the card c
   assert.ok(p.summaryReads() > before, 'queue not refreshed')
 })
 
-test('502 at the comment step: "Could not send. Nothing was changed." and the text is back in the box', async () => {
+test('502 at the comment step: the CLI-failure toast and the text is back in the box', async () => {
   const p = await mountPage({
     write: async () => {
       throw new Error('502: {"error":"cli_failed","step":"comment","detail":"boom"}')
@@ -291,7 +291,11 @@ test('502 at the comment step: "Could not send. Nothing was changed." and the te
   p.type('go with A')
   clickNode(p.button('Send & resume'))
   await p.run.advance(10_000)
-  assert.ok(p.run.toasts.includes('Could not send. Nothing was changed.'))
+  assert.ok(
+    p.run.toasts.includes(
+      'Could not send: the Hermes kanban command failed. Nothing was changed. The details are in the Hermes logs (errors.log).'
+    )
+  )
   assert.equal(p.box()?.props.value, 'go with A')
   assert.equal(p.buttons('Retry resume').length, 0)
 })
@@ -470,7 +474,10 @@ test('a review whose complete step fails says the comment was saved; a comment-s
   clickNode(p.button('Accept'))
   await p.run.advance(10_000)
   await p.run.flush()
-  assert.equal(p.run.toasts.at(-1), 'Could not send. Nothing was changed.')
+  assert.equal(
+    p.run.toasts.at(-1),
+    'Could not send: the Hermes kanban command failed. Nothing was changed. The details are in the Hermes logs (errors.log).'
+  )
   assert.equal(p.box()?.props.value, 'ship it')
 })
 
@@ -624,4 +631,34 @@ test('Undo of a held re-choice never restores a saved note once the card shows a
   assert.equal(p.cardWrites().length, 1)
   if (p.box() === undefined) p.expand('t_3b3fb006')
   assert.equal(p.box()?.props.value ?? '', '')
+})
+
+test('a resume against a backend without the route says it is out of date, and keeps the text', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw Object.assign(new Error('Not Found'), { status: 404 })
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('Do both')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  const stale =
+    'Could not send: the Mission Control backend is older than this page. Restart the Hermes gateway, then try again. Nothing was changed.'
+  assert.ok(p.run.toasts.includes(stale), p.run.toasts.join(' | '))
+  assert.ok(!p.run.toasts.includes('Could not send. Nothing was changed.'))
+  assert.equal(p.box()?.props.value, 'Do both')
+})
+
+test('any other failure keeps the generic "Could not send" toast', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw new Error('network down')
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('Do both')
+  clickNode(p.button('Send & resume'))
+  await p.run.advance(10_000)
+  assert.ok(p.run.toasts.includes('Could not send. Nothing was changed.'), p.run.toasts.join(' | '))
 })
