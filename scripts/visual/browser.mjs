@@ -3,9 +3,10 @@
 // Chromium runs with its sandbox on. MC_VISUAL_NO_SANDBOX=1 turns it off, only for hosts that cannot run the
 // sandbox (e.g. some containers or root on Linux).
 
-import { existsSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { homedir, platform } from 'node:os'
+import { homedir, platform, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -87,13 +88,31 @@ export function freePort() {
   })
 }
 
+/** The revision the "before" images and the desktop diff render (the branch base of improve-mobile-layout). */
+export const BASE_REV = 'efbbdb0'
+
+/** `--base <rev>` from argv, else BASE_REV. */
+export function baseRev(argv = process.argv) {
+  const i = argv.indexOf('--base')
+  return i >= 0 && argv[i + 1] ? argv[i + 1] : BASE_REV
+}
+
+/** Writes `git show <rev>:desktop/plugin.js` to a fresh temp file and returns its path (for MC_PLUGIN_BUNDLE). */
+export function baseBundle(rev = BASE_REV) {
+  const bytes = execFileSync('git', ['show', `${rev}:desktop/plugin.js`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })
+  const file = join(mkdtempSync(join(tmpdir(), 'mc-base-')), 'plugin.js')
+  writeFileSync(file, bytes)
+  return file
+}
+
 /** Starts scripts/harness/serve.mjs on port 0 and reads the port it bound from its first stdout line, so no other
- * process can take the port between choosing and binding it. Resolves to { origin, stop }. */
-export async function startHarness() {
+ * process can take the port between choosing and binding it. `bundle`: an alternate plugin bundle to serve at
+ * /desktop/plugin.js (MC_PLUGIN_BUNDLE); default the working desktop/plugin.js. Resolves to { origin, stop }. */
+export async function startHarness(bundle = null) {
   const { spawn } = await import('node:child_process')
   const child = spawn(process.execPath, [join(ROOT, 'scripts', 'harness', 'serve.mjs')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: '0' },
+    env: { ...process.env, PORT: '0', MC_PLUGIN_BUNDLE: bundle ?? '' },
     stdio: ['ignore', 'pipe', 'inherit']
   })
   let out = ''

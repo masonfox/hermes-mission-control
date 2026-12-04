@@ -13,7 +13,7 @@
   - an ops bot with 5 jobs (ok today, ok another weekday, last run more than 7 days ago, never run, paused) and a failing job on another bot.
 
   Verify with the harness at `?scenario=mobile&w=mobile`.
-- [ ] 1.5 Add the mobile captures to `scripts/visual/capture.mjs`. Write `docs/visual-checks/mobile/{needs-you,in-flight}-after.png` from the current bundle at `w=mobile`, with ops expanded for In flight. With `--before`, also write the `-before.png` pair from the base bundle (`git show efbbdb0:desktop/plugin.js` into a temp file, served via `MC_PLUGIN_BUNDLE`). Run `npm run visual -- --before` now, before any UI change, and commit the before images. Verify both before PNGs exist and show the current poor layout.
+- [x] 1.5 Add the mobile captures to `scripts/visual/capture.mjs`. Write `docs/visual-checks/mobile/{needs-you,in-flight}-after.png` from the current bundle at `w=mobile`, with ops expanded for In flight. With `--before`, also write the `-before.png` pair from the base bundle (`git show efbbdb0:desktop/plugin.js` into a temp file, served via `MC_PLUGIN_BUNDLE`). Run `npm run visual -- --before` now, before any UI change, and commit the before images. Verify both before PNGs exist and show the current poor layout.
 - [ ] 1.6 Add `scripts/visual/desktop-diff.mjs` (design D9) and call it from `visual.mjs`:
   - captures: frame 1, frame 3, and the live fallback in dark, light and skin;
   - comparison: base bundle against current bundle, zero tolerance;

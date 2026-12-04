@@ -2,16 +2,21 @@
 //   docs/visual-checks/built/frame-{1,3,5}.png        the harness render of each frame
 //   docs/visual-checks/frame-{1,3,5}-side-by-side.png design (left) and built (right)
 //   docs/visual-checks/live-fallback-{dark,light,skin}.png  the live t_4853ea09 pair, the event-3061 ask expanded
+//   docs/visual-checks/mobile/{needs-you,in-flight}-after.png  the 390 px phone sections (scenario mobile, ops expanded
+//                                                     in In flight), from the working desktop/plugin.js
+//   with --before, also docs/visual-checks/mobile/{needs-you,in-flight}-before.png from the base bundle
+//   (`git show <rev>:desktop/plugin.js`, rev from --base, default efbbdb0), served via MC_PLUGIN_BUNDLE
 // Uses the committed desktop/plugin.js. No network (only 127.0.0.1 is reachable) and no Hermes login.
 // Needs docs/visual-checks/design/frame-*.png (scripts/visual/render-frames.mjs).
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CLOCK, launch, openHarness, PANE_WIDTHS, ROOT, startHarness } from './browser.mjs'
+import { baseBundle, baseRev, CLOCK, launch, openHarness, PANE_WIDTHS, ROOT, startHarness } from './browser.mjs'
 
 const OUT = join(ROOT, 'docs', 'visual-checks')
 const BUILT = join(OUT, 'built')
 const DESIGN = join(OUT, 'design')
+const MOBILE = join(OUT, 'mobile')
 
 /** The decision the design shows expanded in frames 1 and 5. */
 const FRAME_OPEN = 't_3b3fb006'
@@ -26,6 +31,12 @@ const FRAMES = [
 
 /** Screenshots the whole plugin pane: grows the viewport until the page's own scroller no longer scrolls. */
 async function shootPane(page, path) {
+  await growToContent(page)
+  return page.locator('.pane').screenshot({ path, animations: 'disabled' })
+}
+
+/** Grows the viewport until the page's own scroller no longer scrolls, so every section is fully on screen. */
+async function growToContent(page) {
   const contentHeight = await page.evaluate(() => {
     const pane = document.querySelector('.pane')
     let max = pane.clientHeight
@@ -41,7 +52,34 @@ async function shootPane(page, path) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: size.width, height: Math.ceil(contentHeight + bar + 2) })
   await page.waitForTimeout(150)
-  return page.locator('.pane').screenshot({ path, animations: 'disabled' })
+}
+
+/** The 390 px Needs-you and In-flight sections of the mobile scenario, ops expanded in In flight. Returns the
+ * console errors seen. */
+async function captureMobile(browser, origin, suffix) {
+  const { page, errors, close } = await openHarness(browser, origin, {
+    scenario: 'mobile',
+    theme: 'dark',
+    w: 'mobile',
+    clock: CLOCK.morning
+  })
+  try {
+    const sections = page.locator('.pane section')
+    await sections.nth(1).locator('[data-mc-row] > [role="button"]').filter({ hasText: /^ops/ }).click()
+    await page.mouse.move(0, 0)
+    await growToContent(page)
+    for (const [i, name] of [
+      [0, 'needs-you'],
+      [1, 'in-flight']
+    ]) {
+      const file = join(MOBILE, `${name}-${suffix}.png`)
+      await sections.nth(i).screenshot({ path: file, animations: 'disabled' })
+      console.log(`capture: wrote ${file}`)
+    }
+  } finally {
+    await close()
+  }
+  return errors
 }
 
 function dataUrl(file) {
@@ -67,13 +105,17 @@ async function main() {
     if (!existsSync(file)) throw new Error(`missing ${file}: run node scripts/visual/render-frames.mjs first`)
   }
   mkdirSync(BUILT, { recursive: true })
-  const harness = await startHarness()
+  mkdirSync(MOBILE, { recursive: true })
+  const before = process.argv.includes('--before') ? await startHarness(baseBundle(baseRev())) : null
   // Each resource is released even if a later one fails to start or to close.
+  let harness
   let browser
   try {
+    harness = await startHarness()
     browser = await launch()
   } catch (e) {
-    harness.stop()
+    harness?.stop()
+    before?.stop()
     throw e
   }
   let failed = false
@@ -99,6 +141,16 @@ async function main() {
       await close()
       console.log(`capture: wrote ${s.file}`)
     }
+    for (const [origin, suffix] of [
+      ...(before === null ? [] : [[before.origin, 'before']]),
+      [harness.origin, 'after']
+    ]) {
+      const errors = await captureMobile(browser, origin, suffix)
+      if (errors.length > 0) {
+        failed = true
+        console.error(`capture: console errors in mobile (${suffix}):\n  ${errors.join('\n  ')}`)
+      }
+    }
     const page = await browser.newPage()
     for (const f of FRAMES) {
       const width = PANE_WIDTHS[f.w]
@@ -113,6 +165,7 @@ async function main() {
       await browser.close()
     } finally {
       harness.stop()
+      before?.stop()
     }
   }
   if (failed) process.exit(1)

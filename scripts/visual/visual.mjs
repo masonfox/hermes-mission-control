@@ -1,7 +1,8 @@
 // `npm run visual`: the whole visual check (design D7), offline.
 //   1. render-frames.mjs, only when docs/visual-checks/design/frame-{1,3,5}.png are missing, or with --frames
 //      (`npm run visual -- --frames`) to re-render them from the PDF;
-//   2. capture.mjs: harness screenshots and the side-by-side images;
+//   2. capture.mjs: harness screenshots, the side-by-side images and the 390 px mobile sections (`--before` also
+//      writes the mobile "before" pair from the base bundle; `--base <rev>` picks the base, default efbbdb0);
 //   3. contrast.mjs: the reply-field contrast table (exits non-zero below the thresholds).
 // Exits non-zero when any step fails; later steps still run so one run shows everything.
 
@@ -15,10 +16,16 @@ const steps = []
 if (process.argv.includes('--frames') || frames.some(f => !existsSync(f))) steps.push('render-frames.mjs')
 steps.push('capture.mjs', 'contrast.mjs')
 
+// --before and --base <rev> go to the steps that render the base bundle (capture.mjs, desktop-diff.mjs).
+const passThrough = process.argv.slice(2).filter(a => a !== '--frames')
+
 const failed = []
 for (const step of steps) {
   console.log(`\n── visual: ${step}`)
-  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'visual', step)], { cwd: ROOT, stdio: 'inherit' })
+  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'visual', step), ...passThrough], {
+    cwd: ROOT,
+    stdio: 'inherit'
+  })
   if (r.status !== 0) failed.push(step)
 }
 if (failed.length > 0) {
