@@ -1,4 +1,5 @@
-// Reports (reports-feed): unread first with a bold title and a dot; opening expands in place, marks it read through
+// Reports (reports-feed): unread first with a bold title and a dot, collapsed rows carry title/bot/time only (the
+// report text lives solely in the expansion); opening expands in place, marks it read through
 // the Inbox, shows the full text (session.transcript when the gateway has it) and a "Continue with <bot>" reply
 // box that starts empty. Archive = Inbox read + the plugin's server-side archive list.
 import { Button, queryClient, useQuery } from '@hermes/plugin-sdk'
@@ -84,20 +85,6 @@ function ReportRow(props: { vm: ReportVM }) {
             {vm.botName} · {vm.delivered}
           </span>
         </div>
-        {vm.preview === '' ? null : (
-          <div
-            style={{
-              ...s.line,
-              color: color.tertiary,
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden'
-            }}
-          >
-            {vm.preview}
-          </div>
-        )}
       </div>
     </div>
   )
