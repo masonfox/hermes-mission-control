@@ -19,7 +19,7 @@ import { usePage } from './page-ctl.tsx'
 import { color, s } from './styles.ts'
 
 /** "Card title (t_id)": the id stays at the end, smaller and dimmer; the title wraps, never an ellipsis.
- * Phone Needs-you rows (design D4) pass `idPlacement="none"` (the id moves to the meta row) and `keepHyphens`
+ * Phone Needs-you rows (design D4) pass `idPlacement="none"` (the id moves to the meta row); phone rows pass `keepHyphens`
  * (hyphenated words of up to 24 characters never split at the hyphen). The defaults render exactly as before. */
 export function CardTitle(props: {
   title: string

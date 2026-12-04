@@ -38,7 +38,7 @@ function StatusLine(props: { row: BotRowVM }) {
           return (
             <span key={`c${p.card.id}`}>
               {sep}
-              <CardTitle id={p.card.id} title={p.card.title} weight={400} />
+              <CardTitle id={p.card.id} keepHyphens={ctl.narrow} title={p.card.title} weight={400} />
             </span>
           )
         }
@@ -110,7 +110,7 @@ function BotRow(props: { row: BotRowVM; compact: boolean }) {
                 <span style={{ ...s.small, color: color.tertiary }}>
                   {ctl.t(a.status === 'running' ? 'inFlight.cardRunning' : 'inFlight.cardReady')}
                 </span>
-                <CardTitle id={a.card.id} title={a.card.title} weight={400} />
+                <CardTitle id={a.card.id} keepHyphens={ctl.narrow} title={a.card.title} weight={400} />
               </div>
               {a.latest === null ? null : <div style={{ ...s.small, ...s.dim }}>{a.latest}</div>}
             </div>
