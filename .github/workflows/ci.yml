@@ -84,3 +84,19 @@ jobs:
         with:
           node-version: 24
       - run: npx --yes @fission-ai/openspec@2.1.1 validate add-mission-control-page --strict
+
+  version-bump:
+    name: version bump (PR must raise the version above main and existing tags)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # base branch and tags are needed for the comparison
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Version is greater than the base branch and existing tags
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: node scripts/check-version-bump.mjs
