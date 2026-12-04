@@ -16,7 +16,7 @@ import { ROOT } from './browser.mjs'
 const frames = [1, 3, 5].map(n => join(ROOT, 'docs', 'visual-checks', 'design', `frame-${n}.png`))
 const steps = []
 if (process.argv.includes('--frames') || frames.some(f => !existsSync(f))) steps.push('render-frames.mjs')
-steps.push('capture.mjs', 'desktop-diff.mjs', 'contrast.mjs')
+steps.push('capture.mjs', 'desktop-diff.mjs', 'contrast.mjs', 'long-rec.mjs')
 
 // --before and --base <rev> go to the steps that render the base bundle (capture.mjs, desktop-diff.mjs).
 const passThrough = process.argv.slice(2).filter(a => a !== '--frames')

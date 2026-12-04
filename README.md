@@ -80,6 +80,10 @@ the lettered form and new limits in `openspec/changes/revise-mission-control-ui/
   2,000 (the page clamps long text on display). More than 4 options, or anything invalid, shows the
   question with a reply box and no buttons. A `RECOMMEND` that names an unknown key shows the options with
   no recommendation, marked "recommendation unclear".
+- **Keep it tight** (`openspec/changes/fix-recommends-panel-overflow/`): `RECOMMEND:` is one short sentence
+  (about 120 characters at most) and option labels about 40, with steps and caveats in the detail after the
+  blank line. The page clamps button text to 40 characters (full label in the tooltip and the `DECISION:`
+  record) and the recommendation line to 120, and wraps whatever is left inside the panel.
 - **Answer written back**: choosing an option adds the card comment `DECISION: <key> (<Label>)` (or
   `DECISION: yes` / `DECISION: no`) followed by any typed note, then unblocks the card once.
 
