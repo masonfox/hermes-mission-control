@@ -176,6 +176,10 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
+### 0.2.1
+
+- **CI: PR version-bump check.** A pull request must raise the version in `plugin.yaml` (and `package.json`, `dashboard/manifest.json`) above `main` and above any existing `vX.Y.Z` tag, or the `version-bump` job fails and says what to change.
+
 ### 0.2.0
 
 - **Resume from the page.**
