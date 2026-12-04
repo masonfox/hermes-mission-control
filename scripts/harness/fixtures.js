@@ -8,6 +8,8 @@
 // with a long hyphenated title, an approval, a failed job, a snoozed card, and an ops bot with five jobs in every
 // job state, including one that never ran and one that is paused).
 
+import { withMarkdownReports } from './markdown-fixture.js'
+
 const H = 3600
 const D = 86400
 const ZERO = {
@@ -796,6 +798,7 @@ function mobileScenario(now) {
 
 /** One scenario: everything the stub needs. `extras.liveAskReason`: the block-event-3061 text for live-fallback. */
 export function scenario(name, now, extras = {}) {
+  if (name === 'markdown') return withMarkdownReports(frameScenario('frame3', now), now)
   if (name === 'frame1' || name === 'frame3') return frameScenario(name, now)
   if (name === 'mobile') return mobileScenario(now)
   const lastVisit = todayAt(now, 7, 2) < now - 600 ? todayAt(now, 7, 2) : now - 3 * H

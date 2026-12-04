@@ -24,5 +24,8 @@
     "pdfjs-dist": "6.5.438",
     "playwright-core": "1.65.2",
     "typescript": "5.9.2"
+  },
+  "dependencies": {
+    "marked": "18.4.0"
   }
 }
