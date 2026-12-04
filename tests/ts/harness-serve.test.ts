@@ -97,7 +97,7 @@ const fixturesUrl = pathToFileURL('scripts/harness/fixtures.js').href
 const loadFixtures = async () => (await import(fixturesUrl)) as Fixtures
 const NOW = Math.floor(new Date(2026, 11, 3, 11, 30).getTime() / 1000)
 
-for (const name of ['busy', 'healthy', 'degraded', 'frame1', 'frame3', 'live-fallback']) {
+for (const name of ['busy', 'healthy', 'degraded', 'frame1', 'frame3', 'live-fallback', 'mobile']) {
   test(`harness scenario ${name}: the summary and state pass the guards with nothing dropped`, async () => {
     const { scenario } = await loadFixtures()
     const s = scenario(name, NOW, { liveAskReason: LIVE_REASON })

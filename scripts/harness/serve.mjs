@@ -62,7 +62,7 @@ server.listen(PORT, '127.0.0.1', () => {
   const port = typeof addr === 'object' && addr ? addr.port : PORT
   console.log(`Mission Control harness: http://127.0.0.1:${port}/`)
   console.log(
-    '  ?scenario=busy|healthy|degraded|frame1|frame3|live-fallback  ?theme=dark|light|skin  ?w=desktop|phone|mobile'
+    '  ?scenario=busy|healthy|degraded|frame1|frame3|live-fallback|mobile  ?theme=dark|light|skin  ?w=desktop|phone|mobile'
   )
   console.log('  ?open=<card id>  expands that item;  ?keys=j,j,Enter  replays key presses after load')
 })

@@ -3,7 +3,10 @@
 // always shows "today". Scenarios: busy (default), healthy, degraded, frame1 and frame3 (the round-2 design sample
 // data, docs/design/mission-control-design-round2.md and PDF frames 1/3/5), and live-fallback (card t_4853ea09 as it is
 // on the live board, a blocked card with a null reason, plus a second card carrying its block-event-3061 ask, read from
-// tests/ts/fixtures/ask-block/t_4853ea09.reason.txt and passed in as `extras.liveAskReason`).
+// tests/ts/fixtures/ask-block/t_4853ea09.reason.txt and passed in as `extras.liveAskReason`), and mobile (the
+// improve-mobile-layout phone checks at ?w=mobile: a blocked decision with ⋯ and a hyphenated title, a stale review
+// with a long hyphenated title, an approval, a failed job, a snoozed card, and an ops bot with five jobs in every
+// job state, including one that never ran and one that is paused).
 
 const H = 3600
 const D = 86400
@@ -591,9 +594,210 @@ function liveCards(now, liveAskReason) {
   ]
 }
 
+// ── mobile: the phone layout checks (improve-mobile-layout design D8), clock CLOCK.morning (Thu 11:30 AM) ──
+
+function mobileCards(now) {
+  return [
+    card({
+      id: 't_9f2c1a77',
+      title: "Arm the dead-man's switch for the nightly re-index of the ingest queue",
+      assignee: 'ops',
+      event_id: 6101,
+      since: now - 4 * H,
+      session_id: '20261203_073000_ops4',
+      reason:
+        'ASK: Arm the switch before tonight’s re-index?\nOPTIONS: arm=Arm it | wait=Wait a night\nRECOMMEND: arm\nWHY: The last two re-index runs hung without paging anyone.'
+    }),
+    card({
+      id: 't_4e7b2d90',
+      title: 'Re-check the hand-picked cross-reference set after the state-of-the-art-catalog-migration',
+      assignee: 'librarian',
+      status: 'review',
+      block_kind: null,
+      event_id: 6050,
+      since: now - 3 * D - 2 * H,
+      session_id: '20261130_093000_lib3',
+      reason: 'RECOMMEND: accept\nAll 212 cross-references resolve after the migration.',
+      review_summary_full: 'RECOMMEND: accept\nAll 212 cross-references resolve after the migration.'
+    }),
+    card({
+      id: 't_1d5e8c43',
+      title: 'Pick a retention window for the follow-up logs',
+      assignee: 'dev',
+      event_id: 6120,
+      since: now - 6 * H,
+      reason: 'ASK: Keep follow-up logs for 30 or 90 days?\nRECOMMEND: 30 days'
+    })
+  ]
+}
+
+function mobileCron(now) {
+  return [
+    {
+      profile: 'default',
+      state: 'ok',
+      error: null,
+      jobs: [
+        job({
+          id: 'a1b2c3d4e5f6',
+          name: 'Daily Executive Briefing',
+          schedule: { kind: 'cron', minutes: null, expr: '0 7 * * *', run_at: null, display: '0 7 * * *' },
+          interval_seconds: D,
+          last_run_at: todayAt(now, 7, 0),
+          next_run_at: todayAt(now, 7, 0) + D
+        })
+      ]
+    },
+    {
+      profile: 'ops',
+      state: 'ok',
+      error: null,
+      jobs: [
+        // ok today: LAST "Today 7:01 AM", NEXT "Fri 7:00 AM"
+        job({
+          id: 'f1a2b3c4d5e6',
+          name: 'Nightly re-index check',
+          schedule: { kind: 'cron', minutes: null, expr: '1 7 * * *', run_at: null, display: '1 7 * * *' },
+          interval_seconds: D,
+          last_run_at: todayAt(now, 7, 1),
+          next_run_at: todayAt(now, 7, 0) + D
+        }),
+        // ok on another weekday: LAST "Mon 6:00 PM", NEXT "Mon 6:00 PM"
+        job({
+          id: 'f2a3b4c5d6e7',
+          name: 'Weekly backup verify',
+          schedule: { kind: 'cron', minutes: null, expr: '0 18 * * 1', run_at: null, display: '0 18 * * 1' },
+          interval_seconds: 7 * D,
+          last_run_at: todayAt(now, 18, 0) - 3 * D,
+          next_run_at: todayAt(now, 18, 0) + 4 * D
+        }),
+        // last run more than 7 days ago: LAST "Nov 21 9:15 AM"
+        job({
+          id: 'f3a4b5c6d7e8',
+          name: 'Certificate expiry audit',
+          schedule: { kind: 'interval', minutes: 20160, expr: null, run_at: null, display: 'every 20160m' },
+          interval_seconds: 14 * D,
+          last_run_at: todayAt(now, 9, 15) - 12 * D,
+          next_run_at: todayAt(now, 9, 15) + 2 * D
+        }),
+        // never run: LAST "Never", NEXT "Dec 23 5:57 AM"
+        job({
+          id: 'f4a5b6c7d8e9',
+          name: 'Disk SMART report',
+          schedule: { kind: 'cron', minutes: null, expr: '57 5 23 * *', run_at: null, display: '57 5 23 * *' },
+          interval_seconds: 30 * D,
+          last_run_at: null,
+          next_run_at: todayAt(now, 5, 57) + 20 * D,
+          last_status: null
+        }),
+        // paused: NEXT "Paused"
+        job({
+          id: 'f5a6b7c8d9e0',
+          name: 'Log rotation',
+          paused: true,
+          schedule: { kind: 'cron', minutes: null, expr: '0 3 * * *', run_at: null, display: '0 3 * * *' },
+          interval_seconds: D,
+          last_run_at: todayAt(now, 3, 0) - 2 * D,
+          next_run_at: null
+        })
+      ]
+    },
+    { profile: 'dev', state: 'no_jobs', error: null, jobs: [] },
+    {
+      profile: 'librarian',
+      state: 'ok',
+      error: null,
+      jobs: [
+        // failing daily job on another bot: a Failed item in Needs you and a red pill in In flight
+        job({
+          id: 'e5f6a1b2c3d4',
+          name: 'BookOrbit Book Dock Triage',
+          schedule: { kind: 'cron', minutes: null, expr: '0 9 * * *', run_at: null, display: '0 9 * * *' },
+          interval_seconds: D,
+          last_run_at: todayAt(now, 9, 0),
+          next_run_at: todayAt(now, 9, 0) + D,
+          last_status: 'error',
+          last_error: 'BookOrbit API returned 503 Service Unavailable',
+          failure_streak: 1
+        })
+      ]
+    }
+  ]
+}
+
+function mobileScenario(now) {
+  const summary = {
+    version: 1,
+    generated_at: now,
+    kanban: {
+      ok: true,
+      error: null,
+      open_mode: 'ro',
+      cards: mobileCards(now),
+      bots: {
+        default: bot({ scheduled: 3, done: 50 }),
+        ops: bot({ scheduled: 2, done: 60, blocked_person: 1, waiting_cards_time: 2 }),
+        dev: bot({ done: 10, blocked_person: 1, waiting_cards_time: 2 }),
+        librarian: bot({ done: 20, review: 1 })
+      },
+      // "2 waiting on you · 4 waiting on cards/time · 5 scheduled · 140 done · 1 snoozed"
+      totals: { ...ZERO, scheduled: 5, review: 1, blocked_person: 2, waiting_cards_time: 4, done: 140 },
+      recent_done: [
+        { id: 't_41aa0001', title: 'Rotate Proxmox API token', assignee: 'ops', completed_at: todayAt(now, 8, 10) }
+      ]
+    },
+    cron: mobileCron(now),
+    profiles: ['default', 'dev', 'librarian', 'ops']
+  }
+  const sessions = {
+    default: [
+      {
+        id: '20261203_093000_def9',
+        title: 'Rotate backup keys',
+        source: 'desktop',
+        status: 'waiting',
+        last_active: now - 40 * 60,
+        started_at: now - 55 * 60
+      }
+    ],
+    ops: [],
+    dev: [],
+    librarian: []
+  }
+  return {
+    summary,
+    state: {
+      ok: true,
+      label: null,
+      state: {
+        version: 1,
+        snoozes: [{ key: 'card:t_1d5e8c43', until: now + 20 * H }],
+        archived: [],
+        last_visit_at: todayAt(now, 7, 2)
+      }
+    },
+    inbox: { default: [], ops: [], dev: [], librarian: [] },
+    sessions,
+    approvals: {
+      '20261203_093000_def9': [
+        {
+          request_id: 'req_8a1c',
+          command: 'rsync -a --delete /srv/keys/ nas:/backup/keys/',
+          description: 'Copy the rotated backup keys to the NAS',
+          choices: ['once', 'session', 'deny'],
+          allow_permanent: false
+        }
+      ]
+    },
+    transcripts: {},
+    downProfiles: []
+  }
+}
+
 /** One scenario: everything the stub needs. `extras.liveAskReason`: the block-event-3061 text for live-fallback. */
 export function scenario(name, now, extras = {}) {
   if (name === 'frame1' || name === 'frame3') return frameScenario(name, now)
+  if (name === 'mobile') return mobileScenario(now)
   const lastVisit = todayAt(now, 7, 2) < now - 600 ? todayAt(now, 7, 2) : now - 3 * H
   const healthy = name === 'healthy'
   const degraded = name === 'degraded'
