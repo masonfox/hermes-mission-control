@@ -10,6 +10,7 @@ import {
 } from '@hermes/plugin-sdk'
 import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import { hyphenSegments } from '../core/hyphen-words.ts'
 import { SNOOZE_CHOICES, snoozeUntil } from '../core/snooze.ts'
 import { tokenize } from '../core/text-chips.ts'
 import { formatClock } from '../core/time.ts'
@@ -17,16 +18,35 @@ import { rowTreatment } from '../core/view-model.ts'
 import { usePage } from './page-ctl.tsx'
 import { color, s } from './styles.ts'
 
-/** "Card title (t_id)": the id stays at the end, smaller and dimmer; the title wraps, never an ellipsis. */
-export function CardTitle(props: { title: string; id: string | null; weight?: number }) {
+/** "Card title (t_id)": the id stays at the end, smaller and dimmer; the title wraps, never an ellipsis.
+ * Phone Needs-you rows (design D4) pass `idPlacement="none"` (the id moves to the meta row) and `keepHyphens`
+ * (hyphenated words of up to 24 characters never split at the hyphen). The defaults render exactly as before. */
+export function CardTitle(props: {
+  title: string
+  id: string | null
+  weight?: number
+  idPlacement?: 'inline' | 'none'
+  keepHyphens?: boolean
+}) {
   const style = props.weight === undefined ? s.title : { ...s.title, fontWeight: props.weight }
+  const id = props.idPlacement === 'none' ? null : props.id
   return (
     <span style={style}>
-      {props.title}
-      {props.id === null ? null : (
+      {props.keepHyphens === true
+        ? hyphenSegments(props.title).map((seg, i) =>
+            seg.keep ? (
+              <span data-mc-nowrap="" key={i} style={s.noWrap}>
+                {seg.text}
+              </span>
+            ) : (
+              seg.text
+            )
+          )
+        : props.title}
+      {id === null ? null : (
         <>
           {' '}
-          <span style={s.cardId}>({props.id})</span>
+          <span style={s.cardId}>({id})</span>
         </>
       )}
     </span>

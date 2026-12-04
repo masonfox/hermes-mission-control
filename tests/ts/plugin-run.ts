@@ -77,6 +77,8 @@ export interface FakeHostOptions {
   requestProfile: (route: unknown, method: string, params?: Record<string, unknown>) => Promise<unknown>
   rest: (path: string, opts?: { method?: string; body?: unknown }) => Promise<unknown>
   profileRoutes?: () => Promise<unknown[]>
+  /** The host viewport reports narrow (phone width, 390 px) instead of a 1200 px desktop pane. */
+  narrow?: boolean
 }
 
 function idOf(key: readonly unknown[]): string {
@@ -175,7 +177,13 @@ export async function runPlugin(opts: FakeHostOptions) {
     queryClient,
     host: {
       state: {
-        viewport: { get: () => ({ width: 1200, height: 800, narrow: false }), subscribe: () => () => undefined },
+        viewport: {
+          get: () =>
+            opts.narrow === true
+              ? { width: 390, height: 844, narrow: true }
+              : { width: 1200, height: 800, narrow: false },
+          subscribe: () => () => undefined
+        },
         gateway: { get: () => 'local', subscribe: () => () => undefined },
         profile: { get: () => 'default', subscribe: () => () => undefined }
       },

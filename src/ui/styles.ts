@@ -298,5 +298,11 @@ export const s = {
     paddingTop: 10,
     borderTop: `1px solid ${color.stroke}`
   } as CSSProperties,
-  empty: { padding: '14px 10px', color: color.secondary } as CSSProperties
+  empty: { padding: '14px 10px', color: color.secondary } as CSSProperties,
+
+  // ── Phone-only entries (improve-mobile-layout design D1): used only when the host viewport is narrow. The entries
+  // above are shared with desktop and are never edited for the phone layout. ──
+
+  /** A hyphenated title word kept on one line (CardTitle keepHyphens). */
+  noWrap: { whiteSpace: 'nowrap' } as CSSProperties
 }

@@ -308,3 +308,19 @@ test('the a shortcut on the live lettered card sends the same body as the option
     /^Upload the EPUB as a new Dock file, finalize it, then discard 244 and dismiss request 143\./
   )
 })
+
+test('desktop titles render exactly as before: plain title text then the inline dim id, no nowrap spans', async () => {
+  const p = await mountPage()
+  assert.equal(
+    p.nodes().some(n => n.props['data-mc-nowrap'] !== undefined),
+    false
+  )
+  const title = p
+    .within(p.row('t_3b3fb006'))
+    .find(n => n.type === 'span' && n.children.some(c => c.type === 'span' && p.text(c) === '(t_3b3fb006)'))
+  assert.ok(title, 'no title span with an inline id')
+  assert.equal(
+    p.text(title),
+    'Preview native-scan duplicates: Fear and Trembling and The Essential Kierkegaard (t_3b3fb006)'
+  )
+})
