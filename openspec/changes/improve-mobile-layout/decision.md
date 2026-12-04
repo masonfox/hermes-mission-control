@@ -81,3 +81,7 @@ Trade-offs accepted: a narrow desktop pane also gets the phone cards (it already
 ## Disposition
 
 **proceed.** The reviewer agrees with the dev verdict once A1–A4 are applied. `openspec validate improve-mobile-layout --strict` passes on the amended artifacts. No implementation has started; the next step is the apply phase beginning at task 1.1.
+
+## Apply phase (2026-12-03)
+
+Apply decisions B1–B11 and the verification results are recorded in `build-report.md`. Material ones: all tasks done in one session (no Orca fan-out, B1); the neutral pill dot uses `--ui-text-quaternary` (B6); the real-webapp 390 px tap-target check is UNVERIFIED per A2, with the harness gate enforced and passing.
