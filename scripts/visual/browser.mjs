@@ -99,7 +99,13 @@ export function baseRev(argv = process.argv) {
 
 /** Writes `git show <rev>:desktop/plugin.js` to a fresh temp file and returns its path (for MC_PLUGIN_BUNDLE). */
 export function baseBundle(rev = BASE_REV) {
-  const bytes = execFileSync('git', ['show', `${rev}:desktop/plugin.js`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })
+  // Resolve the CLI-supplied revision to a commit ID first, so a leading dash can never reach git show as an option.
+  const commit = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `${rev}^{commit}`], {
+    cwd: ROOT,
+    encoding: 'utf8'
+  }).trim()
+  if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Error(`--base: not a commit: ${rev}`)
+  const bytes = execFileSync('git', ['show', `${commit}:desktop/plugin.js`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })
   const file = join(mkdtempSync(join(tmpdir(), 'mc-base-')), 'plugin.js')
   writeFileSync(file, bytes)
   return file
