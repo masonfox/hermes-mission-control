@@ -130,6 +130,10 @@ export interface BotRowVM {
   phoneParts: LinePart[]
   /** "3 jobs · last checked 11:55 AM · next 3:55 PM". */
   cron: string
+  /** The phone jobs gap text ("job state unavailable" / "no scheduled jobs") when the profile's job state is missing,
+   * unreadable or has no jobs, else null. Chosen from the cron profile state, so an unreadable profile that still
+   * carries a jobs array shows the gap on phone, never job cards. Desktop rendering and search do not use it. */
+  jobsGap: string | null
   /** Quiet failure notes (red dot): "infra scout failed 11:00 AM · next run 3:00 PM". */
   notes: string[]
   /** "unavailable · last good data 11:55 AM" when this profile's gateway cannot be read. */
@@ -392,8 +396,13 @@ export function buildPage(input: PageInput): PageModel {
         .filter(c => !cardIds.has(c.id))
         .slice(0, 3)
         .map(c => ({ card: cardName(c.title, c.id), status: c.status, latest: c.latest }))
-      const cron = summary === null ? t('gaps.jobStateUnavailable') : cronLine(cronBy.get(b), now, tz, t)
-      const jobs = (cronBy.get(b)?.jobs ?? []).map(j => jobVM(b, j, now, tz, t))
+      const cronProfile = cronBy.get(b)
+      const cron = summary === null ? t('gaps.jobStateUnavailable') : cronLine(cronProfile, now, tz, t)
+      const jobsGap =
+        summary === null || cronProfile === undefined || cronProfile.state !== 'ok' || cronProfile.jobs.length === 0
+          ? cron
+          : null
+      const jobs = (cronProfile?.jobs ?? []).map(j => jobVM(b, j, now, tz, t))
       const tone: BotRowVM['tone'] =
         unavailable !== null
           ? 'muted'
@@ -402,7 +411,20 @@ export function buildPage(input: PageInput): PageModel {
             : notes.length > 0
               ? 'bad'
               : 'muted'
-      return { bot: b, name: b, tone, parts, phoneParts, cron, notes, unavailable, active, jobs, waitingOnYou: n }
+      return {
+        bot: b,
+        name: b,
+        tone,
+        parts,
+        phoneParts,
+        cron,
+        jobsGap,
+        notes,
+        unavailable,
+        active,
+        jobs,
+        waitingOnYou: n
+      }
     })
     .filter(row =>
       matchesQuery(

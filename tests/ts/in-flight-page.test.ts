@@ -181,3 +181,27 @@ test('phone: a bot with no jobs shows its gap text instead of a heading', async 
     false
   )
 })
+
+test('phone: an unreadable cron profile that still carries jobs shows "job state unavailable" and no job cards', async () => {
+  const p = await mountPage({
+    narrow: true,
+    summary: s => {
+      const cron = (s as unknown as { cron: { profile: string; state: string; jobs: unknown[] }[] }).cron
+      const ops = cron.find(c => c.profile === 'ops')
+      assert.ok(ops && ops.jobs.length > 0, 'fixture ops profile has jobs')
+      ops.state = 'unreadable'
+    }
+  })
+  click(botHead(p, 'ops'))
+  const row = botRow(p, 'ops')
+  const texts = p.within(row).map(x => p.text(x))
+  assert.ok(texts.includes('job state unavailable'))
+  assert.equal(
+    texts.some(t => t.startsWith('Scheduled jobs')),
+    false
+  )
+  assert.equal(
+    p.within(row).some(x => x.props['data-mc-job'] !== undefined),
+    false
+  )
+})

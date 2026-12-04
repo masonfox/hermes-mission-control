@@ -136,13 +136,16 @@ function BotRow(props: { row: BotRowVM; compact: boolean }) {
 
 /**
  * Phone jobs (design D5, D7): one "Scheduled jobs · <n>" heading in place of the cron line and the separate heading
- * (or the gap text, "no scheduled jobs" / "job state unavailable", when there are none), then one two-line card per
+ * (or the gap text, "no scheduled jobs" / "job state unavailable", when the job state is missing, unreadable or has
+ * no jobs; checked before the jobs array), then one two-line card per
  * job: the name and a state-tinted status pill led by a state-colored dot, then the LAST and NEXT fields. Every job
  * has the same fields whatever its state.
  */
 function PhoneJobs(props: { row: BotRowVM }) {
   const ctl = usePage()
   const { row } = props
+  // The gap is chosen from the cron profile state first: an unreadable profile never shows job cards.
+  if (row.jobsGap !== null) return <div style={s.meta}>{row.jobsGap}</div>
   if (row.jobs.length === 0) return <div style={s.meta}>{row.cron}</div>
   return (
     <div style={{ marginTop: 4 }}>
