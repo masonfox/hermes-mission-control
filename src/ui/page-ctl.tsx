@@ -1,6 +1,7 @@
 // Page-level controller shared by the rows: focus/expand state, the undo queue, snooze/state writes, Open thread
 // and toasts. Provided by <Page>; rows read it through usePage().
 import { createContext, useContext } from 'react'
+import type { ReportGroupVM } from '../core/report-groups.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import type { Translate } from '../core/translate.ts'
 import type { ResumeKind } from '../core/view-model.ts'
@@ -45,6 +46,8 @@ export interface PageCtl {
   isExpanded: (id: string) => boolean
   /** Click or Enter on a row head: expands it (collapsing any other) or collapses it. */
   activate: (id: string) => void
+  /** Opens a report type's viewer on its latest run (a click, Enter or Space on its row). */
+  openReport: (group: ReportGroupVM) => void
   /** The collapsed row's "Reply": expands the item and puts focus in its reply box. */
   openReply: (id: string) => void
   /** The item whose reply box takes focus when it mounts (set by openReply), else null. */

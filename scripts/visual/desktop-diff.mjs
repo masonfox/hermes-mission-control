@@ -6,6 +6,7 @@
 // Same browser, clock, viewport and deviceScaleFactor 1 for both, animations off. Each pair is compared pixel by
 // pixel in Chromium (both PNGs drawn to canvases, getImageData arrays compared). The tolerance is zero.
 // On any difference it writes a red-overlay PNG per differing shot to docs/visual-checks/desktop-diff/ and exits 1.
+// `--above-reports` compares only the part of the pane above the Reports section.
 // No new dependency: Playwright is already used by the other visual scripts.
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -86,10 +87,28 @@ async function compare(page, a, b) {
   }
 }
 
+/** `--above-reports`: compare only what is above the Reports section (Needs you and In flight), for a change that
+ * touches Reports only (reports-modal AC31). */
+const ABOVE_REPORTS = process.argv.includes('--above-reports')
+
 async function shoot(browser, origin, s, file) {
   const { page, errors, close } = await openHarness(browser, origin, { ...s, w: 'desktop' })
   try {
-    await shootPane(page, file)
+    if (ABOVE_REPORTS) {
+      // A fixed viewport, not the grown one: the Reports section's height differs between the two bundles, and the
+      // grown viewport then changes how Chromium rasterizes text above it (sub-pixel only, same DOM and styles).
+      await page.setViewportSize({ width: page.viewportSize().width, height: 1500 })
+      await page.waitForTimeout(200)
+      const clip = await page.evaluate(() => {
+        const pane = document.querySelector('.pane').getBoundingClientRect()
+        const reports = [...document.querySelectorAll('.pane h2')].find(h => h.textContent.trim().endsWith('Reports'))
+        const top = reports.closest('section').getBoundingClientRect().top
+        return { x: pane.x, y: pane.y, width: pane.width, height: top - pane.y }
+      })
+      await page.screenshot({ path: file, clip, animations: 'disabled' })
+    } else {
+      await shootPane(page, file)
+    }
   } finally {
     await close()
   }

@@ -134,6 +134,8 @@ body {
   background: var(--ui-base);
   border-right: 1px solid var(--ui-stroke-tertiary);
   overflow: hidden;
+  /* A containing block for the report viewer's fixed scrim, so it covers the plugin pane (not the fake sidebar) and a 390 px pane shows a phone-sized sheet. */
+  transform: translateZ(0);
 }
 
 .toasts {

@@ -7,7 +7,9 @@ import { failureStreak, isFailingStatus } from './failure.ts'
 import type { InboxItem, WaitingSession } from './gateway-types.ts'
 import type { SourceGap } from './headline.ts'
 import { headline, sinceLastVisit, sinceLine, sourceName } from './headline.ts'
-import { formatClock, formatDayClock, waitText } from './time.ts'
+import type { ReportGroupVM } from './report-groups.ts'
+import { buildReportGroups } from './report-groups.ts'
+import { formatClock, formatDayClock, formatDuration, formatLongDate, formatRunDate, waitText } from './time.ts'
 import type { CardName, LinePart, TotalsPart } from './totals.ts'
 import {
   botStatusParts,
@@ -146,10 +148,20 @@ export interface BotRowVM {
 export interface ReportVM {
   key: string
   item: InboxItem
+  /** The grouping key (the cron job's id). */
+  jobId: string
   title: string
   bot: string
   botName: string
+  /** Delivery epoch seconds (runs sort on it). */
+  deliveredAt: number
   delivered: string
+  /** The run in the viewer's rail: "Fri Dec 4, 7:01 AM" (weekday + date + time). */
+  runLabel: string
+  /** The viewer header's exact time: "Fri, Dec 4 · 7:01 AM". */
+  deliveredLong: string
+  /** "4h ago". */
+  age: string
   preview: string
   unread: boolean
   archived: boolean
@@ -171,8 +183,13 @@ export interface PageModel {
   totalsNote: string | null
   inFlightGap: string | null
   bots: BotRowVM[]
+  /** Every visible run (flat, unread first then newest): the search match and the archive shortcut's source. */
   reports: ReportVM[]
   archived: ReportVM[]
+  /** One group per report type (job_id), unread types first, then newest; archived runs are not in them. */
+  reportGroups: ReportGroupVM[]
+  /** Archived runs grouped the same way, shown under "Show archived". */
+  archivedGroups: ReportGroupVM[]
   reportsGaps: string[]
   savedStateLabel: string | null
   /** Every bot seen anywhere, for the "All bots" filter. */
@@ -289,10 +306,15 @@ function reportVM(r: InboxItem, archived: boolean, now: number, tz: string | und
   return {
     key: `report:${r.profile}:${r.session_id}`,
     item: r,
+    jobId: r.job_id,
     title: r.job_name === '' ? t('reports.untitled') : r.job_name,
     bot: r.profile,
     botName: r.profile,
+    deliveredAt: r.delivered_at,
     delivered: formatClock(r.delivered_at, now, tz),
+    runLabel: formatRunDate(r.delivered_at, tz),
+    deliveredLong: formatLongDate(r.delivered_at, tz),
+    age: t('reports.ago', formatDuration(now - r.delivered_at, t)),
     preview: r.preview,
     unread: r.unread,
     archived
@@ -447,9 +469,15 @@ export function buildPage(input: PageInput): PageModel {
     : null
   const totalsNote = kanbanOk && (gaps.length > 0 || input.state === null) ? t('gaps.notComplete') : null
 
-  const reportOk = (r: ReportVM) => botOk(r.bot) && matchesQuery([r.title, r.preview, r.item.session_id], query)
-  const reports = classified.reports.map(r => reportVM(r, false, now, tz, t)).filter(reportOk)
-  const archived = classified.archivedReports.map(r => reportVM(r, true, now, tz, t)).filter(reportOk)
+  const reportMatches = (r: ReportVM) => matchesQuery([r.title, r.preview, r.item.session_id], query)
+  const liveRuns = classified.reports.map(r => reportVM(r, false, now, tz, t)).filter(r => botOk(r.bot))
+  const archivedRuns = classified.archivedReports.map(r => reportVM(r, true, now, tz, t)).filter(r => botOk(r.bot))
+  const reports = liveRuns.filter(reportMatches)
+  const archived = archivedRuns.filter(reportMatches)
+  // A type matches the search when any of its runs does; its rail still lists every run of the type.
+  const groupMatches = (g: ReportGroupVM) => g.runs.some(reportMatches)
+  const reportGroups = buildReportGroups(liveRuns, false, t).filter(groupMatches)
+  const archivedGroups = buildReportGroups(archivedRuns, true, t).filter(groupMatches)
 
   return {
     loading,
@@ -468,6 +496,8 @@ export function buildPage(input: PageInput): PageModel {
     bots,
     reports,
     archived,
+    reportGroups,
+    archivedGroups,
     reportsGaps: gatewayGaps,
     savedStateLabel: stateOk ? null : (input.state?.response.label ?? t('gaps.savedStateUnreadable')),
     botOptions: allBots,

@@ -187,7 +187,9 @@ export async function runPlugin(opts: FakeHostOptions) {
         gateway: { get: () => 'local', subscribe: () => () => undefined },
         profile: { get: () => 'default', subscribe: () => () => undefined }
       },
-      navigate: () => undefined,
+      navigate: (path: string) => {
+        calls.push({ kind: 'rpc', name: 'navigate', params: path })
+      },
       notify: (n: { message: string }) => {
         toasts.push(n.message)
         return 'toast'

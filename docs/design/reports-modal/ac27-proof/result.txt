@@ -1,0 +1,27 @@
+┌─────────┬────────────────────────────────────┬─────────────┬───────────────────────────────────────────────────────────────────┬───────┬───────┬────────────────┬─────────────────────────┬───────────────────┐
+│ (index) │ probe                              │ step        │ hash                                                              │ mc    │ chat  │ report         │ run                     │ resumeAttempts    │
+├─────────┼────────────────────────────────────┼─────────────┼───────────────────────────────────────────────────────────────────┼───────┼───────┼────────────────┼─────────────────────────┼───────────────────┤
+│ 0       │ 'FIX on  | query+run'              │ 'cold load' │ '#/mission-control?report=77c0a1e4b3d9&run=20261204_070100_brief' │ true  │ false │ '77c0a1e4b3d9' │ '20261204_070100_brief' │ ''                │
+│ 1       │ 'FIX on  | query+run'              │ 'reload 1'  │ '#/mission-control?report=77c0a1e4b3d9&run=20261204_070100_brief' │ true  │ false │ '77c0a1e4b3d9' │ '20261204_070100_brief' │ ''                │
+│ 2       │ 'FIX on  | query+run'              │ 'reload 2'  │ '#/mission-control?report=77c0a1e4b3d9&run=20261204_070100_brief' │ true  │ false │ '77c0a1e4b3d9' │ '20261204_070100_brief' │ ''                │
+│ 3       │ 'FIX on  | query+run'              │ 'reload 3'  │ '#/mission-control?report=77c0a1e4b3d9&run=20261204_070100_brief' │ true  │ false │ '77c0a1e4b3d9' │ '20261204_070100_brief' │ ''                │
+│ 4       │ 'FIX on  | query, no run'          │ 'cold load' │ '#/mission-control?report=77c0a1e4b3d9'                           │ true  │ false │ '77c0a1e4b3d9' │ ''                      │ ''                │
+│ 5       │ 'FIX on  | query, no run'          │ 'reload 1'  │ '#/mission-control?report=77c0a1e4b3d9'                           │ true  │ false │ '77c0a1e4b3d9' │ ''                      │ ''                │
+│ 6       │ 'FIX on  | query, no run'          │ 'reload 2'  │ '#/mission-control?report=77c0a1e4b3d9'                           │ true  │ false │ '77c0a1e4b3d9' │ ''                      │ ''                │
+│ 7       │ 'FIX on  | query, no run'          │ 'reload 3'  │ '#/mission-control?report=77c0a1e4b3d9'                           │ true  │ false │ '77c0a1e4b3d9' │ ''                      │ ''                │
+│ 8       │ 'FIX on  | bare #/mission-control' │ 'cold load' │ '#/mission-control'                                               │ true  │ false │ ''             │ ''                      │ ''                │
+│ 9       │ 'FIX on  | bare #/mission-control' │ 'reload 1'  │ '#/mission-control'                                               │ true  │ false │ ''             │ ''                      │ ''                │
+│ 10      │ 'FIX on  | bare #/mission-control' │ 'reload 2'  │ '#/mission-control'                                               │ true  │ false │ ''             │ ''                      │ ''                │
+│ 11      │ 'FIX on  | bare #/mission-control' │ 'reload 3'  │ '#/mission-control'                                               │ true  │ false │ ''             │ ''                      │ ''                │
+│ 12      │ 'FIX off | query+run (control)'    │ 'cold load' │ '#/'                                                              │ false │ true  │ undefined      │ undefined               │ 'mission-control' │
+│ 13      │ 'FIX off | query+run (control)'    │ 'reload 1'  │ '#/'                                                              │ false │ true  │ undefined      │ undefined               │ ''                │
+│ 14      │ 'FIX on  | fallback path form'     │ 'cold load' │ '#/mission-control/reports/77c0a1e4b3d9/20261204_070100_brief'    │ false │ false │ undefined      │ undefined               │ ''                │
+│ 15      │ 'FIX on  | fallback path form'     │ 'reload 1'  │ '#/mission-control/reports/77c0a1e4b3d9/20261204_070100_brief'    │ false │ false │ undefined      │ undefined               │ ''                │
+└─────────┴────────────────────────────────────┴─────────────┴───────────────────────────────────────────────────────────────────┴───────┴───────┴────────────────┴─────────────────────────┴───────────────────┘
+{
+  "AC27 query deep link survives cold load + 3 reloads (fix on)": true,
+  "AC26 report only (latest) survives reload": true,
+  "bare route survives (t_48979450 regression)": true,
+  "control: WITHOUT the fix the same URL is bounced to a new chat (harness detects the bug)": true,
+  "fallback path form is NOT a valid plugin route (never reaches Mission Control)": true
+}

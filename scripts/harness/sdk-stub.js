@@ -70,9 +70,12 @@ const ROUTES = ['default', 'ops', 'dev', 'librarian'].map(p => ({
 }))
 
 const delay = ms => new Promise(r => setTimeout(r, ms))
+const TRANSCRIPT_MODE = params.get('transcript')
+// ?delay=<ms>: every gateway and backend read takes that much longer (shows the loading states).
+const LOAD_DELAY = Number(params.get('delay') ?? 0)
 
 async function gateway(profile, method, p = {}) {
-  await delay(40 + Math.random() * 80)
+  await delay(40 + Math.random() * 80 + (method === 'session.transcript' ? 0 : LOAD_DELAY))
   if (data.downProfiles.includes(profile)) throw new Error(`${profile} gateway unreachable`)
   switch (method) {
     case 'inbox.list': {
@@ -86,6 +89,9 @@ async function gateway(profile, method, p = {}) {
     case 'runtime.describe':
       return { capabilities: ['session-transcript-v1', 'clarify-batch-v1'] }
     case 'session.transcript': {
+      // ?transcript=none: the gateway cannot return the full text (preview-only); ?transcript=slow: it takes 6 s.
+      if (TRANSCRIPT_MODE === 'none') throw new Error('method not found')
+      if (TRANSCRIPT_MODE === 'slow') await delay(6000)
       const item = (data.inbox[profile] ?? []).find(i => i.session_id === p.session_id)
       const text = data.transcripts[p.session_id] ?? item?.preview ?? ''
       return {
@@ -125,7 +131,11 @@ export const host = {
     profile: atom('default'),
     viewport: atom({ width: PANE_WIDTH, height: 900, narrow: NARROW })
   },
-  navigate: path => console.info('[harness] navigate', path),
+  // The Mission Control path (the Reports deep link) really changes the hash, like the host router; others only log.
+  navigate: path => {
+    if (path.startsWith('/mission-control')) location.hash = path
+    else console.info('[harness] navigate', path)
+  },
   notify: input => {
     console.info(`[harness] notify ${input.kind}:`, input.message)
     for (const l of toastListeners) l(input)
@@ -155,7 +165,7 @@ function applyState(op) {
 }
 
 export async function rest(path, opts = {}) {
-  await delay(30 + Math.random() * 60)
+  await delay(30 + Math.random() * 60 + LOAD_DELAY)
   const method = opts.method ?? 'GET'
   if (method === 'GET' && path === '/summary') return structuredClone(data.summary)
   if (method === 'GET' && path === '/state') return structuredClone(data.state)

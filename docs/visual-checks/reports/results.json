@@ -1,0 +1,157 @@
+{
+  "AC1": {
+    "ok": true,
+    "notes": []
+  },
+  "AC2": {
+    "ok": true,
+    "notes": []
+  },
+  "AC3": {
+    "ok": true,
+    "notes": []
+  },
+  "AC4": {
+    "ok": true,
+    "notes": []
+  },
+  "AC5": {
+    "ok": true,
+    "notes": []
+  },
+  "AC6": {
+    "ok": true,
+    "notes": []
+  },
+  "AC7": {
+    "ok": true,
+    "notes": [],
+    "measured": {
+      "skeletonRowHeights": [
+        81,
+        81,
+        81
+      ],
+      "realRowHeights": [
+        81.078125,
+        81.078125,
+        81.078125,
+        81.078125
+      ]
+    }
+  },
+  "AC8": {
+    "ok": true,
+    "notes": []
+  },
+  "AC9": {
+    "ok": true,
+    "notes": []
+  },
+  "Q9": {
+    "ok": true,
+    "notes": []
+  },
+  "AC10": {
+    "ok": true,
+    "notes": []
+  },
+  "AC11": {
+    "ok": true,
+    "notes": []
+  },
+  "AC12": {
+    "ok": true,
+    "notes": []
+  },
+  "AC13": {
+    "ok": true,
+    "notes": []
+  },
+  "AC14": {
+    "ok": true,
+    "notes": []
+  },
+  "AC15": {
+    "ok": true,
+    "notes": []
+  },
+  "AC16": {
+    "ok": true,
+    "notes": []
+  },
+  "AC17": {
+    "ok": true,
+    "notes": []
+  },
+  "AC18": {
+    "ok": true,
+    "notes": []
+  },
+  "AC19": {
+    "ok": true,
+    "notes": []
+  },
+  "AC20": {
+    "ok": true,
+    "notes": []
+  },
+  "AC22": {
+    "ok": true,
+    "notes": []
+  },
+  "AC23": {
+    "ok": true,
+    "notes": []
+  },
+  "AC24": {
+    "ok": true,
+    "notes": []
+  },
+  "AC25": {
+    "ok": true,
+    "notes": [],
+    "measured": {
+      "visited": [
+        "Fri, Dec 4",
+        "Thu, Dec 3",
+        "Wed, Dec 2",
+        "Tue, Dec 1"
+      ]
+    }
+  },
+  "AC26": {
+    "ok": true,
+    "notes": []
+  },
+  "AC28": {
+    "ok": true,
+    "notes": []
+  },
+  "AC29": {
+    "ok": true,
+    "notes": [],
+    "measured": {
+      "controls": 41,
+      "smallest": 44
+    }
+  },
+  "AC30": {
+    "ok": true,
+    "notes": []
+  },
+  "AC32": {
+    "ok": true,
+    "notes": []
+  },
+  "keyboard": {
+    "ok": true,
+    "notes": [],
+    "detail": {
+      "focusedRow": "BookOrbit Book Dock Triage\nlibrarian\n·\n9:00 AM\n·\n4 runs\n3 files waiting in the dock. Two are likely duplicates of books already in the library.\n›",
+      "openedMeta": "librarian\n·\nFri, Dec 4 · 9:00 AM\n·\n2h ago",
+      "olderMeta": "librarian\n·\nThu, Dec 3 · 9:00 AM\n·\n1d ago",
+      "restoredTo": "BookOrbit Book Dock Triage\nlibrarian\n·\n9:00 AM\n·\n4 runs\n3 files waiting in the dock. Two are likely duplicates of books already in the library.\n›"
+    }
+  }
+}
