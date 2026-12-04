@@ -38,13 +38,13 @@ Images: `docs/visual-checks/mobile/needs-you-{before,after}.png` and `in-flight-
 ## 6.3 Frames 1, 3 and 5
 
 - Frame 1 and frame 3 are unchanged. The zero-tolerance diff covers them, plus the three live-fallback shots, and all are 0 px. The committed `built/frame-{1,3}.png`, their side-by-sides and `live-fallback-*.png` were left untouched. A capture on this machine has different PNG bytes from the committed files (they were made on another machine), but base and current renders here match pixel for pixel.
-- Frame 5 is a narrow render (400 px, `w=phone`), so it changes as intended. `built/frame-5.png` and `frame-5-side-by-side.png` were regenerated. This change supersedes the frame-5 phone row layout. Differences from design frame 5:
+- Frame 5 is a narrow render (400 px, `w=phone`), so it changes as intended. `built/frame-5.png` and `frame-5-side-by-side.png` were regenerated (again after the review fix that puts the id inline in an expanded row's title). This change supersedes the frame-5 phone row layout. Differences from design frame 5:
   - The wait is right-aligned in the header and bold, instead of being inline with the tag and bot.
-  - The id sits at the start of the meta row, not inline in the title.
+  - A collapsed row has the id at the start of its meta row, not inline in the title. An expanded row shows the id inline in its title (as the frame does), with no meta-row id.
   - Actions are a full-width 44 px row with ⋯ in a right-edge column, instead of small left-aligned buttons.
   - An expanded row keeps only ⋯, on its own right-aligned line above the recommends panel.
   - In flight shows the totals as chips and labels bot rows "<n> scheduled cards"; the frame has one totals line.
-  - Reason: the phone ask (tap targets, urgency, no inline id, no orphaned totals).
+  - Reason: the phone ask (tap targets, urgency, no inline id on collapsed rows, no orphaned totals).
   - `docs/visual-checks/README.md` records the same.
 
 ## 6.4 Tap targets
