@@ -7,7 +7,8 @@ import { i18n, onToast, ROUTES_AREA, rest, SIDEBAR_NAV_AREA } from './sdk-stub.j
 
 const params = new URLSearchParams(location.search)
 document.documentElement.dataset.theme = params.get('theme') ?? 'dark'
-const narrow = params.get('w') === 'phone'
+// ?w=phone: the 400 px pane of design frame 5; ?w=mobile: a 390 px phone. Anything else: the 1100 px desktop pane.
+const paneWidth = { phone: 400, mobile: 390 }[params.get('w')] ?? 1100
 
 // ── Fake PluginContext ──
 const contributions = new Map()
@@ -101,7 +102,7 @@ function App() {
     h(Sidebar),
     h(
       'div',
-      { className: 'pane', style: { width: narrow ? 400 : 1100 } },
+      { className: 'pane', style: { width: paneWidth } },
       route ? route.render() : h('p', null, 'No ROUTES_AREA contribution registered.')
     ),
     h(Toasts)

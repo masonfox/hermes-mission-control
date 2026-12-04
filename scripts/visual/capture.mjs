@@ -7,7 +7,7 @@
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CLOCK, launch, openHarness, ROOT, startHarness } from './browser.mjs'
+import { CLOCK, launch, openHarness, PANE_WIDTHS, ROOT, startHarness } from './browser.mjs'
 
 const OUT = join(ROOT, 'docs', 'visual-checks')
 const BUILT = join(OUT, 'built')
@@ -101,7 +101,7 @@ async function main() {
     }
     const page = await browser.newPage()
     for (const f of FRAMES) {
-      const width = f.w === 'phone' ? 400 : 1100
+      const width = PANE_WIDTHS[f.w]
       await page.setContent(sideBySide(f, join(DESIGN, `frame-${f.n}.png`), join(BUILT, `frame-${f.n}.png`), width))
       await page.evaluate(() => Promise.all([...document.images].map(i => i.decode())))
       const file = join(OUT, `frame-${f.n}-side-by-side.png`)

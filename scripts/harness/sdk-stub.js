@@ -20,7 +20,10 @@ export const ROUTES_AREA = 'routes'
 export const SIDEBAR_NAV_AREA = 'sidebar.nav'
 
 const params = new URLSearchParams(location.search)
-const NARROW = params.get('w') === 'phone'
+// ?w=phone is the 400 px pane of design frame 5; ?w=mobile is a 390 px phone (iPhone width). Both are narrow.
+const WIDTHS = { phone: 400, mobile: 390 }
+const PANE_WIDTH = WIDTHS[params.get('w')] ?? 1100
+const NARROW = PANE_WIDTH !== 1100
 const SCENARIO = params.get('scenario') ?? 'busy'
 const NOW = Math.floor(Date.now() / 1000)
 // live-fallback reads the block-event-3061 ask from the committed parser fixture (served by serve.mjs) instead of a copy.
@@ -120,7 +123,7 @@ export const host = {
   state: {
     gateway: atom('open'),
     profile: atom('default'),
-    viewport: atom({ width: NARROW ? 400 : 1100, height: 900, narrow: NARROW })
+    viewport: atom({ width: PANE_WIDTH, height: 900, narrow: NARROW })
   },
   navigate: path => console.info('[harness] navigate', path),
   notify: input => {

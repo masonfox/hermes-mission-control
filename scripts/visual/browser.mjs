@@ -114,17 +114,20 @@ export const CLOCK = {
   afternoon: new Date(2026, 11, 3, 15, 30, 0)
 }
 
+/** Harness pane width per ?w= mode: desktop 1100, phone (design frame 5) 400, mobile (iPhone) 390. */
+export const PANE_WIDTHS = { desktop: 1100, phone: 400, mobile: 390 }
+
 /**
  * Opens one harness view and waits until it has settled (<html data-harness-ready>).
- * opts: { scenario, theme, w ('desktop'|'phone'), open (card id to expand), keys, clock (Date) }.
+ * opts: { scenario, theme, w ('desktop'|'phone'|'mobile'), open (card id to expand), keys, clock (Date) }.
  * Only the harness origin is reachable: every other request (other hosts, other 127.0.0.1 ports) is aborted,
  * so a check can never depend on the network or on another local service.
  * Resolves to { page, errors } where errors collects console errors and page errors.
  */
 export async function openHarness(browser, origin, opts) {
-  const phone = opts.w === 'phone'
+  const w = PANE_WIDTHS[opts.w] ? opts.w : 'desktop'
   const context = await browser.newContext({
-    viewport: { width: phone ? 400 + 210 : 1100 + 210, height: 900 },
+    viewport: { width: PANE_WIDTHS[w] + 210, height: 900 },
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
     colorScheme: opts.theme === 'dark' ? 'dark' : 'light'
@@ -139,7 +142,7 @@ export async function openHarness(browser, origin, opts) {
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
   )
   if (opts.clock) await page.clock.setFixedTime(opts.clock)
-  const q = new URLSearchParams({ scenario: opts.scenario, theme: opts.theme, w: phone ? 'phone' : 'desktop' })
+  const q = new URLSearchParams({ scenario: opts.scenario, theme: opts.theme, w })
   if (opts.open) q.set('open', opts.open)
   if (opts.keys) q.set('keys', opts.keys)
   await page.goto(`${origin}/?${q}`)
