@@ -109,6 +109,8 @@ export interface BotRowVM {
   name: string
   tone: 'good' | 'muted' | 'warn' | 'bad'
   parts: LinePart[]
+  /** The phone status line: `parts` with the scheduled figure labeled "<n> scheduled cards". */
+  phoneParts: LinePart[]
   /** "3 jobs · last checked 11:55 AM · next 3:55 PM". */
   cron: string
   /** Quiet failure notes (red dot): "infra scout failed 11:00 AM · next run 3:00 PM". */
@@ -350,6 +352,7 @@ export function buildPage(input: PageInput): PageModel {
       const board = kanbanOk ? summary.kanban.bots[b] : undefined
       const n = waiting.get(b) ?? 0
       const parts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds }, t)
+      const phoneParts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds, labeled: true }, t)
       const notes = classified.inFlightNotes.filter(q => q.profile === b).map(q => quietNoteLine(q, now, tz, t))
       const gw = gatewayBy.get(b)
       const unavailable = gw !== undefined && !gw.ok ? unavailableLine(gw.lastGoodAt, now, tz, t) : null
@@ -367,7 +370,7 @@ export function buildPage(input: PageInput): PageModel {
             : notes.length > 0
               ? 'bad'
               : 'muted'
-      return { bot: b, name: b, tone, parts, cron, notes, unavailable, active, jobs, waitingOnYou: n }
+      return { bot: b, name: b, tone, parts, phoneParts, cron, notes, unavailable, active, jobs, waitingOnYou: n }
     })
     .filter(row =>
       matchesQuery(

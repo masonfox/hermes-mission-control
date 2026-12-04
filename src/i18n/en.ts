@@ -167,6 +167,7 @@ export const en = {
     running: (n: number) => `${n} running`,
     ready: (n: number) => `${n} ready`,
     scheduled: (n: number) => `${n} scheduled`,
+    scheduledCards: (n: number) => `${n} scheduled ${n === 1 ? 'card' : 'cards'}`,
     idle: 'Idle',
     waitingOnYou: (n: number) => `${n} waiting on you`,
     jobs: (n: number) => plural(n, 'job', 'jobs'),

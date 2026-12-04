@@ -165,6 +165,26 @@ test('bot line: idle, idle with waiting on you, ready, scheduled, unknown bot', 
   assert.equal(botStatusLine({ board: undefined, waitingOnYou: 0 }), 'Idle')
 })
 
+test('bot line, phone: the scheduled figure is labeled "scheduled cards"; desktop parts are unchanged', () => {
+  const b = board({ scheduled: 2 })
+  assert.equal(lineText(botStatusParts({ board: b, waitingOnYou: 1 })), '2 scheduled · 1 waiting on you')
+  assert.equal(
+    lineText(botStatusParts({ board: b, waitingOnYou: 1, labeled: true })),
+    '2 scheduled cards · 1 waiting on you'
+  )
+  assert.equal(
+    lineText(botStatusParts({ board: board({ scheduled: 1 }), waitingOnYou: 0, labeled: true })),
+    '1 scheduled card'
+  )
+  // Only the scheduled figure changes: running, ready and idle lines are the same with the flag.
+  for (const other of [board({ running: 1, scheduled: 2 }), board({ ready: 1 }), board({ todo: 3 })]) {
+    assert.deepEqual(
+      botStatusParts({ board: other, waitingOnYou: 2, labeled: true }),
+      botStatusParts({ board: other, waitingOnYou: 2 })
+    )
+  }
+})
+
 test('bot line: a card shown in Needs you is excluded from active lines', () => {
   const b = board({
     running: 1,

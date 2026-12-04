@@ -401,3 +401,13 @@ test('expanded decision text shows the description exactly once', () => {
     detail: null
   })
 })
+
+test('bot rows: phoneParts labels the scheduled figure; parts (desktop) stay as before', () => {
+  const lib = fixturePage().bots.find(b => b.bot === 'librarian')
+  assert.ok(lib)
+  const text = (ps: typeof lib.parts) => ps.map(p => (p.kind === 'card' ? p.card.id : p.text)).join(' · ')
+  assert.match(text(lib.parts), /^1 scheduled( · |$)/)
+  assert.match(text(lib.phoneParts), /^1 scheduled card( · |$)/)
+  // Every other bot (running, ready, idle) reads the same on phone and desktop.
+  for (const b of fixturePage().bots.filter(r => r.bot !== 'librarian')) assert.deepEqual(b.phoneParts, b.parts)
+})

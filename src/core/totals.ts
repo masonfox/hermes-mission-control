@@ -96,8 +96,15 @@ export function waitingByBot(items: readonly Pick<NeedsYouItem, 'bot'>[]): Map<s
   return m
 }
 
+/** `labeled` (phone): the kanban scheduled figure reads "<n> scheduled cards", so it cannot be mistaken for the
+ * cron job count; every other part is identical. */
 export function botStatusParts(
-  input: { board: BotBoard | undefined; waitingOnYou: number; needsYouCardIds?: ReadonlySet<string> },
+  input: {
+    board: BotBoard | undefined
+    waitingOnYou: number
+    needsYouCardIds?: ReadonlySet<string>
+    labeled?: boolean
+  },
   t: Translate = enT
 ): LinePart[] {
   const b = input.board
@@ -114,7 +121,10 @@ export function botStatusParts(
     const c = first('ready')
     if (c !== undefined) parts.push({ kind: 'card', card: cardName(c.title, c.id) })
   } else if (b !== undefined && b.scheduled > 0) {
-    parts.push({ kind: 'text', text: t('inFlight.scheduled', b.scheduled) })
+    parts.push({
+      kind: 'text',
+      text: input.labeled === true ? t('inFlight.scheduledCards', b.scheduled) : t('inFlight.scheduled', b.scheduled)
+    })
   } else {
     parts.push({ kind: 'text', text: t('inFlight.idle') })
   }
