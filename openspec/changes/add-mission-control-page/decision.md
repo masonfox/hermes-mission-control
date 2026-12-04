@@ -28,6 +28,7 @@ Dev's own verdict on bfce721 agreed with `revise`: the review findings were chec
 - Open assumption R6: a one-time schedule counts as 24 hours or longer, and a delivery failure counts as a streak of one (so repeated delivery failures on a frequent job stay a quiet note; known gap, accepted).
 - Clarify prompts raised while no viewer was attached are found on the next poll, not instantly.
 - A reply on a card with no buttons is a comment only; the card stays blocked until Mason decides.
+- 2026-12-03 (superseded by `revise-mission-control-ui`): the line above now describes **Send note**, which still adds a comment only. The new **Send & resume** adds the comment and then unblocks the card, and **Resume without reply** unblocks it with no comment. All three are held for 10 seconds with Undo.
 
 ## Spike plugin: config changes and reverts
 

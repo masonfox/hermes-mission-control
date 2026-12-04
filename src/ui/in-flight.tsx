@@ -71,28 +71,27 @@ function StatusLine(props: { row: BotRowVM }) {
 function BotRow(props: { row: BotRowVM; compact: boolean }) {
   const ctl = usePage()
   const { row } = props
+  // Aligned columns (mission-control-page "Aligned row columns"): dot | bot | activity, so every row's activity text
+  // starts at the same horizontal position; the expand chevron sits at the right edge.
   const head = (
-    <>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 600, color: color.primary }}>{row.name}</span>
+    <div style={s.botGrid(ctl.narrow)}>
+      <StatusDot style={{ alignSelf: 'start', marginTop: 6 }} tone={row.tone} />
+      <span style={{ fontWeight: 600, color: color.primary, overflowWrap: 'anywhere' }}>{row.name}</span>
+      <div style={{ minWidth: 0 }}>
         <StatusLine row={row} />
+        {row.notes.map(n => (
+          <div key={n} style={{ ...s.meta, color: color.secondary }}>
+            <span style={s.dotRed} />
+            <span>{n}</span>
+          </div>
+        ))}
+        {props.compact ? null : <div style={s.meta}>{row.cron}</div>}
       </div>
-      {row.notes.map(n => (
-        <div key={n} style={{ ...s.meta, color: color.secondary }}>
-          <span style={s.dotRed} />
-          <span>{n}</span>
-        </div>
-      ))}
-      {props.compact ? null : <div style={s.meta}>{row.cron}</div>}
-    </>
+    </div>
   )
   return (
-    <Row
-      head={head}
-      id={`bot:${row.bot}`}
-      lead={<StatusDot style={{ marginTop: 7, flex: '0 0 auto' }} tone={row.tone} />}
-    >
-      <div style={{ padding: ctl.narrow ? '0 10px 12px 10px' : '0 12px 12px 44px', display: 'grid', gap: 6 }}>
+    <Row head={head} id={`bot:${row.bot}`}>
+      <div style={{ padding: ctl.narrow ? '0 10px 12px 10px' : '0 12px 12px 106px', display: 'grid', gap: 6 }}>
         {props.compact ? <div style={s.meta}>{row.cron}</div> : null}
         {row.active.length === 0 ? (
           <div style={s.dim}>{ctl.t('inFlight.noActiveCards')}</div>

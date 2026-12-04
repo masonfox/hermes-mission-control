@@ -1,4 +1,5 @@
-// Reports (reports-feed): unread first with a bold title and a dot; opening expands in place, marks it read through
+// Reports (reports-feed): unread first with a bold title and a dot, collapsed rows carry title/bot/time only (the
+// report text lives solely in the expansion); opening expands in place, marks it read through
 // the Inbox, shows the full text (session.transcript when the gateway has it) and a "Continue with <bot>" reply
 // box that starts empty. Archive = Inbox read + the plugin's server-side archive list.
 import { Button, queryClient, useQuery } from '@hermes/plugin-sdk'
@@ -34,14 +35,14 @@ export function ReportsSection(props: {
       ))}
       {props.showArchived && props.archived.length > 0 ? (
         <>
-          <div style={{ ...s.small, ...s.dim, margin: '12px 0 2px' }}>{ctl.t('reports.archivedHeading')}</div>
+          <div style={{ ...s.small, ...s.dim, padding: '12px 12px 2px' }}>{ctl.t('reports.archivedHeading')}</div>
           {props.archived.map(r => (
             <ReportRow key={r.key} vm={r} />
           ))}
         </>
       ) : null}
       {props.archived.length > 0 || props.showArchived ? (
-        <div style={{ marginTop: 8 }}>
+        <div style={{ padding: '6px 12px 8px' }}>
           <Button onClick={props.onToggleArchived} size="sm" variant="text">
             {props.showArchived
               ? ctl.t('actions.hideArchived')
@@ -73,28 +74,17 @@ function ReportRow(props: { vm: ReportVM }) {
   const { vm } = props
   const ctl = usePage()
   const head = (
-    <div style={{ display: 'flex', gap: 8 }}>
-      {vm.unread ? <span aria-label={ctl.t('reports.unread')} role="img" style={s.dotUnread} /> : null}
-      <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-        <div style={{ ...s.title, fontWeight: vm.unread ? 700 : 400 }}>{vm.title}</div>
-        <div style={s.meta}>
-          <span>{vm.botName}</span>
-          <span>{vm.delivered}</span>
+    // Aligned columns: a fixed unread-dot column, so read and unread titles start at the same position.
+    <div style={s.reportGrid}>
+      {vm.unread ? <span aria-label={ctl.t('reports.unread')} role="img" style={s.dotUnread} /> : <span />}
+      <div style={{ minWidth: 0 }}>
+        <div style={{ overflowWrap: 'anywhere' }}>
+          <span style={{ ...s.title, fontWeight: vm.unread ? 600 : 400 }}>{vm.title}</span>
+          <span style={{ ...s.small, color: color.tertiary }}>
+            {' · '}
+            {vm.botName} · {vm.delivered}
+          </span>
         </div>
-        {vm.preview === '' ? null : (
-          <div
-            style={{
-              ...s.line,
-              color: color.tertiary,
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden'
-            }}
-          >
-            {vm.preview}
-          </div>
-        )}
       </div>
     </div>
   )

@@ -6,7 +6,7 @@ import { classify } from './classify.ts'
 import { failureStreak, isFailingStatus } from './failure.ts'
 import type { InboxItem, WaitingSession } from './gateway-types.ts'
 import type { SourceGap } from './headline.ts'
-import { botDisplayName, headline, sinceLastVisit, sinceLine, sourceName } from './headline.ts'
+import { headline, sinceLastVisit, sinceLine, sourceName } from './headline.ts'
 import { formatClock, waitText } from './time.ts'
 import type { CardName, LinePart } from './totals.ts'
 import {
@@ -24,7 +24,7 @@ import type { Translate } from './translate.ts'
 import { enT } from './translate.ts'
 import type { CronJob, StateResponse, Summary } from './types.ts'
 import { EMPTY_STATE } from './types.ts'
-import { matchesQuery } from './view-model.ts'
+import { matchesQuery, recLabel } from './view-model.ts'
 
 // ── Loaded sources (what the data layer hands the page) ──
 
@@ -84,8 +84,10 @@ export interface ItemVM {
   title: { title: string; id: string | null }
   wait: string
   stale: boolean
-  /** One-line summary shown collapsed (question, command, failure line). */
+  /** One-line status shown collapsed: only the failed kind has one; descriptions live in the expansion. */
   line: string | null
+  /** The recommended option or review action, shown as "Rec: …" on the collapsed row; null when none. */
+  rec: string | null
   search: (string | null)[]
 }
 
@@ -162,8 +164,10 @@ function gapLine(source: string, lastGood: number | null, now: number, tz: strin
 }
 
 function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Translate): ItemVM {
-  const botName = item.bot === null ? t('needsYou.unassigned') : botDisplayName(item.bot)
+  // Bot names as written: the lowercase profile name (only the headline capitalizes its sentence start).
+  const botName = item.bot === null ? t('needsYou.unassigned') : item.bot
   const base = {
+    rec: recLabel(item, t),
     key: item.key,
     item,
     tag: t(`tags.${item.kind}`),
@@ -177,14 +181,15 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
       return {
         ...base,
         title: cardName(item.card.title, item.card.id),
-        line: item.ask.question === '' ? null : item.ask.question,
+        // No collapsed description: the expanded panel shows it, once (see decisionText).
+        line: null,
         search: [item.card.title, item.card.id, item.ask.question]
       }
     case 'review':
       return {
         ...base,
         title: cardName(item.card.title, item.card.id),
-        line: item.summary === '' ? null : (item.summary.split('\n')[0] ?? null),
+        line: null,
         search: [item.card.title, item.card.id, item.summary]
       }
     case 'approval': {
@@ -192,7 +197,7 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
       return {
         ...base,
         title: { title: title === '' ? t('needsYou.approvalAsks', botName) : title, id: null },
-        line: item.approval.command === '' ? item.approval.description : item.approval.command,
+        line: null,
         search: [title, item.approval.command, item.approval.description, item.sessionId]
       }
     }
@@ -200,7 +205,7 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
       return {
         ...base,
         title: { title: item.sessionTitle ?? t('needsYou.clarifyWaiting', botName, null), id: null },
-        line: item.question ?? t('needsYou.clarifyWaiting', botName, item.sessionTitle),
+        line: null,
         search: [item.sessionTitle, item.question, item.sessionId]
       }
     case 'failed':
@@ -244,7 +249,7 @@ function reportVM(r: InboxItem, archived: boolean, now: number, tz: string | und
     item: r,
     title: r.job_name === '' ? t('reports.untitled') : r.job_name,
     bot: r.profile,
-    botName: botDisplayName(r.profile),
+    botName: r.profile,
     delivered: formatClock(r.delivered_at, now, tz),
     preview: r.preview,
     unread: r.unread,
@@ -358,7 +363,7 @@ export function buildPage(input: PageInput): PageModel {
             : notes.length > 0
               ? 'bad'
               : 'muted'
-      return { bot: b, name: botDisplayName(b), tone, parts, cron, notes, unavailable, active, jobs, waitingOnYou: n }
+      return { bot: b, name: b, tone, parts, cron, notes, unavailable, active, jobs, waitingOnYou: n }
     })
     .filter(row =>
       matchesQuery(

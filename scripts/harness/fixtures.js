@@ -1,6 +1,9 @@
 // Sanitized, realistic fixture data for the render harness (titles from docs/design). Shapes follow docs/contract.md
 // (backend) and docs/research/gateway-contracts.md (gateway). Times are relative to `now` (epoch seconds) so the page
-// always shows "today". Scenarios: busy (default), healthy, degraded.
+// always shows "today". Scenarios: busy (default), healthy, degraded, frame1 and frame3 (the round-2 design sample
+// data, docs/design/mission-control-design-round2.md and PDF frames 1/3/5), and live-fallback (card t_4853ea09 as it is
+// on the live board, a blocked card with a null reason, plus a second card carrying its block-event-3061 ask, read from
+// tests/ts/fixtures/ask-block/t_4853ea09.reason.txt and passed in as `extras.liveAskReason`).
 
 const H = 3600
 const D = 86400
@@ -50,6 +53,7 @@ function card(over) {
     event_id: 100,
     review_summary_full: null,
     session_id: null,
+    open_parents: 0,
     ...over
   }
 }
@@ -94,6 +98,7 @@ function busyCards(now) {
       event_id: 4870,
       since: now - 20 * H,
       session_id: '20261202_160000_lib2',
+      open_parents: 1,
       reason: 'Preview done, nothing merged. Awaiting approval per group; 12 groups listed in the card comments.'
     }),
     card({
@@ -309,12 +314,291 @@ const TRANSCRIPT = {
     'Good morning. Three things today:\n\n1. Librarian needs your call on the Kierkegaard duplicates (Fear and Trembling vs. The Essential Kierkegaard). Recommendation: keep both, link as related.\n2. Ops has the Honcho backup migration two-thirds done; it waits on NAS snapshot rights.\n3. The BookOrbit Book Dock Triage failed at 9:00 with a 503. It runs again tomorrow at 9:00.\n\nCalendar: no meetings before noon. Weather: clear, 4°C.'
 }
 
-/** One scenario: everything the stub needs. */
-export function scenario(name, now) {
+// ── Round-2 design frames (frame1 busy, frame3 healthy; frame 5 is frame1 at phone width) ──
+// Titles, ids, bots, waits, questions, recommendations, report times and previews are the design's, verbatim.
+
+/** Epoch seconds of the most recent Sunday 18:00 before `now`. */
+function lastSunday18(now) {
+  const d = new Date(now * 1000)
+  d.setDate(d.getDate() - (d.getDay() === 0 ? 7 : d.getDay()))
+  d.setHours(18, 0, 0, 0)
+  return Math.floor(d.getTime() / 1000)
+}
+
+function frameCards(now) {
+  return [
+    card({
+      id: 't_c5270358',
+      title: '[librarian/series-audit] missing_index (7 member(s))',
+      assignee: 'librarian',
+      event_id: 4410,
+      since: now - 5 * D - 2 * H,
+      reason: 'ASK: Asks how to number the 7 unindexed members\nRECOMMEND: original publication order'
+    }),
+    card({
+      id: 't_3b3fb006',
+      title: 'Preview native-scan duplicates: Fear and Trembling and The Essential Kierkegaard',
+      assignee: 'librarian',
+      event_id: 4812,
+      since: now - 2 * D, // exactly 48 h: 'waiting 2d', not yet stale (stale is over 48 h)
+      session_id: '20261201_081500_lib1',
+      reason:
+        'ASK: Merge or keep both editions?\nOPTIONS: keep-both=Keep both, link as related | merge=Merge editions\nRECOMMEND: keep-both\nWHY: The native scan matched both books. The Essential Kierkegaard is an anthology that includes Fear and Trembling, so they share text but are different editions.'
+    }),
+    card({
+      id: 't_01c3db15',
+      title: 'Check for a natural upcoming ingest and capture before/after staging trace',
+      assignee: 'librarian',
+      event_id: 4890,
+      since: now - 1 * D - 1 * H,
+      open_parents: 1,
+      reason:
+        "ASK: Run the trace on the next ingest, or wait for Saturday's batch?\nOPTIONS: next=Next ingest | saturday=Wait for Saturday's batch\nRECOMMEND: next"
+    }),
+    card({
+      id: 't_5d2a9f17',
+      title: 'Book ingest watcher: switch to event trigger',
+      assignee: 'dev',
+      status: 'review',
+      block_kind: null,
+      event_id: 5120,
+      since: now - 4 * H,
+      session_id: '20261203_080000_dev2',
+      reason: 'RECOMMEND: accept\nReady for review',
+      review_summary_full: 'RECOMMEND: accept\nReady for review'
+    })
+  ]
+}
+
+function frameCron(now, healthy) {
+  const scoutRun = healthy ? todayAt(now, 15, 0) : todayAt(now, 11, 0)
+  const groomerRun = healthy ? todayAt(now, 15, 0) : todayAt(now, 11, 0)
+  return [
+    {
+      profile: 'default',
+      state: 'ok',
+      error: null,
+      jobs: [
+        job({
+          id: 'a1b2c3d4e5f6',
+          name: 'Daily Executive Briefing',
+          schedule: { kind: 'cron', minutes: null, expr: '0 7 * * *', run_at: null, display: '0 7 * * *' },
+          interval_seconds: D,
+          last_run_at: todayAt(now, 7, 0),
+          next_run_at: todayAt(now, 7, 0) + D
+        }),
+        job({
+          id: 'b2c3d4e5f6a1',
+          name: 'Blocked column groomer',
+          last_run_at: groomerRun,
+          next_run_at: groomerRun + H
+        }),
+        job({
+          id: 'c3d4e5f6a1b2',
+          name: 'Weekly chief-of-staff review',
+          schedule: { kind: 'cron', minutes: null, expr: '0 18 * * 0', run_at: null, display: '0 18 * * 0' },
+          interval_seconds: 7 * D,
+          last_run_at: lastSunday18(now),
+          next_run_at: lastSunday18(now) + 7 * D
+        })
+      ]
+    },
+    {
+      profile: 'ops',
+      state: 'ok',
+      error: null,
+      jobs: [
+        job({
+          id: 'd4e5f6a1b2c3',
+          name: 'infra scout',
+          schedule: { kind: 'interval', minutes: 240, expr: null, run_at: null, display: 'every 240m' },
+          interval_seconds: 4 * H,
+          last_run_at: scoutRun,
+          next_run_at: scoutRun + 4 * H,
+          ...(healthy
+            ? {}
+            : {
+                last_status: 'error',
+                last_error: 'ssh: connect to host nas port 22: Connection timed out',
+                failure_streak: 1
+              })
+        })
+      ]
+    },
+    { profile: 'dev', state: 'no_jobs', error: null, jobs: [] },
+    {
+      profile: 'librarian',
+      state: 'ok',
+      error: null,
+      jobs: [
+        job({
+          id: 'e5f6a1b2c3d4',
+          name: 'BookOrbit Book Dock Triage',
+          schedule: { kind: 'cron', minutes: null, expr: '0 9 * * *', run_at: null, display: '0 9 * * *' },
+          interval_seconds: D,
+          last_run_at: todayAt(now, 9, 0),
+          next_run_at: todayAt(now, 9, 0) + D
+        })
+      ]
+    }
+  ]
+}
+
+function frameInbox(now, healthy) {
+  const item = (session_id, job_id, job_name, delivered_at, unread, preview) => ({
+    session_id,
+    job_id,
+    job_name,
+    delivered_at,
+    unread,
+    running: false,
+    preview
+  })
+  const at = (h, m) => todayAt(now, h, m)
+  const runHour = healthy ? 15 : 11
+  return {
+    default: [
+      item(
+        '20261203_070000_brief',
+        'a1b2c3d4e5f6',
+        'Daily Executive Briefing',
+        at(7, 0),
+        !healthy,
+        healthy
+          ? 'Nothing needed you overnight. Honcho DB backup migration finished.'
+          : '4 items need you, 3 from librarian. Honcho DB backup migration is underway.'
+      ),
+      item('20261203_groomer_f', 'b2c3d4e5f6a1', 'Blocked column groomer', at(runHour, 0), false, ''),
+      item('20261129_weekly', 'c3d4e5f6a1b2', 'Weekly chief-of-staff review', lastSunday18(now), false, '')
+    ],
+    ops: [
+      item(
+        '20261203_scout_f',
+        'd4e5f6a1b2c3',
+        'infra scout',
+        at(runHour, 0),
+        healthy,
+        healthy ? 'All hosts reachable; no changes since the last run.' : ''
+      )
+    ],
+    dev: [],
+    librarian: [
+      item(
+        '20261203_triage_f',
+        'e5f6a1b2c3d4',
+        'BookOrbit Book Dock Triage',
+        at(9, 0),
+        !healthy,
+        healthy
+          ? 'New files triaged and staged for import.'
+          : 'New Book Dock files triaged; one possible duplicate pair sent to you.'
+      )
+    ]
+  }
+}
+
+function frameScenario(name, now) {
+  const healthy = name === 'frame3'
+  const ops = bot({ running: 1, todo: 2, done: 43, waiting_cards_time: 3 }, [
+    {
+      id: 't_8e41c2a0',
+      title: 'Migrate Honcho DB backup to NAS snapshot',
+      status: 'running',
+      latest: null,
+      since: now - 2 * H
+    }
+  ])
+  const summary = {
+    version: 1,
+    generated_at: now,
+    kanban: {
+      ok: true,
+      error: null,
+      open_mode: 'ro',
+      cards: healthy ? [] : frameCards(now),
+      bots: {
+        default: bot({ scheduled: 2, todo: 1, done: 24 }),
+        ops,
+        dev: bot(healthy ? { ready: 1, todo: 1, done: 15 } : { ready: 1, review: 1, todo: 1, done: 15 }),
+        librarian: bot(healthy ? { done: 19 } : { done: 19, blocked_person: 3 })
+      },
+      totals: {
+        ...ZERO,
+        running: 1,
+        ready: 1,
+        todo: 4,
+        scheduled: 2,
+        review: healthy ? 0 : 1,
+        blocked_person: healthy ? 0 : 3,
+        waiting_cards_time: healthy ? 6 : 3,
+        done: 101
+      },
+      recent_done: [
+        { id: 't_41aa0001', title: 'Rotate Proxmox API token', assignee: 'ops', completed_at: todayAt(now, 8, 10) },
+        {
+          id: 't_41aa0002',
+          title: 'Fix cover art for Either/Or',
+          assignee: 'librarian',
+          completed_at: todayAt(now, 9, 40)
+        },
+        {
+          id: 't_41aa0003',
+          title: 'Pin esbuild in the ingest service',
+          assignee: 'dev',
+          completed_at: todayAt(now, 10, 20)
+        }
+      ]
+    },
+    cron: frameCron(now, healthy),
+    profiles: ['default', 'dev', 'librarian', 'ops']
+  }
+  return {
+    summary,
+    state: {
+      ok: true,
+      label: null,
+      state: { version: 1, snoozes: [], archived: [], last_visit_at: todayAt(now, 7, 2) }
+    },
+    inbox: frameInbox(now, healthy),
+    sessions: { default: [], ops: [], dev: [], librarian: [] },
+    approvals: {},
+    transcripts: {},
+    downProfiles: []
+  }
+}
+
+// ── live-fallback: t_4853ea09 today (null reason) and its event-3061 ask on a second card ──
+function liveCards(now, liveAskReason) {
+  return [
+    card({
+      id: 't_4853ea09',
+      title: 'File the converted EPUB for request 143 (A Christmas Memory)',
+      assignee: 'librarian',
+      event_id: 3124,
+      since: now - 6 * H,
+      session_id: '20261202_141000_lib7',
+      reason: null
+    }),
+    card({
+      id: 't_4853e306',
+      title: 'File the converted EPUB for request 143 (event 3061 ask)',
+      assignee: 'librarian',
+      event_id: 3061,
+      since: now - 1 * D - 3 * H,
+      session_id: '20261202_141000_lib7',
+      reason: liveAskReason ?? null
+    })
+  ]
+}
+
+/** One scenario: everything the stub needs. `extras.liveAskReason`: the block-event-3061 text for live-fallback. */
+export function scenario(name, now, extras = {}) {
+  if (name === 'frame1' || name === 'frame3') return frameScenario(name, now)
   const lastVisit = todayAt(now, 7, 2) < now - 600 ? todayAt(now, 7, 2) : now - 3 * H
   const healthy = name === 'healthy'
   const degraded = name === 'degraded'
-  const cards = healthy ? [] : busyCards(now)
+  const live = name === 'live-fallback'
+  const cards = healthy ? [] : live ? liveCards(now, extras.liveAskReason) : busyCards(now)
   const recent = [
     { id: 't_41aa0001', title: 'Rotate Proxmox API token', assignee: 'ops', completed_at: now - 2 * H },
     { id: 't_41aa0002', title: 'Fix cover art for Either/Or', assignee: 'librarian', completed_at: now - 3 * H },

@@ -68,20 +68,62 @@ WHY: The Essential Kierkegaard is an anthology containing Fear and Trembling; th
 (free-text detail for the thread...)
 ```
 
-Rules (full contract: `openspec/changes/add-mission-control-page/specs/ask-block-convention/spec.md`):
+Rules (full contract: `openspec/changes/add-mission-control-page/specs/ask-block-convention/spec.md`, with
+the lettered form and new limits in `openspec/changes/revise-mission-control-ui/specs/ask-block-convention/spec.md`):
 
 - Only the leading labeled lines are read: `ASK:` (required), then optional `OPTIONS:`, `RECOMMEND:`,
   `WHY:`, then a blank line and free text. Labels match case-insensitively; unknown labels are ignored.
-- `OPTIONS:` is `key=Label` pairs separated by `|`; keys are lowercase kebab-case; at most 4 options.
+- `OPTIONS:` is `key=Label` pairs separated by `|`; keys are lowercase kebab-case; at most 4 options. The
+  lettered form `(A) text (B) text` is also accepted (below).
 - `RECOMMEND:` names an option key, or `yes`/`no` for a yes/no question (no `OPTIONS:` line).
-- Limits: question 200 characters, option label 60, why 240. More than 4 options, or anything invalid,
-  falls back to free text. A `RECOMMEND` that names an unknown key shows the options with no
-  recommendation, marked "recommendation unclear".
+- Limits: question 200 characters, option label 60, option text 240, recommendation rationale 240, why
+  2,000 (the page clamps long text on display). More than 4 options, or anything invalid, shows the
+  question with a reply box and no buttons. A `RECOMMEND` that names an unknown key shows the options with
+  no recommendation, marked "recommendation unclear".
 - **Answer written back**: choosing an option adds the card comment `DECISION: <key> (<Label>)` (or
   `DECISION: yes` / `DECISION: no`) followed by any typed note, then unblocks the card once.
+
+### Lettered options
+
+```
+ASK: Approve filing the converted EPUB for request 143?
+OPTIONS: (A) Upload the EPUB as a new Dock file, then discard 244. (B) Fallback: drop it in book-ingest. (C) Do nothing.
+RECOMMEND: A. Upload leaves 244 untouched until the new copy is verified, and B is the fallback.
+```
+
+The exact rule (the chief of staff's `ask_block_audit.py` matches it). It applies only to the `OPTIONS:` and
+`RECOMMEND:` values of a block that already has an `ASK:` line. The key=label form is unchanged and is tried
+first, whenever the OPTIONS value contains `=` before its first `(A)` marker.
+
+- **Lettered OPTIONS.** After trimming, the value must start with `(A)`; `(a)` is also accepted.
+  - A marker is `(X)`, where X is the next letter of the alphabet after the previous marker (A, B, C, D, E,
+    …, matched case-insensitively). It must be at the start of the value or follow whitespace.
+  - Any other parenthesised text is part of the current option's text. For example, `(see C)` is not a
+    marker, and neither is `(C)` when B is expected.
+  - Option text is the trimmed text between markers.
+  - The key is the lowercase letter (`a`, `b`, `c`, `d`).
+  - The label is the option text up to and including its first sentence break (`.`, `?` or `!` followed by
+    whitespace or the end). A terminal `.` is dropped. The label is capped at 60 characters, with "…" when cut.
+  - The full option text (capped at 240) is kept and shown in the expanded item.
+  - Fewer than 2 options, or an empty option text, means invalid options: the question is shown with a reply
+    box and no buttons. More than 4 means too many options.
+- **RECOMMEND with lettered options.** The value matches `^\(?([A-Za-z])\)?(?=[\s.,:;)]|$)`. The letter,
+  lowercased, is the key. It must name a parsed option; otherwise the result is "recommendation unclear".
+  - Text after the letter and its punctuation is the recommendation rationale (capped at 240), shown in the
+    recommends panel.
+  - `yes`, `no` or anything else is "recommendation unclear".
+- **Never guess.** Options are never read from prose, and no other lettered styles (`A)`, `1.`, `a/b`) are
+  accepted.
+
+Choosing a lettered option writes the same record as any option, `DECISION: a (<label>)` plus any note, so the
+example above gives `DECISION: a (Upload the EPUB as a new Dock file, then discard 244)`. When the label was cut
+or says less than the option, the full option text is written as the first paragraph of the note, so the bot
+sees the whole choice.
+
 - **Fallback**: a reason with no ask block shows its first sentence as the question, no buttons and no
   recommendation, a reply box and "Open thread". Options are never guessed from prose. A reply on such a
-  card is a comment only; the card stays blocked.
+  card is either **Send & resume** (comment, then unblock) or **Send note** (comment only; the card stays
+  blocked).
 
 Rolling the format out to the bots is owned by the chief of staff (default profile), not this repository.
 
@@ -128,7 +170,31 @@ python -m pip install pytest croniter && python -m pytest   # + fastapi httpx fo
 hermes plugins validate . --install-deps   # must print zero failures and zero warnings
 ```
 
-The design and specs live in `openspec/changes/add-mission-control-page/`.
+The design and specs live in `openspec/changes/add-mission-control-page/` and
+`openspec/changes/revise-mission-control-ui/`. `npm run visual` re-renders the visual checks in
+`docs/visual-checks/` (no network, no Hermes login).
+
+## Changelog
+
+### 0.2.0
+
+- **Resume from the page.**
+  - A blocked card's reply box offers **Send & resume** (comment, then unblock; the card goes to ready, or to todo with an open parent) and **Send note** (comment only).
+  - The row menu (⋯) adds **Resume without reply**.
+  - Every Needs-you card write is held for 10 seconds with Undo, and the held message names the resulting status.
+  - New backend route: `POST /cards/{id}/resume`. Needs-you cards gain `open_parents`.
+- **Readable reply box.** The field has at least 3:1 boundary and 4.5:1 placeholder contrast in dark, light and a custom skin. The send buttons are always visible, and disabled until text is typed.
+- **Round-2 layout.**
+  - Dense collapsed Needs-you rows with a right-aligned main action, and one expanded two-column item.
+  - Long WHY and detail text is clamped to 2 lines with More, with copyable path and error-code chips.
+  - Section headers have icons, and In flight and Reports columns are aligned.
+  - Bot names are lowercase.
+- **Lettered asks.** `OPTIONS: (A) … (B) …` and `RECOMMEND: A. <rationale>` are parsed deterministically. WHY is kept up to 2,000 characters.
+- **Visual check.** `npm run visual` renders the bundle offline next to design frames 1, 3 and 5, and measures the reply-box contrast.
+
+### 0.1.0
+
+- First release: Needs you, In flight and Reports.
 
 ## License
 

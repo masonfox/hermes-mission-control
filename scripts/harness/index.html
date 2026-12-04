@@ -7,9 +7,9 @@
   <script type="importmap">
   {
     "imports": {
-      "react": "https://esm.sh/react@19.1.1",
-      "react/jsx-runtime": "https://esm.sh/react@19.1.1/jsx-runtime",
-      "react-dom/client": "https://esm.sh/react-dom@19.1.1/client?deps=react@19.1.1",
+      "react": "/vendor/react.js",
+      "react/jsx-runtime": "/vendor/jsx-runtime.js",
+      "react-dom/client": "/vendor/react-dom-client.js",
       "@hermes/plugin-sdk": "./sdk-stub.js"
     }
   }
@@ -23,6 +23,9 @@
       <a href="?scenario=busy" data-k="scenario" data-v="busy">busy</a>
       <a href="?scenario=healthy" data-k="scenario" data-v="healthy">healthy</a>
       <a href="?scenario=degraded" data-k="scenario" data-v="degraded">degraded</a>
+      <a href="?scenario=frame1" data-k="scenario" data-v="frame1">frame1</a>
+      <a href="?scenario=frame3" data-k="scenario" data-v="frame3">frame3</a>
+      <a href="?scenario=live-fallback" data-k="scenario" data-v="live-fallback">live-fallback</a>
     </span>
     <span>theme:
       <a href="?theme=dark" data-k="theme" data-v="dark">dark</a>

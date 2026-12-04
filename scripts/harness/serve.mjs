@@ -1,5 +1,8 @@
-// Zero-dependency static server for the render harness: http://127.0.0.1:4317/
-// Serves scripts/harness/* at the root and the real bundle at /desktop/plugin.js. Run `npm run build` first.
+// Zero-network static server for the render harness: http://127.0.0.1:4317/ (PORT=0 binds a free port; the first
+// stdout line, "Mission Control harness: http://127.0.0.1:<port>/", names the port actually bound).
+// Serves scripts/harness/* at the root (including React as ES modules from scripts/harness/vendor/, built by
+// build-vendor.mjs, so no CDN is needed), the real bundle at /desktop/plugin.js (run `npm run build` first), and the
+// ask-block fixtures under /fixtures/ask-block/ (read by the live-fallback scenario).
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
@@ -7,17 +10,21 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..', '..')
+const ASK_FIXTURES = join(ROOT, 'tests', 'ts', 'fixtures', 'ask-block')
 const PORT = Number(process.env.PORT ?? 4317)
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8'
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8'
 }
 
 function resolvePath(urlPath) {
   if (urlPath === '/desktop/plugin.js') return join(ROOT, 'desktop', 'plugin.js')
+  const fixture = /^\/fixtures\/ask-block\/([\w.-]+\.txt)$/.exec(urlPath)
+  if (fixture) return join(ASK_FIXTURES, fixture[1])
   const rel = normalize(decodeURIComponent(urlPath === '/' ? '/index.html' : urlPath)).replace(/^[/\\]+/, '')
   const full = resolve(HERE, rel)
   return full === HERE || full.startsWith(HERE + sep) ? full : null
@@ -48,6 +55,9 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`Mission Control harness: http://127.0.0.1:${PORT}/`)
-  console.log('  ?scenario=busy|healthy|degraded  ?theme=dark|light|skin  ?w=desktop|phone')
+  const addr = server.address()
+  const port = typeof addr === 'object' && addr ? addr.port : PORT
+  console.log(`Mission Control harness: http://127.0.0.1:${port}/`)
+  console.log('  ?scenario=busy|healthy|degraded|frame1|frame3|live-fallback  ?theme=dark|light|skin  ?w=desktop|phone')
+  console.log('  ?open=<card id>  expands that item;  ?keys=j,j,Enter  replays key presses after load')
 })

@@ -23,7 +23,12 @@ const params = new URLSearchParams(location.search)
 const NARROW = params.get('w') === 'phone'
 const SCENARIO = params.get('scenario') ?? 'busy'
 const NOW = Math.floor(Date.now() / 1000)
-export const data = scenario(SCENARIO, NOW)
+// live-fallback reads the block-event-3061 ask from the committed parser fixture (served by serve.mjs) instead of a copy.
+const liveAskReason =
+  SCENARIO === 'live-fallback'
+    ? await fetch('/fixtures/ask-block/t_4853ea09.reason.txt').then(r => (r.ok ? r.text() : null))
+    : null
+export const data = scenario(SCENARIO, NOW, { liveAskReason })
 
 // ── Toasts ──
 const toastListeners = new Set()
@@ -347,7 +352,11 @@ const GLYPHS = {
   clock: '◷',
   'debug-disconnect': '⊘',
   checklist: '☑',
-  pulse: '∿'
+  pulse: '∿',
+  inbox: '▤',
+  mail: '✉',
+  'kebab-vertical': '⋮',
+  warning: '⚠'
 }
 export function Codicon({ name, size, spinning, style, ...props }) {
   return h(
@@ -446,19 +455,19 @@ export function SearchField({ placeholder, value, onChange, onClear }) {
   )
 }
 
-export function Textarea({ style, ...props }) {
+// Same chrome as the real kit: Hermes' shared `desktop-input-chrome` class (rules copied into harness.css from
+// v0.23.6 styles.css) plus the controlVariants utilities as `harness-control`. No border colour of its own, so the
+// harness shows what the app shows (a 4% / 7% alpha border on a transparent field).
+export function Textarea({ className, style, ...props }) {
   return h('textarea', {
+    autoCapitalize: 'off',
+    autoComplete: 'off',
+    autoCorrect: 'off',
+    spellCheck: false,
+    'data-slot': 'textarea',
     ...props,
-    style: {
-      background: 'var(--ui-bg-quaternary)',
-      color: 'var(--ui-text-primary)',
-      border: '1px solid var(--ui-stroke-tertiary)',
-      borderRadius: 5,
-      padding: '6px 8px',
-      font: 'inherit',
-      fontSize: 13,
-      ...style
-    }
+    className: ['desktop-input-chrome', 'harness-control', className].filter(Boolean).join(' '),
+    style
   })
 }
 

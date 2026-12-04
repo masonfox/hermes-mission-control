@@ -1,15 +1,40 @@
-// Needs you (needs-you-queue): one row per item with its tag, title, bot, wait and ask; expanding shows the
-// decision panel. Labels, variants and gating come from core/view-model.ts.
-import { Button, Codicon } from '@hermes/plugin-sdk'
+// Needs you (needs-you-queue): dense collapsed rows (type tag | bold title + dim id + meta line | right-aligned main
+// action and ⋯), one expanded item at a time in two columns (question, context and reply left; the shaded
+// "<bot> recommends" panel right). Labels, variants, gating, held messages and row actions come from
+// core/view-model.ts; every card write goes through the page's 10-second undo queue.
+import {
+  Button,
+  Codicon,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import type { ApprovalItem, ClarifyItem, DecisionItem, FailedItem, ReviewItem } from '../core/classify.ts'
 import type { ItemVM } from '../core/page-model.ts'
-import { decisionButtons, hasApproveWithNote, noteGating, reviewButtons } from '../core/view-model.ts'
-import { isConflict } from '../data/host.ts'
+import type { DecisionButton, ResumeKind } from '../core/view-model.ts'
+import {
+  answerNote,
+  decisionButtons,
+  decisionHeldText,
+  decisionText,
+  hasApproveWithNote,
+  isBlockedCard,
+  noteGating,
+  resumeStatusText,
+  reviewButtons,
+  reviewHeldText,
+  rowMainAction,
+  rowMenu,
+  rowMeta,
+  sendButtons
+} from '../core/view-model.ts'
 import { useMC } from './context.tsx'
+import type { PageCtl } from './page-ctl.tsx'
 import { usePage } from './page-ctl.tsx'
-import { CardTitle, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
+import { CardTitle, ChipText, Clamp, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
 import { color, s } from './styles.ts'
 
 export function NeedsYouSection(props: {
@@ -43,27 +68,322 @@ export function NeedsYouSection(props: {
   )
 }
 
-function ItemHead(props: { vm: ItemVM }) {
+// ── Card writes, shared by the collapsed row and the expanded panel so both behave exactly the same ──
+
+function isHeld(ctl: PageCtl, key: string): boolean {
+  return ctl.pending.has(key) || ctl.sending.has(key)
+}
+
+/** Holds a decision: `DECISION: <key> (<label>)` with the option's full text and any typed text as the note. The
+ * option buttons, the collapsed row and the `a` shortcut all send through here, so their bodies are identical. */
+export function holdDecision(
+  ctl: PageCtl,
+  vm: ItemVM,
+  item: DecisionItem,
+  b: DecisionButton,
+  typed: string | null
+): void {
+  const note = answerNote(b, typed)
+  const draft = ctl.draft(vm.key)
+  ctl.hold(
+    vm.key,
+    {
+      kind: 'answer',
+      cardId: item.card.id,
+      draft,
+      body: {
+        event_id: item.card.event_id,
+        decision: b.decision,
+        ...(b.optionLabel === null ? {} : { label: b.optionLabel }),
+        ...(note === null ? {} : { note })
+      }
+    },
+    b.label,
+    decisionHeldText(b.label, item.bot ?? ctl.t('needsYou.unassigned'), item.card.open_parents, ctl.t)
+  )
+  ctl.setDraft(vm.key, '')
+}
+
+/** Holds a review action with any typed text as the note (buttons, collapsed row and the `a` shortcut). */
+export function holdReview(
+  ctl: PageCtl,
+  vm: ItemVM,
+  item: ReviewItem,
+  action: 'accept' | 'changes',
+  label: string
+): void {
+  const note = noteGating(ctl.draft(vm.key), ctl.t).note
+  ctl.hold(
+    vm.key,
+    {
+      kind: 'review',
+      cardId: item.card.id,
+      draft: ctl.draft(vm.key),
+      body: { event_id: item.card.event_id, action, ...(note === null ? {} : { note }) }
+    },
+    label,
+    reviewHeldText(label, action, item.bot ?? ctl.t('needsYou.unassigned'), ctl.t)
+  )
+  ctl.setDraft(vm.key, '')
+}
+
+/** Send & resume, Send note, or Resume without reply, held 10 s with the resulting-status message. */
+function holdResume(ctl: PageCtl, vm: ItemVM, item: DecisionItem, kind: ResumeKind): void {
+  const text = kind === 'resume-only' ? null : noteGating(ctl.draft(vm.key), ctl.t).note
+  if (kind !== 'resume-only' && text === null) return
+  const bot = item.bot ?? ctl.t('needsYou.unassigned')
+  const openParents = item.card.open_parents
+  const message = resumeStatusText(kind, bot, openParents, ctl.t)
+  const draft = kind === 'resume-only' ? undefined : ctl.draft(vm.key)
+  const label =
+    kind === 'note'
+      ? ctl.t('actions.sendNote')
+      : kind === 'resume'
+        ? ctl.t('actions.sendResume')
+        : ctl.t('actions.resumeWithoutReply')
+  if (kind === 'note') {
+    ctl.hold(
+      vm.key,
+      { kind: 'note', cardId: item.card.id, draft, body: { event_id: item.card.event_id, text: text ?? '' } },
+      label,
+      message
+    )
+  } else {
+    ctl.hold(
+      vm.key,
+      {
+        kind: 'resume',
+        resume: kind,
+        cardId: item.card.id,
+        draft,
+        bot,
+        openParents,
+        body: { event_id: item.card.event_id, ...(text === null ? {} : { text }) }
+      },
+      label,
+      message
+    )
+  }
+  if (kind !== 'resume-only') ctl.setDraft(vm.key, '')
+}
+
+// ── Collapsed row ──
+
+/** The ⋯ menu (blocked cards only): "Resume without reply". */
+function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
+  const ctl = usePage()
+  const entries = rowMenu(props.item, ctl.t)
+  if (entries.length === 0) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          aria-label={ctl.t('actions.moreActions')}
+          disabled={isHeld(ctl, props.vm.key)}
+          size="sm"
+          title={ctl.t('actions.moreActions')}
+          variant="ghost"
+        >
+          <Codicon name="kebab-vertical" size={14} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {entries.map(e => (
+          <DropdownMenuItem key={e.id} onSelect={() => holdResume(ctl, props.vm, props.item, 'resume-only')}>
+            {e.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** The right-aligned main action of a collapsed row, plus ⋯ on blocked cards. */
+function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean }) {
+  const ctl = usePage()
+  const { actions } = useMC()
   const { vm } = props
+  const item = vm.item
+  const held = isHeld(ctl, vm.key)
+  const [busy, setBusy] = useState(false)
+  const main = rowMainAction(item, ctl.t)
+  const menu = item.kind === 'decision' && isBlockedCard(item) ? <MoreMenu item={item} vm={vm} /> : null
+  // Expanded, the panel holds the main action; the row keeps only ⋯.
+  if (props.expanded) return menu
+  let control: ReactNode = null
+  if (main.kind === 'decide' && item.kind === 'decision') {
+    const b = main.button
+    control = (
+      <Button
+        disabled={held}
+        onClick={() => holdDecision(ctl, vm, item, b, noteGating(ctl.draft(vm.key), ctl.t).note)}
+        size="sm"
+        variant={b.variant}
+      >
+        {b.label}
+      </Button>
+    )
+  } else if (main.kind === 'review' && item.kind === 'review') {
+    const b = main.button
+    control = (
+      <Button disabled={held} onClick={() => holdReview(ctl, vm, item, b.id, b.label)} size="sm" variant={b.variant}>
+        {b.label}
+      </Button>
+    )
+  } else if (main.kind === 'reply') {
+    control = (
+      <Button disabled={held} onClick={() => ctl.openReply(vm.key)} size="sm" variant="outline">
+        {main.label}
+      </Button>
+    )
+  } else if (main.kind === 'approval' && item.kind === 'approval') {
+    const respond = async (choice: 'once' | 'deny') => {
+      setBusy(true)
+      try {
+        await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
+      } catch {
+        ctl.toast('error', ctl.t('needsYou.respondFailed'))
+      } finally {
+        setBusy(false)
+        ctl.refresh('gateway')
+      }
+    }
+    control = (
+      <>
+        <Button disabled={busy} onClick={() => void respond('once')} size="sm" variant="outline">
+          {main.allow}
+        </Button>
+        <Button disabled={busy} onClick={() => void respond('deny')} size="sm" variant="outline">
+          {main.deny}
+        </Button>
+      </>
+    )
+  } else if (main.kind === 'open-thread') {
+    const thread =
+      item.kind === 'failed'
+        ? { sessionId: props.failedSession, profile: item.profile, fallbackPath: '/cron' }
+        : item.kind === 'clarify'
+          ? { sessionId: item.sessionId, profile: item.profile }
+          : null
+    if (thread !== null) {
+      control = (
+        <OpenThread
+          profile={thread.profile}
+          sessionId={thread.sessionId}
+          {...(thread.fallbackPath === undefined ? {} : { fallbackPath: thread.fallbackPath })}
+        />
+      )
+    }
+  }
   return (
     <>
-      <CardTitle id={vm.title.id} title={vm.title.title} />
-      <div style={s.meta}>
-        <span style={s.tag}>{vm.tag}</span>
-        <span>{vm.botName}</span>
-        <span style={vm.stale ? { color: color.stale } : undefined}>{vm.wait}</span>
-      </div>
-      {vm.line === null ? null : <div style={s.line}>{vm.line}</div>}
-      <PendingBar itemKey={vm.key} />
+      {control}
+      {menu}
     </>
   )
 }
 
+/** "Sent as a note · resume failed  [Retry resume]" after a resume whose unblock step failed. Shown only while the
+ * card still shows the block event the failed resume was sent for. */
+function FailureBar(props: { itemKey: string; eventId: number | null }) {
+  const ctl = usePage()
+  const f = ctl.failures.get(props.itemKey)
+  if (f === undefined || isHeld(ctl, props.itemKey) || f.retry.body.event_id !== props.eventId) return null
+  return (
+    <div style={{ ...s.pending, color: color.secondary }}>
+      <Codicon name="warning" size={12} style={{ color: color.failure }} />
+      <span>{f.message}</span>
+      <Button
+        onClick={e => {
+          e.stopPropagation()
+          ctl.retryResume(props.itemKey)
+        }}
+        size="sm"
+        variant="outline"
+      >
+        {ctl.t('actions.retryResume')}
+      </Button>
+    </div>
+  )
+}
+
+function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: boolean }) {
+  const ctl = usePage()
+  const { vm } = props
+  const meta = rowMeta(vm, ctl.t)
+  const tag = <span style={s.tag}>{vm.tag}</span>
+  const wait = <span style={vm.stale ? { color: color.stale } : undefined}>{meta.wait}</span>
+  const notes = (
+    <>
+      <PendingBar itemKey={vm.key} />
+      <FailureBar eventId={vm.item.kind === 'decision' ? vm.item.card.event_id : null} itemKey={vm.key} />
+    </>
+  )
+  if (ctl.narrow) {
+    // Phone (frame 5): tag, bot and wait on the first line, then the title and the meta line, then the actions,
+    // left-aligned.
+    return (
+      <div style={{ display: 'grid', gap: 3 }}>
+        <div style={s.meta}>
+          {tag}
+          <span>{meta.bot}</span>
+          <span style={s.faint}>·</span>
+          {wait}
+        </div>
+        <CardTitle id={vm.title.id} title={vm.title.title} weight={600} />
+        {meta.rest === null ? null : <div style={s.metaLine}>{meta.rest}</div>}
+        {notes}
+        <ActionStrip>
+          <RowActions expanded={props.expanded} failedSession={props.failedSession} vm={vm} />
+        </ActionStrip>
+      </div>
+    )
+  }
+  return (
+    <div style={s.needsGrid}>
+      <div>{tag}</div>
+      <div style={{ minWidth: 0 }}>
+        <CardTitle id={vm.title.id} title={vm.title.title} weight={600} />
+        <div style={s.metaLine}>
+          <span>{meta.bot}</span>
+          <span style={s.faint}> · </span>
+          {wait}
+          {meta.rest === null ? null : (
+            <>
+              <span style={s.faint}> · </span>
+              <span>{meta.rest}</span>
+            </>
+          )}
+        </div>
+        {notes}
+      </div>
+    </div>
+  )
+}
+
+/** Controls rendered inside the row head: their clicks never toggle the row. */
+function ActionStrip(props: { children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: stops clicks on the row's own buttons from toggling it.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard activation of the inner buttons never reaches the row.
+    <div onClick={e => e.stopPropagation()} style={s.actions}>
+      {props.children}
+    </div>
+  )
+}
+
 function ItemRow(props: { vm: ItemVM; failedSession: string | null }) {
+  const ctl = usePage()
   const { vm } = props
   const item = vm.item
+  const expanded = ctl.isExpanded(vm.key)
   return (
-    <Row head={<ItemHead vm={vm} />} id={vm.key}>
+    <Row
+      chevron="expanded"
+      head={<ItemHead expanded={expanded} failedSession={props.failedSession} vm={vm} />}
+      id={vm.key}
+      {...(ctl.narrow ? {} : { trail: <RowActions expanded={expanded} failedSession={props.failedSession} vm={vm} /> })}
+    >
       {item.kind === 'decision' ? <DecisionPanel item={item} vm={vm} /> : null}
       {item.kind === 'review' ? <ReviewPanel item={item} vm={vm} /> : null}
       {item.kind === 'approval' ? <ApprovalPanel item={item} vm={vm} /> : null}
@@ -73,7 +393,9 @@ function ItemRow(props: { vm: ItemVM; failedSession: string | null }) {
   )
 }
 
-/** Desktop: question/context/reply left, shaded "<Bot> recommends" panel right. Phone: recommendation first. */
+// ── Expanded item ──
+
+/** Desktop: question/context/reply left, shaded "<bot> recommends" panel right. Phone: recommendation first. */
 function TwoColumn(props: { left: ReactNode; right: ReactNode | null }) {
   const ctl = usePage()
   return (
@@ -85,99 +407,113 @@ function TwoColumn(props: { left: ReactNode; right: ReactNode | null }) {
   )
 }
 
+/** WHY / detail / error text: clamped to two lines with More, paths and error codes as copyable chips. */
+function Body(props: { label?: string; text: string }) {
+  return (
+    <Clamp>
+      {props.label === undefined ? null : <span style={{ color: color.tertiary }}>{props.label}: </span>}
+      <ChipText text={props.text} />
+    </Clamp>
+  )
+}
+
+function RecommendsPanel(props: {
+  head: string
+  recommendation: string | null
+  rationale: string | null
+  children: ReactNode
+}) {
+  const ctl = usePage()
+  return (
+    <>
+      <div style={s.recHead}>{props.head}</div>
+      {props.recommendation === null ? null : <div style={s.recText}>{props.recommendation}</div>}
+      {props.rationale === null ? null : (
+        <Clamp style={s.small}>
+          <ChipText text={props.rationale} />
+        </Clamp>
+      )}
+      {props.children}
+      <div style={s.helper}>{ctl.t('needsYou.undoNote')}</div>
+    </>
+  )
+}
+
 function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   const ctl = usePage()
-  const { actions } = useMC()
   const { item, vm } = props
   const ask = item.ask
   const text = ctl.draft(vm.key)
   const setText = (v: string) => ctl.setDraft(vm.key, v)
-  const [busy, setBusy] = useState(false)
   const gate = noteGating(text, ctl.t)
   const buttons = decisionButtons(ask, ctl.t)
-  const held = ctl.pending.has(vm.key) || ctl.sending.has(vm.key)
+  const held = isHeld(ctl, vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
-  const recOption =
-    ask.kind === 'either-or' ? ask.options.find(o => o.key === ask.recommendation)?.label : ask.recommendation
-
-  const decide = (decision: string, label: string | null, display: string, note: string | null) => {
-    ctl.hold(
-      vm.key,
-      {
-        kind: 'answer',
-        cardId: item.card.id,
-        body: {
-          event_id: item.card.event_id,
-          decision,
-          ...(label === null ? {} : { label }),
-          ...(note === null ? {} : { note })
-        }
-      },
-      display
-    )
-    setText('')
-  }
-
-  const sendReply = async () => {
-    if (gate.note === null) return
-    setBusy(true)
-    try {
-      await actions.replyCard(item.card.id, { event_id: item.card.event_id, text: gate.note })
-      setText('')
-      ctl.toast('success', ctl.t('needsYou.replyAdded'))
-      ctl.refresh('summary')
-    } catch (e) {
-      ctl.toast('error', isConflict(e) ? ctl.t('needsYou.staleChanged') : ctl.t('needsYou.sendFailed'))
-      ctl.refresh('summary')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const blocked = isBlockedCard(item)
+  const send = sendButtons(text, buttons.length > 0, ctl.t)
+  const recommended = buttons.find(b => b.recommended) ?? null
+  const body = decisionText(ask)
 
   const left = (
     <>
-      {ask.why === null ? null : (
-        <div style={s.text}>
-          <span style={{ color: color.tertiary }}>{ctl.t('needsYou.why')}: </span>
-          {ask.why}
-        </div>
-      )}
-      {ask.detail === '' || ask.detail === ask.question ? null : <div style={s.text}>{ask.detail}</div>}
+      {body.question === null ? null : <div style={s.question}>{body.question}</div>}
+      {ask.lettered && ask.kind === 'either-or' ? (
+        <ol aria-label={ctl.t('needsYou.optionsHeading')} style={s.optionList}>
+          {ask.options.map(o => (
+            <li key={o.key} style={s.optionItem}>
+              <span style={s.optionKey}>({o.key.toUpperCase()})</span>
+              <span>{o.text ?? o.label}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {ask.why === null ? null : <Body label={ctl.t('needsYou.why')} text={ask.why} />}
+      {body.detail === null ? null : <Body text={body.detail} />}
       {item.card.reason === null ? <div style={s.dim}>{ctl.t('needsYou.noReason')}</div> : null}
-      <ReplyBox onChange={setText} placeholder={ctl.t('needsYou.replyPlaceholder', bot)} value={text} />
+      <ReplyBox
+        autoFocus={ctl.replyFocus === vm.key}
+        disabled={held}
+        label={ctl.t('needsYou.replyLabel')}
+        onChange={setText}
+        placeholder={ctl.t('needsYou.replyPlaceholder', bot)}
+        value={text}
+      />
       <div style={s.actions}>
-        {hasApproveWithNote(ask) ? (
+        {blocked ? (
           <>
             <Button
-              disabled={!gate.approveWithNote || held}
-              onClick={() => decide('yes', null, ctl.t('actions.approveWithNote'), gate.note)}
+              disabled={send.resume.disabled || held}
+              onClick={() => holdResume(ctl, vm, item, 'resume')}
               size="sm"
-              variant="outline"
+              variant={send.resume.variant}
             >
-              {ctl.t('actions.approveWithNote')}
+              {send.resume.label}
             </Button>
-            {gate.helper === null ? null : <span style={s.helper}>{gate.helper}</span>}
+            <Button
+              disabled={send.note.disabled || held}
+              onClick={() => holdResume(ctl, vm, item, 'note')}
+              size="sm"
+              variant={send.note.variant}
+            >
+              {send.note.label}
+            </Button>
+            {send.helper === null ? null : <span style={s.helper}>{send.helper}</span>}
           </>
         ) : null}
-        {gate.showSend ? (
-          <Button disabled={busy} onClick={() => void sendReply()} size="sm" variant="secondary">
-            {ctl.t('actions.send')}
-          </Button>
-        ) : null}
+        {buttons.length === 0 ? <SnoozeMenu itemKey={vm.key} /> : null}
         <OpenThread profile={item.bot} sessionId={item.card.session_id} />
       </div>
     </>
   )
 
+  // Fallback item (no recommendation, no decision buttons): one column.
   if (buttons.length === 0) {
     return (
       <TwoColumn
         left={
           <>
             {left}
-            <div style={s.actions}>
-              <SnoozeMenu itemKey={vm.key} />
-            </div>
+            <div style={s.helper}>{ctl.t('needsYou.undoNote')}</div>
           </>
         }
         right={null}
@@ -186,32 +522,57 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   }
 
   const right = (
-    <>
-      <div style={s.recHead}>
-        {ask.recommendationUnclear
-          ? ctl.t('needsYou.recommendationUnclear')
-          : recOption === null || recOption === undefined
-            ? vm.botName
-            : `${ctl.t('needsYou.recommends', vm.botName)}: ${recOption}`}
-      </div>
-      <div style={s.actions}>
+    <RecommendsPanel
+      head={ask.recommendationUnclear ? ctl.t('needsYou.recommendationUnclear') : ctl.t('needsYou.recommends', bot)}
+      rationale={ask.recommendationNote ?? null}
+      recommendation={recommended === null ? null : recommended.label}
+    >
+      <div style={s.stack}>
         {buttons.map(b => (
           <Button
             disabled={held}
             key={b.id}
-            onClick={() => decide(b.decision, b.optionLabel, b.label, gate.note)}
+            onClick={() => holdDecision(ctl, vm, item, b, gate.note)}
             size="sm"
             variant={b.variant}
           >
             {b.label}
           </Button>
         ))}
-      </div>
-      <div style={s.actions}>
+        {hasApproveWithNote(ask) ? (
+          <Button
+            disabled={!gate.approveWithNote || held}
+            onClick={() => {
+              const yes = buttons.find(b => b.decision === 'yes')
+              if (yes !== undefined) {
+                ctl.hold(
+                  vm.key,
+                  {
+                    kind: 'answer',
+                    cardId: item.card.id,
+                    draft: text,
+                    body: {
+                      event_id: item.card.event_id,
+                      decision: 'yes',
+                      ...(gate.note === null ? {} : { note: gate.note })
+                    }
+                  },
+                  ctl.t('actions.approveWithNote'),
+                  decisionHeldText(ctl.t('actions.approveWithNote'), bot, item.card.open_parents, ctl.t)
+                )
+                setText('')
+              }
+            }}
+            size="sm"
+            variant="outline"
+          >
+            {ctl.t('actions.approveWithNote')}
+          </Button>
+        ) : null}
+        {hasApproveWithNote(ask) && gate.helper !== null ? <span style={s.helper}>{gate.helper}</span> : null}
         <SnoozeMenu itemKey={vm.key} />
       </div>
-      <div style={s.helper}>{ctl.t('needsYou.undoNote')}</div>
-    </>
+    </RecommendsPanel>
   )
   return <TwoColumn left={left} right={right} />
 }
@@ -221,51 +582,46 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
   const { item, vm } = props
   const text = ctl.draft(vm.key)
   const setText = (v: string) => ctl.setDraft(vm.key, v)
-  const gate = noteGating(text, ctl.t)
-  const held = ctl.pending.has(vm.key) || ctl.sending.has(vm.key)
+  const held = isHeld(ctl, vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
-  const act = (action: 'accept' | 'changes', label: string) => {
-    ctl.hold(
-      vm.key,
-      {
-        kind: 'review',
-        cardId: item.card.id,
-        body: { event_id: item.card.event_id, action, ...(gate.note === null ? {} : { note: gate.note }) }
-      },
-      label
-    )
-    setText('')
-  }
+  const buttons = reviewButtons(item.recommendation, ctl.t)
   const left = (
     <>
-      {item.summary === '' ? null : <div style={s.text}>{item.summary}</div>}
-      <ReplyBox onChange={setText} placeholder={ctl.t('needsYou.replyPlaceholder', bot)} value={text} />
+      {item.summary === '' ? null : <Body text={item.summary} />}
+      <ReplyBox
+        autoFocus={ctl.replyFocus === vm.key}
+        disabled={held}
+        label={ctl.t('needsYou.replyLabel')}
+        onChange={setText}
+        placeholder={ctl.t('needsYou.replyPlaceholder', bot)}
+        value={text}
+      />
       <div style={s.actions}>
         <OpenThread profile={item.bot} sessionId={item.card.session_id} />
       </div>
     </>
   )
   const right = (
-    <>
-      <div style={s.recHead}>
-        {item.recommendation === null
-          ? vm.botName
-          : `${ctl.t('needsYou.recommends', vm.botName)}: ${ctl.t(
-              item.recommendation === 'accept' ? 'actions.accept' : 'actions.requestChanges'
-            )}`}
-      </div>
-      <div style={s.actions}>
-        {reviewButtons(item.recommendation, ctl.t).map(b => (
-          <Button disabled={held} key={b.id} onClick={() => act(b.id, b.label)} size="sm" variant={b.variant}>
+    <RecommendsPanel
+      head={ctl.t('needsYou.recommends', bot)}
+      rationale={null}
+      recommendation={buttons.find(b => b.recommended)?.label ?? null}
+    >
+      <div style={s.stack}>
+        {buttons.map(b => (
+          <Button
+            disabled={held}
+            key={b.id}
+            onClick={() => holdReview(ctl, vm, item, b.id, b.label)}
+            size="sm"
+            variant={b.variant}
+          >
             {b.label}
           </Button>
         ))}
-      </div>
-      <div style={s.actions}>
         <SnoozeMenu itemKey={vm.key} />
       </div>
-      <div style={s.helper}>{ctl.t('needsYou.undoNote')}</div>
-    </>
+    </RecommendsPanel>
   )
   return <TwoColumn left={left} right={right} />
 }
@@ -315,10 +671,13 @@ function ClarifyPanel(props: { item: ClarifyItem; vm: ItemVM }) {
   return (
     <TwoColumn
       left={
-        <div style={s.actions}>
-          <OpenThread profile={item.profile} sessionId={item.sessionId} />
-          <SnoozeMenu itemKey={props.vm.key} />
-        </div>
+        <>
+          {item.question === null || item.question === '' ? null : <div style={s.text}>{item.question}</div>}
+          <div style={s.actions}>
+            <OpenThread profile={item.profile} sessionId={item.sessionId} />
+            <SnoozeMenu itemKey={props.vm.key} />
+          </div>
+        </>
       }
       right={null}
     />
@@ -333,12 +692,7 @@ function FailedPanel(props: { item: FailedItem; vm: ItemVM; sessionId: string | 
     <TwoColumn
       left={
         <>
-          {error === null || error === '' ? null : (
-            <div style={s.text}>
-              <span style={{ color: color.tertiary }}>{ctl.t('needsYou.lastError')}: </span>
-              {error}
-            </div>
-          )}
+          {error === null || error === '' ? null : <Body label={ctl.t('needsYou.lastError')} text={error} />}
           <div style={s.actions}>
             <OpenThread fallbackPath="/cron" profile={item.profile} sessionId={props.sessionId} />
             <SnoozeMenu itemKey={props.vm.key} />

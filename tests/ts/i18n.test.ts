@@ -46,9 +46,16 @@ test('every key referenced by core functions exists in the English bundle', () =
   }
 })
 
-test('the bundle never says "retrying" (or any retr- word)', () => {
-  assert.doesNotMatch(readFileSync('src/i18n/en.ts', 'utf8'), /retr/i)
-  for (const [path, s] of allStrings(en)) assert.doesNotMatch(s, /retr/i, path)
+test('the bundle never says "retrying" (or any retr- word) except the user-initiated "Retry resume" button', () => {
+  // A failed run is never described as being run again. The one exception is the button Mason presses himself
+  // after a resume's unblock step failed (needs-you-queue "Resume failure is safe").
+  const ALLOWED = new Map([['actions.retryResume', 'Retry resume']])
+  const src = readFileSync('src/i18n/en.ts', 'utf8').replace("retryResume: 'Retry resume'", '')
+  assert.doesNotMatch(src, /retr/i)
+  for (const [path, s] of allStrings(en)) {
+    if (ALLOWED.get(path) === s) continue
+    assert.doesNotMatch(s, /retr/i, path)
+  }
 })
 
 test('the bundle carries the spec wording', () => {
@@ -62,8 +69,16 @@ test('the bundle carries the spec wording', () => {
     ['Decision', 'Approval', 'Clarify', 'Review', 'Failed']
   )
   assert.equal(t('actions.openThread'), 'Open thread →')
-  assert.equal(t('needsYou.noteHelper'), 'Type a note to enable')
-  assert.equal(t('needsYou.undoNote'), 'You can undo for 10 seconds after approving.')
+  assert.equal(t('needsYou.replyHelper'), 'Type a reply to enable')
+  assert.equal(t('needsYou.undoNote'), 'You can undo for 10 seconds.')
+  assert.equal(t('actions.sendResume'), 'Send & resume')
+  assert.equal(t('actions.sendNote'), 'Send note')
+  assert.equal(t('actions.resumeWithoutReply'), 'Resume without reply')
+  assert.equal(t('actions.moreActions'), 'More actions')
+  assert.equal(t('actions.retryResume'), 'Retry resume')
+  assert.equal(t('needsYou.resumeFailed'), 'Sent as a note · resume failed')
+  assert.equal(t('needsYou.copied'), 'Copied')
+  assert.deepEqual([t('actions.more'), t('actions.less')], ['More', 'Less'])
   assert.equal(t('needsYou.replyPlaceholder', 'librarian'), 'Reply to librarian…')
   assert.equal(t('reports.continueWith', 'default'), 'Continue with default')
   assert.equal(t('needsYou.recommends', 'Librarian'), 'Librarian recommends')

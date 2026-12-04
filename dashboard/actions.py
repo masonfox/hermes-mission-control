@@ -14,8 +14,11 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import sqlite3
 import subprocess
 import sys
+import threading
+import zlib
 from pathlib import Path
 
 ALLOWED_VERBS = frozenset({"comment", "unblock", "complete", "reopen-review"})
@@ -117,6 +120,10 @@ def _text(value, field: str, *, required: bool = False) -> str:
         raise _invalid(f"{field} must be a string")
     if "\x00" in value:
         raise _invalid(f"{field} contains a NUL character")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _invalid(f"{field} is not valid Unicode") from None
     value = value.strip()
     if required and not value:
         raise _invalid(f"{field} is empty")
@@ -134,7 +141,8 @@ def decision_text(decision: str, label: str | None, note: str) -> str:
 # --- the conflict check (read-only) --------------------------------------------------------------------------
 
 def _check(task_id: str, expected_status: str, event_id: int, comments: tuple[str, ...] = ()) -> dict:
-    """Read-only re-check. Returns ``{"event": ..., "existing": {text: bool}}`` or raises 404/409/503."""
+    """Read-only re-check. Returns ``{"event": ..., "existing": {text: bool}}`` or raises 404/409/503 (a failed
+    open or a SQLite error from its queries is the 503 kanban_unavailable)."""
     if not TASK_ID_RE.match(task_id or ""):
         raise ActionError(404, {"error": "not_found"})
     try:
@@ -153,6 +161,8 @@ def _check(task_id: str, expected_status: str, event_id: int, comments: tuple[st
         existing = {text: _kr.has_comment_since(conn, task_id, AUTHOR, text, event["created_at"])
                     for text in comments}
         return {"event": event, "existing": existing}
+    except sqlite3.Error as exc:
+        raise ActionError(503, {"error": "kanban_unavailable", "detail": str(exc)}) from exc
     finally:
         conn.close()
 
@@ -171,6 +181,41 @@ def _result(task_id: str) -> dict:
     return {"ok": True, "card": {"id": task_id, "status": status}}
 
 
+# --- per-card serialization ---------------------------------------------------------------------------------
+
+# A fixed stripe of locks; a card id always maps to the same one (a stable hash), held across the check, the
+# comment and the unblock of an answer or a resume, so two requests for the same card in this backend process
+# never both comment or both unblock. The array never grows, whatever ids requests name; two cards that share a
+# stripe merely serialize. A second backend process does not share them: across processes the pre-unblock
+# re-check below bounds the race (docs/contract.md).
+_CARD_LOCK_STRIPES = 64
+_CARD_LOCKS: tuple[threading.Lock, ...] = tuple(threading.Lock() for _ in range(_CARD_LOCK_STRIPES))
+
+
+def _card_lock(task_id: str) -> threading.Lock:
+    return _CARD_LOCKS[zlib.crc32(task_id.encode("utf-8", "surrogatepass")) % _CARD_LOCK_STRIPES]
+
+
+def _comment_then_unblock(task_id: str, event_id: int, text: str) -> dict:
+    """Under the card's lock: the conflict check, the comment unless an identical one since the block event is
+    already there (a retry), a read-only re-check that the card still shows the same block event, then unblock.
+    A changed event after the comment is a 409 with the comment kept and no unblock. When a comment is on the card
+    (written now or already there), an error from the re-check says so: ``"step": "unblock"`` and
+    ``"comment_saved": true`` on its 409 stale or 503 kanban_unavailable body."""
+    with _card_lock(task_id):
+        check = _check(task_id, "blocked", event_id, (text,) if text else ())
+        if text and not check["existing"][text]:
+            _comment(task_id, text)
+        try:
+            _check(task_id, "blocked", event_id)
+        except ActionError as exc:
+            if text and exc.status in (409, 503):
+                exc.body = {**exc.body, "step": "unblock", "comment_saved": True}
+            raise
+        _step("unblock", "unblock", task_id)
+    return _result(task_id)
+
+
 # --- routes' bodies ------------------------------------------------------------------------------------------
 
 def answer(task_id: str, body) -> dict:
@@ -182,11 +227,8 @@ def answer(task_id: str, body) -> dict:
     if len(label) > MAX_LABEL or "\n" in label:
         raise _invalid(f"label must be one line of at most {MAX_LABEL} characters")
     text = decision_text(decision, label or None, _text(body.get("note"), "note"))
-    check = _check(task_id, "blocked", body["event_id"], (text,))
-    if not check["existing"][text]:  # retry after a failed unblock: the decision is already on the card
-        _comment(task_id, text)
-    _step("unblock", "unblock", task_id)
-    return _result(task_id)
+    # A retry after a failed unblock finds the decision already on the card and only unblocks.
+    return _comment_then_unblock(task_id, body["event_id"], text)
 
 
 def reply(task_id: str, body) -> dict:
@@ -195,6 +237,14 @@ def reply(task_id: str, body) -> dict:
     _check(task_id, "blocked", body["event_id"])
     _comment(task_id, text)
     return _result(task_id)
+
+
+def resume(task_id: str, body) -> dict:
+    """Send & resume (``text``) or Resume without reply (no or empty ``text``): the optional comment, then
+    ``unblock``. A retry after a failed unblock finds the identical comment since the block event and skips it."""
+    body = _check_body(body, {"event_id", "text"}, {"event_id"})
+    text = _text(body.get("text"), "text")
+    return _comment_then_unblock(task_id, body["event_id"], text)
 
 
 def review(task_id: str, body) -> dict:

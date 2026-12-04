@@ -235,6 +235,48 @@ def test_actions_runs_only_allow_listed_verbs():
         assert not uses or name == "_kanban", name
 
 
+def _post_handlers(tree: ast.Module) -> dict[str, str]:
+    """``{handler name: route path}`` for every ``@router.post`` handler."""
+    out = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            for deco in node.decorator_list:
+                if isinstance(deco, ast.Call) and _dotted(deco.func) == "router.post":
+                    out[node.name] = deco.args[0].value
+    return out
+
+
+def _verbs_reached(modules, start) -> set[str]:
+    """The ``hermes kanban`` verbs a handler can run: constant verbs of ``_step``/``_kanban`` calls in every reached
+    ``actions.py`` function."""
+    verbs = set()
+    for module, func in reachable(modules, start):
+        node = _functions(modules[module]).get(func)
+        if module != "actions.py" or node is None:
+            continue
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Call) and _dotted(sub.func) in ("_kanban", "_step"):
+                arg = sub.args[0 if _dotted(sub.func) == "_kanban" else 1]
+                if isinstance(arg, ast.Constant):
+                    verbs.add(arg.value)
+    return verbs
+
+
+def test_resume_is_a_post_that_reaches_only_comment_and_unblock():
+    """revise-mission-control-ui D2: resume adds no verb; it runs comment (optional) then unblock."""
+    modules = _modules()
+    posts = _post_handlers(modules["plugin_api.py"])
+    assert posts == {"answer_card": "/cards/{card_id}/answer", "reply_card": "/cards/{card_id}/reply",
+                     "resume_card": "/cards/{card_id}/resume", "review_card": "/cards/{card_id}/review"}
+    reached = reachable(modules, ("plugin_api.py", "resume_card"))
+    assert ("actions.py", "resume") in reached
+    assert not ({("actions.py", f) for f in ("answer", "reply", "review")} & reached)
+    assert _verbs_reached(modules, ("plugin_api.py", "resume_card")) == {"comment", "unblock"}
+    assert _verbs_reached(modules, ("plugin_api.py", "reply_card")) == {"comment"}
+    for handler in _get_handlers(modules["plugin_api.py"]):
+        assert ("actions.py", "resume") not in reachable(modules, ("plugin_api.py", handler))
+
+
 # --- imports -------------------------------------------------------------------------------------------------
 
 FORBIDDEN_HERMES = ("hermes_cli", "cron", "hermes_time", "agent", "gateway", "tools", "plugins", "persistence")

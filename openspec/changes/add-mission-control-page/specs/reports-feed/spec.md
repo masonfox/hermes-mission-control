@@ -24,7 +24,7 @@ Reports SHALL show only runs that filed an Inbox item. It MUST NOT show rows for
 - **THEN** no Reports row is shown for it and it is not cross-referenced from Reports
 
 ### Requirement: Unread first with clear unread state
-Unread reports SHALL be listed first, newest first, then read reports. An unread report SHALL show a bold title and a dot together, never the dot alone. Each row SHALL show job name, bot, delivery time in the page time format, and a one- or two-line preview.
+Unread reports SHALL be listed first, newest first, then read reports. An unread report SHALL show a bold title and a dot together, never the dot alone. Each row SHALL show job name, bot, and delivery time in the page time format, and nothing else: the report text (the full text, or the preview when the transcript is unavailable) SHALL appear only in the expanded section, exactly once.
 
 #### Scenario: Mixed list
 - **WHEN** two reports are unread and three are read

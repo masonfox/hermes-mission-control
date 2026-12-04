@@ -62,7 +62,8 @@ counted only in `waiting_cards_time`; `todo` is the rest. `scheduled` is its own
   "since": 1796000000,                 // created_at of that event (falls back to the card's created_at)
   "reason": "ASK: …",                  // block reason (blocked) or review summary (review); may be null
   "review_summary_full": null,         // review: full summary from the closing task_runs row, else null
-  "session_id": "20261203_…"           // tasks.session_id or the latest run's session, for "Open thread"; may be null
+  "session_id": "20261203_…",          // tasks.session_id or the latest run's session, for "Open thread"; may be null
+  "open_parents": 0                    // parent cards not done/archived (task_links; a missing parent is not counted); 0 when none
 }
 ```
 
@@ -111,6 +112,30 @@ croniter, with `now` passed in; once kind = `null`, which the page's classifier 
 times are computed in the offset recorded in the job's ISO timestamp (or the job's IANA `timezone` when set);
 "after" is strict, so a run at exactly 22:00 of `0 7-22 * * *` gives 07:00 → 08:00 = 3600.
 
+## Ask block in `reason` (parsed by the page, not the backend)
+
+The backend passes `reason` through verbatim; `src/core/ask-block.ts` parses it (README "The ask-block format").
+Limits: question 200, option label 60, option text 240, option count 4, recommendation rationale 240, why 2,000.
+`OPTIONS:` is either `key=Label | key=Label` or the lettered form `(A) text (B) text`. Lettered rule (normative
+text: `openspec/changes/revise-mission-control-ui/specs/ask-block-convention/spec.md`):
+
+- Applies only to the `OPTIONS:` and `RECOMMEND:` values of a block with an `ASK:` line. Key=label is tried first,
+  whenever the OPTIONS value contains `=` before its first `(A)` marker.
+- **Lettered OPTIONS.** After trimming, the value must start with `(A)` (or `(a)`). A marker is `(X)` at the start
+  of the value or after whitespace, where X is the next letter of the alphabet after the previous marker (any
+  case); any other parenthesised text (`(see C)`, or `(C)` when B is expected) is part of the current option.
+  Option text is the trimmed text between markers (capped at 240); the key is the lowercase letter; the label is
+  the text through its first sentence break (`.`, `?` or `!` followed by whitespace or the end), minus a terminal
+  `.`, capped at 60 with "…". Fewer than 2 options or an empty option text is invalid (question, reply box, no
+  buttons); more than 4 is too many.
+- **RECOMMEND with lettered options** matches `^\(?([A-Za-z])\)?(?=[\s.,:;)]|$)`; the lowercased letter is the key
+  and must name a parsed option, else "recommendation unclear". The text after the letter and its punctuation is
+  the rationale (capped at 240). `yes`, `no` or anything else is "recommendation unclear".
+- **Never guess**: no options from prose, no other styles (`A)`, `1.`, `a/b`).
+- **Decision**: `POST /cards/{id}/answer` with `"decision": "a"` and the (possibly cut) label, e.g.
+  `DECISION: a (Upload the EPUB as a new Dock file, finalize it, then disca…)`; the full option text goes in
+  `note` (first paragraph) when the label says less than the option.
+
 ## GET /state → StateResponse
 
 ```jsonc
@@ -154,6 +179,7 @@ Errors: 422 `{ "error": "invalid", "detail": "…" }`; 503 `{ "error": "busy" }`
 |---|---|---|---|
 | `POST /cards/{id}/answer` | `{ "event_id": 4812, "decision": "keep-both", "label": "Keep both, link as related", "note": "…" }` (yes/no: `"decision": "yes"`, no label) | comment `DECISION: keep-both (Keep both, link as related)` (+ `\n\n<note>`), then `unblock` once; an identical `DECISION:` comment already added after that block event is not repeated | 404 unknown card; 409 `{ "error": "stale" }` when not blocked or the latest block event id ≠ `event_id`; 502 when the CLI fails (body has `step`) |
 | `POST /cards/{id}/reply` | `{ "event_id": 4812, "text": "…" }` | comment only; card stays blocked | 404; 409 stale; 422 empty text |
+| `POST /cards/{id}/resume` | `{ "event_id": 4812, "text": "…" }` (`text` optional; absent, `null` or blank = Resume without reply) | comment `<text>` (skipped when absent, or when an identical `mason` comment already exists since that block event), then `unblock` once; `card.status` is `ready`, or `todo` while `open_parents` > 0 | 404; 409 stale; 422 invalid body; 502 `step: "comment"` (unblock not run, nothing written) or `step: "unblock"` (the comment is on the card; retry with the same body only unblocks) |
 | `POST /cards/{id}/review` | `{ "event_id": 5120, "action": "accept" \| "changes", "note": "…" }` | accept: (note comment if any) + `complete`; changes: comment (note or "Changes requested") then `reopen-review` | 404; 409 when not in review or stale |
 
 Comments are authored with `--author mason` (stable label; the CLI default would record `default`).
@@ -163,10 +189,25 @@ Text is passed after `--` so a leading `-` is never read as a flag. Every respon
 Error bodies: 404 `{ "error": "not_found" }`; 409 `{ "error": "stale", "status", "event_id" }` (the card's current
 status and latest event id); 422 `{ "error": "invalid", "detail" }`; 502 `{ "error": "cli_failed", "step", "code"?, "detail" }`
 where `step` is `comment` | `unblock` | `complete` | `reopen-review`; 503 `{ "error": "kanban_unavailable" }`.
+Answer and resume: when the read-only re-check before `unblock` fails after a comment is on the card (written by this
+request or already there), its error says so: 409 `{ "error": "stale", "status", "event_id", "step": "unblock",
+"comment_saved": true }`, or 503 `{ "error": "kanban_unavailable", "step": "unblock", "comment_saved": true, "detail" }`
+when the board cannot be opened or read for it. A resume without text has no comment and keeps the plain bodies.
+The page treats any `step` other than `comment` as "the comment is saved": a 409 refreshes the card without putting
+the text back in the box; any other error offers to finish the move (Retry resume; or choose again, with the text put back in an
+empty box so the same choice re-sends the identical body and the saved comment is skipped).
 The decision key must be lowercase kebab-case (≤ 64), the label one line ≤ 60 chars, notes/text ≤ 4000 chars.
-Retry safety: the answer route and the review routes skip a comment when an identical comment by `mason` already
+Retry safety: the answer, resume and review routes skip a comment when an identical comment by `mason` already
 exists at or after the current block/review event (so a retry after a failed `unblock`/`complete` does not repeat
 it); a reply is never deduplicated.
+
+Concurrency (answer and resume): each card maps to one of a fixed array of 64 `threading.Lock`s (by `crc32` of the task id, so the array never grows; two cards sharing a stripe just serialize), the card's lock
+held across the conflict check, the comment-or-skip step and `unblock`, so two requests for the same card in one
+backend process run one after the other: the second sees the first's comment (and skips it) or the card no longer
+blocked (409). The lock is per backend process. Across processes (two hosts serving the same board) the race is
+bounded by a read-only re-check of the block event immediately before `unblock`, after the comment: if the card is
+no longer blocked or its latest block event id changed, the route returns 409 stale (with `step: "unblock"` and
+`comment_saved: true` when there is a comment) and does not unblock (the comment stays on the card). The window left is the time between that re-check and the `unblock` call.
 
 ### Verified CLI argv (Hermes v0.23.6, Windows, temp board via `HERMES_KANBAN_HOME`; 2026-12-03)
 
@@ -181,5 +222,6 @@ and is re-run by `tests/py/test_cli_integration.py` when `hermes` is on PATH:
 
 -note"`, then `unblock <id>` | rc 0, `Comment added to <id>`; `show --json` comment `author: "mason"`, body exact (newlines and leading `-` kept); `Unblocked <id>`, status `ready`. A second `unblock` gives rc 1 `cannot unblock … (not blocked/scheduled?)`, which the stale check prevents |
 | reply | `comment <id> --author mason -- "<text>"` | rc 0; card stays `blocked` |
+| resume | (`comment <id> --author mason -- "<text>"`), then `unblock <id>` | rc 0; status `ready`, or `todo` when a parent is open (`link <parent> <id>` on a blocked card keeps it `blocked`). A retry after success is 409 stale (2026-12-03) |
 | review accept | (`comment <id> --author mason -- "<note>"`), then `complete <id>` | rc 0, `Completed <id>`; event `completed` with summary "Review approved without additional evidence." |
 | review changes | `comment <id> --author mason -- "Changes requested"`, then `reopen-review <id>` | rc 0, `Reopened <id>`; event `review_reopened {status: ready, implementer}`; assignee restored |

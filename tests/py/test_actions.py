@@ -159,6 +159,12 @@ def test_reply_with_nul_is_422(hermes_root, fake_cli):
     assert fake_cli.argvs() == []
 
 
+def test_reply_with_unpaired_surrogate_is_422(hermes_root, fake_cli):
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    assert _error(lambda: actions.reply("t_7a9e0b11", {"event_id": event_id, "text": "a\ud800b"}))[0] == 422
+    assert fake_cli.argvs() == []
+
+
 def test_reply_stale(hermes_root, fake_cli):
     event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
     assert _error(lambda: actions.reply("t_7a9e0b11", {"event_id": event_id - 1, "text": "hi"}))[0] == 409
@@ -231,3 +237,279 @@ def test_check_uses_a_read_only_connection(hermes_root, fake_cli):
     event_id = _event(hermes_root, "t_3b3fb006", "blocked")[0]
     actions.answer("t_3b3fb006", {"event_id": event_id, "decision": "yes"})
     assert (hermes_root / "kanban.db").read_bytes() == before
+
+
+# --- resume (revise-mission-control-ui task 2.2) -------------------------------------------------------------
+
+def _mason_comment(root, task_id, body, at):
+    conn = sqlite3.connect(root / "kanban.db")
+    conn.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES (?,?,?,?)",
+                 (task_id, "mason", body, at))
+    conn.commit()
+    conn.close()
+
+
+def test_resume_with_text_comments_then_unblocks(hermes_root, fake_cli, monkeypatch):
+    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_worker")
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    result = actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "  -merge group 2 only  "})
+    assert result == {"ok": True, "card": {"id": "t_7a9e0b11", "status": "blocked"}}  # fake CLI changes nothing
+    assert fake_cli.argvs() == [
+        [*PREFIX, "comment", "t_7a9e0b11", "--author", "mason", "--", "-merge group 2 only"],
+        [*PREFIX, "unblock", "t_7a9e0b11"],
+    ]
+    assert not any(call["worker_env"] for call in fake_cli.calls())
+
+
+@pytest.mark.parametrize("extra", [{}, {"text": ""}, {"text": "   \n "}, {"text": None}])
+def test_resume_without_text_only_unblocks(hermes_root, fake_cli, extra):
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    actions.resume("t_7a9e0b11", {"event_id": event_id, **extra})
+    assert fake_cli.argvs() == [[*PREFIX, "unblock", "t_7a9e0b11"]]
+
+
+def test_resume_on_gave_up_card_uses_the_gave_up_event(hermes_root, fake_cli):
+    gave_up = _event(hermes_root, "t_9f8e7d6c", "gave_up")[0]
+    actions.resume("t_9f8e7d6c", {"event_id": gave_up})
+    assert [a[3] for a in fake_cli.argvs()] == ["unblock"]
+
+
+@pytest.mark.parametrize(("task_id", "kind", "delta", "body"), [
+    ("t_7a9e0b11", "blocked", 1, {"text": "hi"}),  # newer block event than the page saw
+    ("t_7a9e0b11", "blocked", -1, {}),  # older event id, unblock only
+    ("t_8a8b8c8d", "blocked", 0, {"text": "hi"}),  # same event id but the card is todo now
+    ("t_4a4b4c4d", "review_requested", 0, {}),  # not blocked
+])
+def test_resume_stale_writes_nothing(hermes_root, fake_cli, task_id, kind, delta, body):
+    event_id = _event(hermes_root, task_id, kind)[0] + delta
+    status, err = _error(lambda: actions.resume(task_id, {"event_id": event_id, **body}))
+    assert status == 409 and err["error"] == "stale" and set(err) == {"error", "status", "event_id"}
+    assert fake_cli.argvs() == []
+
+
+def test_resume_unknown_card_is_404(hermes_root, fake_cli):
+    assert _error(lambda: actions.resume("t_nope0000", {"event_id": 1}))[1] == {"error": "not_found"}
+    assert _error(lambda: actions.resume("../etc", {"event_id": 1, "text": "hi"}))[0] == 404
+    assert fake_cli.argvs() == []
+
+
+def test_resume_comment_failure_never_unblocks(hermes_root, fake_cli, monkeypatch):
+    monkeypatch.setenv("MC_FAKE_FAIL", "comment")
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go"}))
+    assert status == 502 and body["error"] == "cli_failed" and body["step"] == "comment" and body["code"] == 1
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+
+
+def test_resume_unblock_failure_is_502_after_the_comment(hermes_root, fake_cli, monkeypatch):
+    monkeypatch.setenv("MC_FAKE_FAIL", "unblock")
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go"}))
+    assert status == 502 and body["error"] == "cli_failed" and body["step"] == "unblock"
+    assert [a[3] for a in fake_cli.argvs()] == ["comment", "unblock"]
+
+
+def test_resume_without_text_unblock_failure(hermes_root, fake_cli, monkeypatch):
+    monkeypatch.setenv("MC_FAKE_FAIL", "unblock")
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id}))
+    assert status == 502 and body["step"] == "unblock"
+    assert [a[3] for a in fake_cli.argvs()] == ["unblock"]
+
+
+def test_resume_retry_after_failed_unblock_does_not_repeat_the_comment(hermes_root, fake_cli):
+    """The first attempt's comment landed (the fake CLI does not write, so it is inserted here); the retry with
+    the same text only unblocks."""
+    event_id, at = _event(hermes_root, "t_7a9e0b11", "blocked")
+    _mason_comment(hermes_root, "t_7a9e0b11", "go ahead", at + 60)
+    actions.resume("t_7a9e0b11", {"event_id": event_id, "text": " go ahead "})
+    assert fake_cli.argvs() == [[*PREFIX, "unblock", "t_7a9e0b11"]]
+
+
+def test_resume_does_not_count_a_comment_from_before_the_block(hermes_root, fake_cli):
+    event_id, at = _event(hermes_root, "t_7a9e0b11", "blocked")
+    _mason_comment(hermes_root, "t_7a9e0b11", "go ahead", at - 3600)
+    actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go ahead"})
+    assert [a[3] for a in fake_cli.argvs()] == ["comment", "unblock"]
+
+
+@pytest.mark.parametrize("body", [
+    {},
+    {"text": "hi"},
+    {"event_id": "1"},
+    {"event_id": 1.0},
+    {"event_id": None},
+    {"event_id": True},
+    {"event_id": 1, "text": 5},
+    {"event_id": 1, "text": "x" * 4001},
+    {"event_id": 1, "text": "a\x00b"},
+    {"event_id": 1, "text": "a\ud800b"},
+    {"event_id": 1, "text": "hi", "extra": 1},
+    {"event_id": 1, "decision": "yes"},
+    ["not", "an", "object"],
+])
+def test_resume_validation(hermes_root, fake_cli, body):
+    status, err = _error(lambda: actions.resume("t_7a9e0b11", body))
+    assert status == 422 and err["error"] == "invalid" and isinstance(err["detail"], str)
+    assert fake_cli.argvs() == []
+
+
+def test_resume_text_at_the_limit_is_accepted(hermes_root, fake_cli):
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "  " + "x" * 4000 + "  "})
+    assert fake_cli.argvs()[0][-1] == "x" * 4000
+
+
+def test_resume_reads_status_after_the_write(hermes_root, fake_cli, monkeypatch):
+    """The returned status is read back after unblock (here the fake CLI moves nothing; the real-CLI test shows
+    ready and todo)."""
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+
+    def fake_unblock(*args, **kwargs):
+        conn = sqlite3.connect(hermes_root / "kanban.db")
+        conn.execute("UPDATE tasks SET status='todo' WHERE id='t_7a9e0b11'")
+        conn.commit()
+        conn.close()
+
+    monkeypatch.setattr(actions, "_step", fake_unblock)
+    assert actions.resume("t_7a9e0b11", {"event_id": event_id}) == {
+        "ok": True, "card": {"id": "t_7a9e0b11", "status": "todo"}}
+
+
+def _acting_cli(root, monkeypatch, on_comment=None, delay=0.0):
+    """Wrap the fake CLI so its verbs act on the board like the real one: a comment is stored (after ``delay``,
+    widening any race) and unblock moves the card to ready. ``on_comment`` runs after the comment is stored."""
+    real = actions._kanban
+
+    def acting(verb, *args):
+        proc = real(verb, *args)
+        conn = sqlite3.connect(root / "kanban.db")
+        try:
+            if verb == "comment":
+                time.sleep(delay)
+                conn.execute("INSERT INTO task_comments (task_id, author, body, created_at) VALUES (?,?,?,?)",
+                             (args[0], "mason", args[-1], int(time.time()) + 10**6))
+                conn.commit()
+                if on_comment is not None:
+                    on_comment(conn, args[0])
+                    conn.commit()
+            elif verb == "unblock":
+                conn.execute("UPDATE tasks SET status='ready' WHERE id=?", (args[0],))
+                conn.commit()
+        finally:
+            conn.close()
+        return proc
+
+    monkeypatch.setattr(actions, "_kanban", acting)
+
+
+def test_concurrent_resumes_comment_once_and_unblock_once(hermes_root, fake_cli, monkeypatch):
+    import threading
+
+    _acting_cli(hermes_root, monkeypatch, delay=0.3)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    outcomes = []
+
+    def go():
+        try:
+            outcomes.append(actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go ahead"})["ok"])
+        except actions.ActionError as exc:
+            outcomes.append(exc.status)
+
+    threads = [threading.Thread(target=go) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(outcomes, key=str) == sorted([True, 409], key=str)
+    assert [a[3] for a in fake_cli.argvs()] == ["comment", "unblock"]
+
+
+def test_resume_rechecks_the_event_before_unblocking(hermes_root, fake_cli, monkeypatch):
+    def new_block(conn, task_id):
+        conn.execute("INSERT INTO task_events (task_id, run_id, kind, payload, created_at) VALUES (?,?,?,?,?)",
+                     (task_id, None, "blocked", None, int(time.time()) + 2 * 10**6))
+
+    _acting_cli(hermes_root, monkeypatch, on_comment=new_block)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go ahead"}))
+    assert status == 409 and body["error"] == "stale"
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+    conn = sqlite3.connect(hermes_root / "kanban.db")
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM task_comments WHERE task_id=? AND body=?",
+                            ("t_7a9e0b11", "go ahead")).fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+def test_answer_recheck_conflict_says_the_comment_is_saved(hermes_root, fake_cli, monkeypatch):
+    def new_block(conn, task_id):
+        conn.execute("INSERT INTO task_events (task_id, run_id, kind, payload, created_at) VALUES (?,?,?,?,?)",
+                     (task_id, None, "blocked", None, int(time.time()) + 2 * 10**6))
+
+    _acting_cli(hermes_root, monkeypatch, on_comment=new_block)
+    event_id = _event(hermes_root, "t_3b3fb006", "blocked")[0]
+    status, body = _error(lambda: actions.answer("t_3b3fb006", {"event_id": event_id, "decision": "yes"}))
+    assert status == 409
+    assert body["error"] == "stale" and body["status"] == "blocked" and body["event_id"] != event_id
+    assert body["step"] == "unblock" and body["comment_saved"] is True
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+
+
+def test_resume_recheck_unavailable_is_503_saying_the_comment_is_saved(hermes_root, fake_cli, monkeypatch):
+    real_open = actions._kr.open_readonly
+    opens = []
+
+    def flaky_open(path):
+        opens.append(path)
+        if len(opens) == 2:
+            raise actions._kr.KanbanUnavailable("locked")
+        return real_open(path)
+
+    _acting_cli(hermes_root, monkeypatch)
+    monkeypatch.setattr(actions._kr, "open_readonly", flaky_open)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id, "text": "go ahead"}))
+    assert status == 503
+    assert body["error"] == "kanban_unavailable" and body["step"] == "unblock" and body["comment_saved"] is True
+    assert body["detail"]
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+
+
+def test_answer_recheck_query_error_is_503_saying_the_comment_is_saved(hermes_root, fake_cli, monkeypatch):
+    real_get_task = actions._kr.get_task
+    calls = []
+
+    def flaky_get_task(conn, task_id):
+        calls.append(task_id)
+        if len(calls) == 2:
+            raise sqlite3.OperationalError("no such table: tasks")
+        return real_get_task(conn, task_id)
+
+    _acting_cli(hermes_root, monkeypatch)
+    monkeypatch.setattr(actions._kr, "get_task", flaky_get_task)
+    event_id = _event(hermes_root, "t_3b3fb006", "blocked")[0]
+    status, body = _error(lambda: actions.answer("t_3b3fb006", {"event_id": event_id, "decision": "yes",
+                                                                 "note": "ship it"}))
+    assert status == 503
+    assert body["error"] == "kanban_unavailable" and body["step"] == "unblock" and body["comment_saved"] is True
+    assert "no such table" in body["detail"]
+    assert [a[3] for a in fake_cli.argvs()] == ["comment"]
+
+
+def test_resume_without_text_recheck_errors_stay_plain(hermes_root, fake_cli, monkeypatch):
+    real_open = actions._kr.open_readonly
+    opens = []
+
+    def flaky_open(path):
+        opens.append(path)
+        if len(opens) == 2:
+            raise actions._kr.KanbanUnavailable("locked")
+        return real_open(path)
+
+    monkeypatch.setattr(actions._kr, "open_readonly", flaky_open)
+    event_id = _event(hermes_root, "t_7a9e0b11", "blocked")[0]
+    status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id}))
+    assert status == 503 and "step" not in body and "comment_saved" not in body
+    assert fake_cli.argvs() == []

@@ -161,3 +161,83 @@ body {
 .toast-success {
   border-color: var(--ui-green);
 }
+
+/* ── Hermes input chrome (task 4.1, design D4) ──
+   Copied from Hermes Desktop v0.23.6 (git a6d60eda2aa6d0bf59189a79647ca8e35600a141, tag v0.23.6, the ref in
+   .github/workflows/ci.yml), apps/desktop/src/styles.css: the `.desktop-input-chrome` rules at lines 1534-1561, the
+   `--dt-input-border` / `--dt-input-bg` / `--dt-input-inset` knobs at lines 434-444 (light) and 613-618 (`:root.dark`),
+   `--dt-card: var(--ui-bg-editor)` at line 415 with `--ui-bg-editor` at line 299, and `--dt-composer-ring` as set by
+   applyTheme() (apps/desktop/src/themes/context.tsx line 374: the preset's `composerRing`). Preset colours are from
+   apps/shared/src/theme-presets.ts: dark = `nous` darkColors, light = `nous` colors, skin = `solarized` colors (light).
+   The SDK Textarea is `controlVariants` (apps/desktop/src/components/ui/control.ts): this class plus rounded-[2.5px],
+   a 1px border, text-xs/leading-4, px-2.5 py-1.5, min-h-16, and placeholder:text-muted-foreground
+   (= --ui-text-tertiary). Only the token values below are resolved per theme; the rules are verbatim. */
+:root[data-theme="dark"] {
+  --dt-composer-ring: #4a84fe; /* nous darkColors.composerRing */
+  --dt-card: color-mix(in srgb, #010409 38%, #161618); /* card seed × --theme-mix-card (dark 38%) over neutral card */
+  --dt-input-border: 4%;
+  --dt-input-bg: 0%;
+  --dt-input-inset: inset 0 1px 1px color-mix(in srgb, #000 38%, transparent);
+}
+
+:root[data-theme="light"] {
+  --dt-composer-ring: #0053fd; /* nous colors.composerRing */
+  --dt-card: color-mix(in srgb, #f6f8fa 22%, #fcfcfc); /* card seed × --theme-mix-card (light 22%) over neutral card */
+  --dt-input-border: 7%;
+  --dt-input-bg: 0%;
+  --dt-input-inset: inset 0 1px 1px color-mix(in srgb, #000 10%, transparent);
+}
+
+:root[data-theme="skin"] {
+  --dt-composer-ring: #675e34; /* solarized colors.composerRing */
+  --dt-card: color-mix(in srgb, #d3cbb7 22%, #fcfcfc);
+  --dt-input-border: 7%;
+  --dt-input-bg: 0%;
+  --dt-input-inset: inset 0 1px 1px color-mix(in srgb, #000 10%, transparent);
+}
+
+/* Verbatim from styles.css v0.23.6 lines 1539-1561. */
+.desktop-input-chrome {
+  background: color-mix(in srgb, var(--dt-card) var(--dt-input-bg), transparent);
+  border-color: color-mix(in srgb, var(--dt-composer-ring) var(--dt-input-border), transparent);
+  box-shadow: var(--dt-input-inset);
+  transition: border-color 200ms ease-out;
+}
+
+.desktop-input-chrome:hover {
+  border-color: color-mix(in srgb, var(--dt-composer-ring) calc(var(--dt-input-border) * 2), transparent);
+}
+
+.desktop-input-chrome:focus,
+.desktop-input-chrome:focus-within,
+.desktop-input-chrome[data-state="open"] {
+  border-color: var(--dt-composer-ring);
+  box-shadow: none;
+  outline: none;
+}
+
+/* The Tailwind utilities controlVariants adds (size "default"), as plain CSS for the stub Textarea. */
+.harness-control {
+  width: 100%;
+  min-width: 0;
+  min-height: 64px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 2.5px;
+  padding: 6px 10px;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  outline: none;
+}
+
+.harness-control::placeholder {
+  color: var(--ui-text-tertiary);
+}
+
+.harness-control:disabled {
+  pointer-events: none;
+  cursor: not-allowed;
+  opacity: 0.5;
+}

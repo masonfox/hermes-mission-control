@@ -353,6 +353,16 @@ test('each write function calls exactly its one allow-listed method', async () =
     name: 'POST /cards/t_1/review',
     params: { event_id: 5, action: 'accept' }
   })
+  await only(() => a.resumeCard('t_1', { event_id: 4, text: 'go' }), {
+    kind: 'rest',
+    name: 'POST /cards/t_1/resume',
+    params: { event_id: 4, text: 'go' }
+  })
+  await only(() => a.resumeCard('t_1', { event_id: 4 }), {
+    kind: 'rest',
+    name: 'POST /cards/t_1/resume',
+    params: { event_id: 4 }
+  })
   // prompt.submit is refused (no call) while the run is still going or text is empty.
   f.calls.length = 0
   await assert.rejects(a.submitReply('default', { session_id: 'r1', running: true }, 'x', 'u'))
@@ -364,6 +374,32 @@ test('each write function calls exactly its one allow-listed method', async () =
   assert.deepEqual([...WRITE_METHODS].sort(), ['approval.respond', 'inbox.read', 'prompt.submit'])
 })
 
+/** Every write the plugin may cause (mission-control-data-access "Allow-listed write actions only"). */
+const ALLOWED_WRITES = [
+  'answerCard',
+  'putState',
+  'replyCard',
+  'respondApproval',
+  'resumeCard',
+  'reviewCard',
+  'setRead',
+  'submitReply'
+]
+const ALLOWED_CARD_ROUTES = ['answer', 'reply', 'resume', 'review']
+
+test('no write outside the allow-list: the action set and the card routes are exactly the listed ones', () => {
+  const f = fakes()
+  const a = createActions({ host: f.host, rest: f.rest, routeFor: r => r })
+  assert.deepEqual(Object.keys(a).sort(), ALLOWED_WRITES)
+  const src = readFileSync('src/data/actions.ts', 'utf8')
+  const routes = [...src.matchAll(/card\(id, '([a-z-]+)'\)/g)].map(m => m[1]).sort()
+  assert.deepEqual(routes, ALLOWED_CARD_ROUTES)
+  // complete, archive and block are never reachable from the page.
+  for (const verb of ['complete', 'archive', 'block', 'delete']) {
+    assert.ok(!routes.includes(verb), verb)
+  }
+})
+
 test('the data layer and UI never name a forbidden gateway method or the raw bridge', () => {
   const files = [
     ...readdirSync('src/data').map(f => `src/data/${f}`),
@@ -373,7 +409,10 @@ test('the data layer and UI never name a forbidden gateway method or the raw bri
   for (const f of files) {
     const src = readFileSync(f, 'utf8').replace(/^\s*(\/\/|\*).*$/gm, '')
     assert.doesNotMatch(src, /'session\.resume'|'session\.events\.since'|'clarify\.respond'/, f)
-    assert.doesNotMatch(src, /hermesDesktop|eval\(|new Function|import\(|querySelector|<style/, f)
+    assert.doesNotMatch(src, /hermesDesktop|eval\(|new Function|import\(|querySelector/, f)
+    // The one scoped <style> element (design D4: ::placeholder and the field's focus state cannot be inline) lives
+    // in page-style.tsx; it uses theme variables only (checked by the hard-coded-color rule below).
+    if (f !== 'src/ui/page-style.tsx') assert.doesNotMatch(src, /<style/, f)
     assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/, `${f}: hard-coded color`)
     assert.doesNotMatch(src, /\bsurface\s*:/, f)
   }

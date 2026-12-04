@@ -12,6 +12,7 @@ This file is a thin FastAPI shell; the logic lives in sibling modules that impor
     PUT  /state                ``state_store.apply_op`` one allow-listed state operation
     POST /cards/{id}/answer    ``actions.answer``       decision comment + unblock  (the only kanban writes)
     POST /cards/{id}/reply     ``actions.reply``        comment only
+    POST /cards/{id}/resume    ``actions.resume``       optional comment, then unblock
     POST /cards/{id}/review    ``actions.review``       accept (complete) or request changes (comment + reopen-review)
 
 GET handlers reach only ``reads`` (a static test walks the call graph and fails on any write call).
@@ -89,6 +90,11 @@ def answer_card(card_id: str, body: dict = Body(...)):
 @router.post("/cards/{card_id}/reply")
 def reply_card(card_id: str, body: dict = Body(...)):
     return _card_action(_actions.reply, card_id, body)
+
+
+@router.post("/cards/{card_id}/resume")
+def resume_card(card_id: str, body: dict = Body(...)):
+    return _card_action(_actions.resume, card_id, body)
 
 
 @router.post("/cards/{card_id}/review")

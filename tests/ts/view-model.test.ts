@@ -13,13 +13,23 @@ import { enT } from '../../src/core/translate.ts'
 import type { Summary } from '../../src/core/types.ts'
 import {
   decisionButtons,
+  decisionHeldText,
+  decisionText,
   hasApproveWithNote,
   navLabel,
   noteGating,
+  predictedStatus,
   ROW_TOKENS,
   replyBoxInitialState,
+  resumeCorrectionText,
+  resumeStatusText,
   reviewButtons,
-  rowTreatment
+  reviewHeldText,
+  rowMainAction,
+  rowMenu,
+  rowMeta,
+  rowTreatment,
+  sendButtons
 } from '../../src/core/view-model.ts'
 import { readJson, report, waiting } from './helpers.ts'
 
@@ -178,14 +188,17 @@ test('mockup fix 3: report reply box starts empty with placeholder only', () => 
   assert.match(uiSource('reports.tsx'), /useState\(replyBoxInitialState\(\)\.value\)/)
   assert.match(uiSource('needs-you.tsx'), /ctl\.draft\(vm\.key\)/)
   assert.match(uiSource('page.tsx'), /drafts\.get\(key\) \?\? replyBoxInitialState\(\)\.value/)
-  for (const f of ['reports.tsx', 'needs-you.tsx']) assert.match(uiSource(f), /gate\.showSend/, f)
+  // The report box shows Send once text is typed; Needs-you send buttons are always shown and gated (sendButtons).
+  assert.match(uiSource('reports.tsx'), /gate\.showSend/)
+  assert.match(uiSource('needs-you.tsx'), /sendButtons\(text, /)
+  assert.match(uiSource('needs-you.tsx'), /disabled=\{send\.resume\.disabled/)
 })
 
 test('mockup fix 4: Approve with note gated on typed text with helper text', () => {
   for (const empty of ['', '   ', '\n\t ']) {
     const g = noteGating(empty)
     assert.equal(g.approveWithNote, false)
-    assert.equal(g.helper, 'Type a note to enable')
+    assert.equal(g.helper, 'Type a reply to enable')
     assert.equal(g.showSend, false)
     assert.equal(g.note, null)
   }
@@ -261,4 +274,130 @@ test('mockup fix 6: one 12-hour time format everywhere', () => {
 test('nav label carries the count only when > 0', () => {
   assert.equal(navLabel(0), 'Mission Control')
   assert.equal(navLabel(3), 'Mission Control · 3')
+})
+
+// ── Resume actions (revise-mission-control-ui task 3.2) ──
+
+test('resumeStatusText: the held message names the resulting status', () => {
+  assert.equal(resumeStatusText('resume', 'librarian', 0), 'Sent · librarian will resume')
+  assert.equal(resumeStatusText('resume', 'librarian', 1), 'Sent · back to todo, waits on 1 card')
+  assert.equal(resumeStatusText('resume', 'librarian', 2), 'Sent · back to todo, waits on 2 cards')
+  assert.equal(resumeStatusText('note', 'librarian', 3), 'Sent · stays blocked')
+  assert.equal(resumeStatusText('resume-only', 'librarian', 0), 'Resumed · librarian will pick it up')
+  assert.equal(resumeStatusText('resume-only', 'ops', 1), 'Resumed · back to todo, waits on 1 card')
+  assert.equal(predictedStatus(0), 'ready')
+  assert.equal(predictedStatus(2), 'todo')
+})
+
+test('decisionHeldText and reviewHeldText: held decisions and reviews name the resulting status', () => {
+  assert.equal(decisionHeldText('Merge editions', 'librarian', 0), 'Merge editions · librarian will resume')
+  assert.equal(decisionHeldText('Approve', 'ops', 1), 'Approve · back to todo, waits on 1 card')
+  assert.equal(decisionHeldText('Approve', 'ops', 3), 'Approve · back to todo, waits on 3 cards')
+  assert.equal(reviewHeldText('Accept', 'accept', 'default'), 'Accept · card will be marked done')
+  assert.equal(reviewHeldText('Request changes', 'changes', 'default'), 'Request changes · back to default')
+})
+
+test('resumeCorrectionText: only when the returned status differs from the prediction', () => {
+  assert.equal(resumeCorrectionText(0, 'ready', 'librarian'), null)
+  assert.equal(resumeCorrectionText(1, 'todo', 'librarian'), null)
+  assert.equal(resumeCorrectionText(0, undefined, 'librarian'), null)
+  assert.equal(resumeCorrectionText(0, 'todo', 'librarian'), 'Sent · back to todo, waits on another card')
+  assert.equal(resumeCorrectionText(1, 'ready', 'librarian'), 'Resumed · librarian will pick it up')
+  assert.equal(resumeCorrectionText(0, 'running', 'librarian'), 'Sent · the card is now running')
+})
+
+const blocked = { status: 'blocked' }
+const either = parseAskBlock('ASK: Merge?\nOPTIONS: keep-both=Keep both | merge=Merge editions\nRECOMMEND: keep-both')
+const noRec = parseAskBlock('ASK: Merge?\nOPTIONS: keep-both=Keep both | merge=Merge editions')
+const fallback = parseAskBlock('Upload failed with invalid_format.')
+
+test('rowMainAction: decision button, Reply, Accept/Request changes, Allow/Deny, Open thread', () => {
+  const d = rowMainAction({ kind: 'decision', ask: either, card: blocked })
+  assert.equal(d.kind, 'decide')
+  assert.equal(d.kind === 'decide' ? d.button.label : '', 'Keep both')
+  assert.deepEqual(rowMainAction({ kind: 'decision', ask: fallback, card: blocked }), { kind: 'reply', label: 'Reply' })
+  assert.deepEqual(rowMainAction({ kind: 'decision', ask: noRec, card: blocked }), { kind: 'reply', label: 'Reply' })
+  const yes = rowMainAction({ kind: 'decision', ask: parseAskBlock('ASK: Ship it?\nRECOMMEND: yes'), card: blocked })
+  assert.equal(yes.kind === 'decide' ? yes.button.label : '', 'Approve')
+  const acc = rowMainAction({ kind: 'review', recommendation: 'accept', card: { status: 'review' } })
+  assert.equal(acc.kind === 'review' ? acc.button.label : '', 'Accept')
+  const chg = rowMainAction({ kind: 'review', recommendation: 'changes', card: { status: 'review' } })
+  assert.equal(chg.kind === 'review' ? chg.button.label : '', 'Request changes')
+  assert.deepEqual(rowMainAction({ kind: 'approval' }), { kind: 'approval', allow: 'Allow', deny: 'Deny' })
+  assert.deepEqual(rowMainAction({ kind: 'failed' }), { kind: 'open-thread', label: 'Open thread →' })
+  assert.deepEqual(rowMainAction({ kind: 'clarify' }), { kind: 'open-thread', label: 'Open thread →' })
+})
+
+test('rowMenu: Resume without reply on blocked cards only', () => {
+  assert.deepEqual(rowMenu({ kind: 'decision', ask: fallback, card: blocked }), [
+    { id: 'resume-only', label: 'Resume without reply' }
+  ])
+  assert.deepEqual(rowMenu({ kind: 'review', recommendation: 'accept', card: { status: 'review' } }), [])
+  assert.deepEqual(rowMenu({ kind: 'approval' }), [])
+  assert.deepEqual(rowMenu({ kind: 'failed' }), [])
+  assert.deepEqual(rowMenu({ kind: 'clarify' }), [])
+})
+
+test('sendButtons: always shown, disabled while empty; filled only on a fallback card', () => {
+  const empty = sendButtons('  ', false)
+  assert.equal(empty.resume.disabled, true)
+  assert.equal(empty.note.disabled, true)
+  assert.equal(empty.helper, 'Type a reply to enable')
+  const typed = sendButtons('go with A', false)
+  assert.equal(typed.resume.disabled, false)
+  assert.equal(typed.helper, null)
+  assert.equal(typed.resume.variant, 'default')
+  assert.equal(typed.note.variant, 'outline')
+  const withButtons = sendButtons('go with A', true)
+  assert.equal(withButtons.resume.variant, 'outline')
+  assert.equal(withButtons.note.variant, 'outline')
+  assert.equal(sendButtons('x', true).resume.label, 'Send & resume')
+  assert.equal(sendButtons('x', true).note.label, 'Send note')
+})
+
+test('rowMeta: "<bot> · waiting <d> · <ask> · Rec: <label>." with the lowercase profile name', () => {
+  const m = rowMeta({
+    botName: 'librarian',
+    wait: 'waiting 1d',
+    line: "Run the trace on the next ingest, or wait for Saturday's batch?",
+    rec: 'Next ingest'
+  })
+  assert.equal(
+    [m.bot, m.wait, m.rest].join(' · '),
+    "librarian · waiting 1d · Run the trace on the next ingest, or wait for Saturday's batch? · Rec: Next ingest."
+  )
+  assert.equal(rowMeta({ botName: 'dev', wait: 'waiting 4h', line: null, rec: null }).rest, null)
+  // The page model names bots as written (lowercase) in Needs-you, In flight and Reports rows.
+  const m2 = fixturePage()
+  for (const i of m2.needsYou) if (i.bot !== null) assert.equal(i.botName, i.bot)
+  for (const b of m2.bots) assert.equal(b.name, b.bot)
+  for (const r of m2.reports) assert.equal(r.botName, r.bot)
+})
+
+test('collapsed NEEDS YOU rows carry no description line (only failed keeps its status line)', () => {
+  const m = fixturePage()
+  assert.ok(m.needsYou.length > 0)
+  for (const i of m.needsYou) {
+    if (i.item.kind === 'failed') continue
+    assert.equal(i.line, null, i.key)
+  }
+})
+
+test('expanded decision text shows the description exactly once', () => {
+  const free = parseAskBlock('Preview done, awaiting approval per group. Three groups left.')
+  assert.deepEqual(decisionText(free), {
+    question: null,
+    detail: 'Preview done, awaiting approval per group. Three groups left.'
+  })
+  assert.deepEqual(decisionText(parseAskBlock('Run brew.')), { question: null, detail: 'Run brew.' })
+  assert.deepEqual(decisionText(parseAskBlock(null)), { question: null, detail: null })
+  const yn = parseAskBlock('ASK: Run the trace on the next ingest?\nRECOMMEND: yes\n\nThe last ingest dropped 3 rows.')
+  assert.deepEqual(decisionText(yn), {
+    question: 'Run the trace on the next ingest?',
+    detail: 'The last ingest dropped 3 rows.'
+  })
+  assert.deepEqual(decisionText(parseAskBlock('ASK: What should the cutoff be?')), {
+    question: 'What should the cutoff be?',
+    detail: null
+  })
 })
