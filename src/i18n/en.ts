@@ -154,6 +154,9 @@ export const en = {
     question: 'Question',
     lastError: 'Last error'
   },
+  time: {
+    today: 'Today'
+  },
   wait: {
     waiting: (duration: string) => `waiting ${duration}`,
     stale: 'stale'

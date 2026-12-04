@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatClock, formatDuration, formatTime, localDay, waitText } from '../../src/core/time.ts'
+import { formatClock, formatDayClock, formatDuration, formatTime, localDay, waitText } from '../../src/core/time.ts'
 import { NOW, prng, SEVEN_OH_TWO, TZ } from './helpers.ts'
 
 const utc = (y: number, mo: number, d: number, h: number, mi = 0) => Date.UTC(y, mo - 1, d, h, mi) / 1000
@@ -84,4 +84,16 @@ test('wait text: "waiting 4h", "waiting 5d · stale" past 48 h', () => {
   assert.equal(waitText(NOW - 4 * 3600, NOW), 'waiting 4h')
   assert.equal(waitText(NOW - 48 * 3600, NOW), 'waiting 2d')
   assert.equal(waitText(NOW - 5 * 86400, NOW), 'waiting 5d · stale')
+})
+
+test('formatDayClock (phone job fields): every time carries a day, "Today" on the same day', () => {
+  assert.equal(formatDayClock(utc(2026, 12, 3, 13, 1), NOW, TZ), 'Today 7:01 AM')
+  assert.equal(formatDayClock(utc(2026, 12, 4, 13, 0), NOW, TZ), 'Fri 7:00 AM')
+  assert.equal(formatDayClock(utc(2026, 12, 23, 11, 57), NOW, TZ), 'Dec 23 5:57 AM')
+  // Only the same-day tier differs from formatClock.
+  assert.equal(formatClock(utc(2026, 12, 3, 13, 1), NOW, TZ), '7:01 AM')
+  assert.equal(formatDayClock(utc(2026, 12, 2, 17), NOW, TZ), formatClock(utc(2026, 12, 2, 17), NOW, TZ))
+  // "Today" is the local calendar day in the page's zone, not the UTC day.
+  assert.equal(formatDayClock(utc(2026, 12, 4, 5, 30), NOW, TZ), 'Today 11:30 PM')
+  assert.equal(formatDayClock(utc(2026, 12, 4, 6, 30), NOW, TZ), 'Fri 12:30 AM')
 })
