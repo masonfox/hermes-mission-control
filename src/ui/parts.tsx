@@ -10,6 +10,7 @@ import {
 } from '@hermes/plugin-sdk'
 import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import { hyphenSegments } from '../core/hyphen-words.ts'
 import { SNOOZE_CHOICES, snoozeUntil } from '../core/snooze.ts'
 import { tokenize } from '../core/text-chips.ts'
 import { formatClock } from '../core/time.ts'
@@ -17,16 +18,35 @@ import { rowTreatment } from '../core/view-model.ts'
 import { usePage } from './page-ctl.tsx'
 import { color, s } from './styles.ts'
 
-/** "Card title (t_id)": the id stays at the end, smaller and dimmer; the title wraps, never an ellipsis. */
-export function CardTitle(props: { title: string; id: string | null; weight?: number }) {
+/** "Card title (t_id)": the id stays at the end, smaller and dimmer; the title wraps, never an ellipsis.
+ * Phone Needs-you rows (design D4) pass `idPlacement="none"` (the id moves to the meta row); phone rows pass `keepHyphens`
+ * (hyphenated words of up to 24 characters never split at the hyphen). The defaults render exactly as before. */
+export function CardTitle(props: {
+  title: string
+  id: string | null
+  weight?: number
+  idPlacement?: 'inline' | 'none'
+  keepHyphens?: boolean
+}) {
   const style = props.weight === undefined ? s.title : { ...s.title, fontWeight: props.weight }
+  const id = props.idPlacement === 'none' ? null : props.id
   return (
     <span style={style}>
-      {props.title}
-      {props.id === null ? null : (
+      {props.keepHyphens === true
+        ? hyphenSegments(props.title).map((seg, i) =>
+            seg.keep ? (
+              <span data-mc-nowrap="" key={i} style={s.noWrap}>
+                {seg.text}
+              </span>
+            ) : (
+              seg.text
+            )
+          )
+        : props.title}
+      {id === null ? null : (
         <>
           {' '}
-          <span style={s.cardId}>({props.id})</span>
+          <span style={s.cardId}>({id})</span>
         </>
       )}
     </span>
@@ -37,7 +57,8 @@ export function CardTitle(props: { title: string; id: string | null; weight?: nu
  * A focusable row: head (always shown) and body (shown when expanded). Treatments come from rowTreatment(). There is
  * no leading chevron: the expand chevron sits at the right edge (always for In flight / Reports rows, only while
  * expanded for Needs-you rows, whose right edge holds the main action). `trail` holds right-aligned controls; their
- * clicks never toggle the row.
+ * clicks never toggle the row. `chevronTone="strong"` (phone In-flight rows): a larger chevron in the secondary
+ * color; the default is unchanged.
  */
 export function Row(props: {
   id: string
@@ -45,6 +66,7 @@ export function Row(props: {
   children?: ReactNode
   trail?: ReactNode
   chevron?: 'always' | 'expanded'
+  chevronTone?: 'default' | 'strong'
 }) {
   const ctl = usePage()
   const expanded = ctl.isExpanded(props.id)
@@ -76,7 +98,13 @@ export function Row(props: {
             {props.trail}
           </div>
         )}
-        {showChevron ? <Codicon name="chevron-right" size={12} style={s.chevron(tr.chevron)} /> : null}
+        {showChevron ? (
+          props.chevronTone === 'strong' ? (
+            <Codicon name="chevron-right" size={14} style={{ ...s.chevron(tr.chevron), color: color.secondary }} />
+          ) : (
+            <Codicon name="chevron-right" size={12} style={s.chevron(tr.chevron)} />
+          )
+        ) : null}
       </div>
       {expanded ? props.children : null}
     </div>

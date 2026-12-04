@@ -50,18 +50,32 @@ export function lineText(parts: readonly LinePart[]): string {
   return parts.map(p => (p.kind === 'card' ? cardNameText(p.card) : p.text)).join(' · ')
 }
 
+/** One figure of the totals line: the desktop line joins their texts with " · "; the phone shows one chip each.
+ * `accent`: "waiting on you", shown in the accent color. */
+export interface TotalsPart {
+  key: 'waitingOnYou' | 'waitingCardsTime' | 'todo' | 'scheduled' | 'done' | 'snoozed'
+  text: string
+  accent: boolean
+}
+
+/** The figures of the totals line, in order (see header). */
 export function totalsParts(
   input: { totals: BoardCounts; needsYou: readonly NeedsYouItem[]; snoozed: readonly NeedsYouItem[] },
   t: Translate = enT
-): string[] {
+): TotalsPart[] {
   const { totals } = input
-  const parts = [t('totals.waitingOnYou', cardItemCount(input.needsYou))]
-  parts.push(t('totals.waitingCardsTime', totals.waiting_cards_time))
-  if (totals.todo > 0) parts.push(t('totals.todo', totals.todo))
-  if (totals.scheduled > 0) parts.push(t('totals.scheduled', totals.scheduled))
-  if (totals.done > 0) parts.push(t('totals.done', totals.done))
+  const part = (key: TotalsPart['key'], n: number): TotalsPart => ({
+    key,
+    text: t(`totals.${key}`, n),
+    accent: key === 'waitingOnYou'
+  })
+  const parts = [part('waitingOnYou', cardItemCount(input.needsYou))]
+  parts.push(part('waitingCardsTime', totals.waiting_cards_time))
+  if (totals.todo > 0) parts.push(part('todo', totals.todo))
+  if (totals.scheduled > 0) parts.push(part('scheduled', totals.scheduled))
+  if (totals.done > 0) parts.push(part('done', totals.done))
   const snoozed = cardItemCount(input.snoozed)
-  if (snoozed > 0) parts.push(t('totals.snoozed', snoozed))
+  if (snoozed > 0) parts.push(part('snoozed', snoozed))
   return parts
 }
 
@@ -70,7 +84,9 @@ export function totalsLine(
   input: { totals: BoardCounts; needsYou: readonly NeedsYouItem[]; snoozed: readonly NeedsYouItem[] },
   t: Translate = enT
 ): string {
-  return totalsParts(input, t).join(' · ')
+  return totalsParts(input, t)
+    .map(p => p.text)
+    .join(' · ')
 }
 
 /** Visible Needs-you items per bot (the "<n> waiting on you" link). */
@@ -80,8 +96,15 @@ export function waitingByBot(items: readonly Pick<NeedsYouItem, 'bot'>[]): Map<s
   return m
 }
 
+/** `labeled` (phone): the kanban scheduled figure reads "<n> scheduled cards", so it cannot be mistaken for the
+ * cron job count; every other part is identical. */
 export function botStatusParts(
-  input: { board: BotBoard | undefined; waitingOnYou: number; needsYouCardIds?: ReadonlySet<string> },
+  input: {
+    board: BotBoard | undefined
+    waitingOnYou: number
+    needsYouCardIds?: ReadonlySet<string>
+    labeled?: boolean
+  },
   t: Translate = enT
 ): LinePart[] {
   const b = input.board
@@ -98,7 +121,10 @@ export function botStatusParts(
     const c = first('ready')
     if (c !== undefined) parts.push({ kind: 'card', card: cardName(c.title, c.id) })
   } else if (b !== undefined && b.scheduled > 0) {
-    parts.push({ kind: 'text', text: t('inFlight.scheduled', b.scheduled) })
+    parts.push({
+      kind: 'text',
+      text: input.labeled === true ? t('inFlight.scheduledCards', b.scheduled) : t('inFlight.scheduled', b.scheduled)
+    })
   } else {
     parts.push({ kind: 'text', text: t('inFlight.idle') })
   }

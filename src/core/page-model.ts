@@ -7,8 +7,8 @@ import { failureStreak, isFailingStatus } from './failure.ts'
 import type { InboxItem, WaitingSession } from './gateway-types.ts'
 import type { SourceGap } from './headline.ts'
 import { headline, sinceLastVisit, sinceLine, sourceName } from './headline.ts'
-import { formatClock, waitText } from './time.ts'
-import type { CardName, LinePart } from './totals.ts'
+import { formatClock, formatDayClock, waitText } from './time.ts'
+import type { CardName, LinePart, TotalsPart } from './totals.ts'
 import {
   botStatusParts,
   cardName,
@@ -16,7 +16,7 @@ import {
   cronLine,
   orderBots,
   quietNoteLine,
-  totalsLine,
+  totalsParts,
   unavailableLine,
   waitingByBot
 } from './totals.ts'
@@ -70,6 +70,9 @@ export interface PageInput {
   filter: { bot: string | null; query: string }
   /** Keys whose decision/review is held in the undo window (shown as pending, not hidden). */
   t?: Translate
+  /** The host's narrow (phone) viewport: bot-row search then matches the phone status line (`phoneParts`), the text
+   * shown on screen. Absent or false: desktop search over `parts`. */
+  narrow?: boolean
 }
 
 // ── View models ──
@@ -97,11 +100,25 @@ export interface ActiveVM {
   latest: string | null
 }
 
+/** A job's state for the phone pill: its text, and the tone that tints the pill and colors its leading dot
+ * (ok: green; bad: failed or delivery failed, red; neutral: paused or not run yet). */
+export interface JobStatusVM {
+  text: string
+  tone: 'ok' | 'bad' | 'neutral'
+}
+
 export interface JobVM {
   key: string
   name: string
+  /** Desktop: "infra scout · ok · last checked 7:01 AM · next 11:01 AM". */
   line: string
   failing: boolean
+  /** Phone job card: the status pill, and the LAST / NEXT fields in the day-prefixed clock. */
+  status: JobStatusVM
+  /** "Today 7:01 AM", or "Never" when the job has never run. */
+  last: string
+  /** "Fri 7:00 AM"; "Paused" when paused or disabled; "—" when there is no next run. */
+  next: string
 }
 
 export interface BotRowVM {
@@ -109,8 +126,14 @@ export interface BotRowVM {
   name: string
   tone: 'good' | 'muted' | 'warn' | 'bad'
   parts: LinePart[]
+  /** The phone status line: `parts` with the scheduled figure labeled "<n> scheduled cards". */
+  phoneParts: LinePart[]
   /** "3 jobs · last checked 11:55 AM · next 3:55 PM". */
   cron: string
+  /** The phone jobs gap text ("job state unavailable" / "no scheduled jobs") when the profile's job state is missing,
+   * unreadable or has no jobs, else null. Chosen from the cron profile state, so an unreadable profile that still
+   * carries a jobs array shows the gap on phone, never job cards. Desktop rendering and search do not use it. */
+  jobsGap: string | null
   /** Quiet failure notes (red dot): "infra scout failed 11:00 AM · next run 3:00 PM". */
   notes: string[]
   /** "unavailable · last good data 11:55 AM" when this profile's gateway cannot be read. */
@@ -142,6 +165,10 @@ export interface PageModel {
   needsYouEmpty: boolean
   needsYouGaps: string[]
   totals: string | null
+  /** The same figures as `totals`, one per phone chip (null exactly when `totals` is). */
+  totalsParts: TotalsPart[] | null
+  /** "Counts may be incomplete." when `totals` carries it (shown under the phone chips); else null. */
+  totalsNote: string | null
   inFlightGap: string | null
   bots: BotRowVM[]
   reports: ReportVM[]
@@ -221,17 +248,25 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
   }
 }
 
-function jobStatusText(job: CronJob, t: Translate): string {
+function jobStatus(job: CronJob, t: Translate): JobStatusVM {
   if (isFailingStatus(job.last_status)) {
-    return job.last_status === 'delivery_failed' ? t('inFlight.status.deliveryFailed') : t('inFlight.status.failed')
+    return {
+      text: job.last_status === 'delivery_failed' ? t('inFlight.status.deliveryFailed') : t('inFlight.status.failed'),
+      tone: 'bad'
+    }
   }
-  if (job.paused || !job.enabled) return t('inFlight.status.paused')
-  if (job.last_status === null) return t('inFlight.status.notRun')
-  return t('inFlight.status.ok')
+  if (job.paused || !job.enabled) return { text: t('inFlight.status.paused'), tone: 'neutral' }
+  if (job.last_status === null) return { text: t('inFlight.status.notRun'), tone: 'neutral' }
+  return { text: t('inFlight.status.ok'), tone: 'ok' }
 }
 
 function jobVM(profile: string, job: CronJob, now: number, tz: string | undefined, t: Translate): JobVM {
-  const parts = [job.name, jobStatusText(job, t)]
+  // The desktop line keeps the failure-first status; the phone pill puts paused or disabled first, so it agrees
+  // with the "Paused" NEXT field (the failure indicator still comes from `failing`).
+  const status = jobStatus(job, t)
+  const paused = job.paused || !job.enabled
+  const pill: JobStatusVM = paused ? { text: t('inFlight.status.paused'), tone: 'neutral' } : status
+  const parts = [job.name, status.text]
   if (job.last_run_at !== null) parts.push(t('inFlight.lastChecked', formatClock(job.last_run_at, now, tz)))
   if (job.enabled && !job.paused && job.next_run_at !== null)
     parts.push(t('inFlight.next', formatClock(job.next_run_at, now, tz)))
@@ -239,7 +274,14 @@ function jobVM(profile: string, job: CronJob, now: number, tz: string | undefine
     key: `${profile}:${job.id}`,
     name: job.name,
     line: parts.join(' · '),
-    failing: failureStreak(job) > 0
+    failing: failureStreak(job) > 0,
+    status: pill,
+    last: job.last_run_at === null ? t('inFlight.never') : formatDayClock(job.last_run_at, now, tz, t),
+    next: paused
+      ? t('inFlight.pausedNext')
+      : job.next_run_at === null
+        ? t('inFlight.noNext')
+        : formatDayClock(job.next_run_at, now, tz, t)
   }
 }
 
@@ -346,6 +388,7 @@ export function buildPage(input: PageInput): PageModel {
       const board = kanbanOk ? summary.kanban.bots[b] : undefined
       const n = waiting.get(b) ?? 0
       const parts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds }, t)
+      const phoneParts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds, labeled: true }, t)
       const notes = classified.inFlightNotes.filter(q => q.profile === b).map(q => quietNoteLine(q, now, tz, t))
       const gw = gatewayBy.get(b)
       const unavailable = gw !== undefined && !gw.ok ? unavailableLine(gw.lastGoodAt, now, tz, t) : null
@@ -353,8 +396,13 @@ export function buildPage(input: PageInput): PageModel {
         .filter(c => !cardIds.has(c.id))
         .slice(0, 3)
         .map(c => ({ card: cardName(c.title, c.id), status: c.status, latest: c.latest }))
-      const cron = summary === null ? t('gaps.jobStateUnavailable') : cronLine(cronBy.get(b), now, tz, t)
-      const jobs = (cronBy.get(b)?.jobs ?? []).map(j => jobVM(b, j, now, tz, t))
+      const cronProfile = cronBy.get(b)
+      const cron = summary === null ? t('gaps.jobStateUnavailable') : cronLine(cronProfile, now, tz, t)
+      const jobsGap =
+        summary === null || cronProfile === undefined || cronProfile.state !== 'ok' || cronProfile.jobs.length === 0
+          ? cron
+          : null
+      const jobs = (cronProfile?.jobs ?? []).map(j => jobVM(b, j, now, tz, t))
       const tone: BotRowVM['tone'] =
         unavailable !== null
           ? 'muted'
@@ -363,19 +411,41 @@ export function buildPage(input: PageInput): PageModel {
             : notes.length > 0
               ? 'bad'
               : 'muted'
-      return { bot: b, name: b, tone, parts, cron, notes, unavailable, active, jobs, waitingOnYou: n }
+      return {
+        bot: b,
+        name: b,
+        tone,
+        parts,
+        phoneParts,
+        cron,
+        jobsGap,
+        notes,
+        unavailable,
+        active,
+        jobs,
+        waitingOnYou: n
+      }
     })
     .filter(row =>
       matchesQuery(
         [
           row.name,
-          ...row.parts.map(p => (p.kind === 'card' ? cardNameText(p.card) : p.text)),
+          ...(input.narrow === true ? row.phoneParts : row.parts).map(p =>
+            p.kind === 'card' ? cardNameText(p.card) : p.text
+          ),
           ...row.active.map(a => cardNameText(a.card)),
-          ...row.jobs.map(j => j.name)
+          // The phone shows only the gap in place of job cards when job state is missing, so its names are hidden;
+          // the quiet-failure notes it still shows are searched instead.
+          ...(input.narrow === true && row.jobsGap !== null ? row.notes : row.jobs.map(j => j.name))
         ],
         query
       )
     )
+
+  const figures = kanbanOk
+    ? totalsParts({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t)
+    : null
+  const totalsNote = kanbanOk && (gaps.length > 0 || input.state === null) ? t('gaps.notComplete') : null
 
   const reportOk = (r: ReportVM) => botOk(r.bot) && matchesQuery([r.title, r.preview, r.item.session_id], query)
   const reports = classified.reports.map(r => reportVM(r, false, now, tz, t)).filter(reportOk)
@@ -390,12 +460,10 @@ export function buildPage(input: PageInput): PageModel {
     needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],
     // Board-scoped counts; when any other source (a profile's job state or gateway, the saved state) is missing
     // or the saved state is still pending they are labeled as not complete, never presented as the whole picture.
-    totals: kanbanOk
-      ? [
-          totalsLine({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t),
-          ...(gaps.length > 0 || input.state === null ? [t('gaps.notComplete')] : [])
-        ].join(' · ')
-      : null,
+    totals:
+      figures === null ? null : [...figures.map(p => p.text), ...(totalsNote === null ? [] : [totalsNote])].join(' · '),
+    totalsParts: figures,
+    totalsNote,
     inFlightGap: boardGap,
     bots,
     reports,
@@ -412,6 +480,7 @@ export function buildPage(input: PageInput): PageModel {
 export function pageStrings(m: PageModel): string[] {
   const out: string[] = [m.headline, ...(m.since === null ? [] : [m.since]), ...m.needsYouGaps, ...m.reportsGaps]
   if (m.totals !== null) out.push(m.totals)
+  for (const p of m.totalsParts ?? []) out.push(p.text)
   if (m.inFlightGap !== null) out.push(m.inFlightGap)
   for (const i of m.needsYou) {
     const title = i.title.id === null ? i.title.title : cardNameText({ title: i.title.title, id: i.title.id })
@@ -419,6 +488,8 @@ export function pageStrings(m: PageModel): string[] {
   }
   for (const b of m.bots) {
     out.push(b.cron, ...b.notes, ...b.jobs.map(j => j.line), ...b.parts.map(p => (p.kind === 'card' ? '' : p.text)))
+    out.push(...b.phoneParts.map(p => (p.kind === 'card' ? '' : p.text)))
+    for (const j of b.jobs) out.push(j.status.text, j.last, j.next)
     if (b.unavailable !== null) out.push(b.unavailable)
     for (const a of b.active) if (a.latest !== null) out.push(a.latest)
   }

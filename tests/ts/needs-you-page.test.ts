@@ -308,3 +308,155 @@ test('the a shortcut on the live lettered card sends the same body as the option
     /^Upload the EPUB as a new Dock file, finalize it, then discard 244 and dismiss request 143\./
   )
 })
+
+test('desktop titles render exactly as before: plain title text then the inline dim id, no nowrap spans', async () => {
+  const p = await mountPage()
+  assert.equal(
+    p.nodes().some(n => n.props['data-mc-nowrap'] !== undefined),
+    false
+  )
+  const title = p
+    .within(p.row('t_3b3fb006'))
+    .find(n => n.type === 'span' && n.children.some(c => c.type === 'span' && p.text(c) === '(t_3b3fb006)'))
+  assert.ok(title, 'no title span with an inline id')
+  assert.equal(p.text(title), 'Merge duplicate Kierkegaard editions (t_3b3fb006)')
+})
+
+// ── Phone card (improve-mobile-layout tasks 3.2-3.4) ──
+
+const DEAD_MAN = "Arm the dead-man's switch for the nightly re-index of the ingest queue"
+
+function withDeadMansSwitch(s: { kanban: { cards: Record<string, unknown>[] } }) {
+  s.kanban.cards.push({
+    id: 't_9f2c1a77',
+    title: DEAD_MAN,
+    assignee: 'ops',
+    status: 'blocked',
+    block_kind: 'needs_input',
+    event_id: 6101,
+    since: (s as unknown as { generated_at: number }).generated_at - 4 * 3600,
+    reason: 'ASK: Arm the switch tonight?\nOPTIONS: arm=Arm it | wait=Wait a night\nRECOMMEND: arm',
+    review_summary_full: null,
+    session_id: null,
+    open_parents: 0
+  })
+}
+
+test('phone: the id moves from the title to the start of the meta row; hyphenated words are kept whole', async () => {
+  const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
+  const row = p.within(p.row('t_9f2c1a77'))
+  // The title holds only the title: no "(t_9f2c1a77)" anywhere in the row.
+  assert.equal(
+    row.some(n => p.text(n) === '(t_9f2c1a77)'),
+    false
+  )
+  const title = row.find(n => n.type === 'span' && p.text(n) === DEAD_MAN)
+  assert.ok(title, 'no title span holding only the title')
+  assert.deepEqual(
+    p
+      .within(title)
+      .filter(n => n.props['data-mc-nowrap'] !== undefined)
+      .map(n => p.text(n)),
+    ["dead-man's", 're-index']
+  )
+  // The meta row begins with the bare id, then the recommendation.
+  const meta = row.find(n => n.type === 'div' && p.text(n).startsWith('t_9f2c1a77'))
+  assert.ok(meta, 'no meta row starting with the id')
+  assert.equal(p.text(meta), 't_9f2c1a77 · Rec: Arm it.')
+  // The header carries tag, bot and wait; the wait is the strong element.
+  const wait = row.find(n => n.type === 'span' && p.text(n).startsWith('waiting '))
+  assert.equal((wait?.props.style as { fontWeight?: number } | undefined)?.fontWeight, 600)
+  // A long unbroken bot name shrinks and breaks instead of pushing the wait out; the tag keeps its width.
+  const bot = row.find(n => n.type === 'span' && p.text(n) === 'ops')
+  assert.deepEqual(bot?.props.style as object, { minWidth: 0, overflowWrap: 'anywhere' })
+  const tag = row.find(n => n.type === 'span' && p.text(n) === 'Decision')
+  const tagStyle = tag?.props.style as { flexShrink?: number; fontWeight?: number; color?: string } | undefined
+  assert.equal(tagStyle?.flexShrink, 0)
+  // The tag is quieter than the wait: tertiary text at regular weight.
+  assert.equal(tagStyle?.fontWeight, 400)
+  assert.equal(tagStyle?.color, 'var(--ui-text-tertiary)')
+})
+
+test('phone: expanded, the id returns inline in the title and leaves the meta row (no empty row, no stray middot)', async () => {
+  const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
+  p.expand('t_9f2c1a77')
+  const head = p.within(p.head('t_9f2c1a77') as HostNode)
+  assert.ok(
+    head.some(n => n.type === 'span' && p.text(n) === '(t_9f2c1a77)'),
+    'no inline id in the title'
+  )
+  assert.equal(
+    head.some(n => n.type === 'div' && p.text(n).startsWith('t_9f2c1a77')),
+    false
+  )
+  const meta = head.find(n => n.type === 'div' && p.text(n).startsWith('Rec:'))
+  assert.ok(meta, 'no meta row')
+  assert.equal(p.text(meta), 'Rec: Arm it.')
+  // Collapsed again: the id moves back to the start of the meta row.
+  p.expand('t_9f2c1a77')
+  const again = p.within(p.head('t_9f2c1a77') as HostNode)
+  assert.equal(
+    again.some(n => p.text(n) === '(t_9f2c1a77)'),
+    false
+  )
+  assert.ok(again.some(n => n.type === 'div' && p.text(n) === 't_9f2c1a77 · Rec: Arm it.'))
+})
+
+test('phone: each collapsed row puts its actions in a data-mc-phone-actions row; ⋯ is last on blocked cards', async () => {
+  const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
+  const rows = p.within(p.row('t_9f2c1a77'))
+  const strip = rows.find(n => n.props['data-mc-phone-actions'] !== undefined)
+  assert.ok(strip, 'no phone action row')
+  const buttons = p.within(strip).filter(n => n.type === 'Button')
+  assert.deepEqual(
+    buttons.map(b => p.text(b) || String(b.props['aria-label'])),
+    ['Arm it', 'More actions']
+  )
+  assert.equal((strip.props.style as { gridTemplateColumns?: string }).gridTemplateColumns, 'minmax(0, 1fr) 44px')
+  // Every collapsed Needs-you row has one; the main action still sends without expanding the row.
+  for (const id of ['t_3b3fb006', 't_7a9e0b11']) {
+    assert.ok(
+      p.within(p.row(id)).some(n => n.props['data-mc-phone-actions'] !== undefined),
+      id
+    )
+  }
+  // A click anywhere in the action row stops there, so it never reaches the row head and toggles the row.
+  let stopped = 0
+  ;(strip.props.onClick as (e: unknown) => void)({ stopPropagation: () => stopped++ })
+  assert.equal(stopped, 1)
+  click(buttons[0])
+  assert.equal(expanded(p, 't_9f2c1a77'), false)
+  // The main action is held 10 s (shown as pending), then sends the recommended answer.
+  assert.ok(p.nodes().some(n => p.text(n) === 'Arm it · ops will resume'))
+  assert.equal(p.cardWrites().length, 0)
+  await p.run.advance(10_000)
+  const w = p.cardWrites()
+  assert.deepEqual(
+    w.map(c => c.name),
+    ['POST /cards/t_9f2c1a77/answer']
+  )
+  assert.equal((w[0]?.params as { decision?: string } | undefined)?.decision, 'arm')
+  // Expanded, the row keeps only ⋯, right-aligned after an empty first column.
+  p.expand('t_9f2c1a77')
+  const open = p.within(p.row('t_9f2c1a77')).find(n => n.props['data-mc-phone-actions'] !== undefined)
+  assert.ok(open)
+  assert.deepEqual(
+    p
+      .within(open)
+      .filter(n => n.type === 'Button')
+      .map(b => b.props['aria-label']),
+    ['More actions']
+  )
+})
+
+test('phone: the scoped style gives phone action buttons a 44 x 44 px minimum; desktop has no phone action rows', async () => {
+  const p = await mountPage({ narrow: true })
+  const css = p.nodes().find(n => n.type === 'style')
+  assert.ok(css)
+  assert.match(p.text(css), /\[data-mc-phone-actions\]\[data-mc-phone-actions\] button\{min-height:44px;min-width:44px/)
+  const desk = await mountPage()
+  assert.equal(
+    desk.nodes().some(n => n.props['data-mc-phone-actions'] !== undefined),
+    false
+  )
+})

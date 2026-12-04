@@ -31,11 +31,13 @@ import {
   rowTreatment,
   sendButtons
 } from '../../src/core/view-model.ts'
-import { readJson, report, waiting } from './helpers.ts'
+import { cronProfile, job, NOW, readJson, report, waiting } from './helpers.ts'
 
 const uiSource = (f: string) => readFileSync(`src/ui/${f}`, 'utf8')
 
-function fixturePage(over: { gateway?: GatewaySnapshot; tz?: string } = {}): PageModel {
+function fixturePage(
+  over: { gateway?: GatewaySnapshot; tz?: string; query?: string; narrow?: boolean } = {}
+): PageModel {
   const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
   const state = guardStateResponse(readJson('tests/fixtures/state.sample.json')).value
   const now = summary.generated_at
@@ -105,7 +107,8 @@ function fixturePage(over: { gateway?: GatewaySnapshot; tz?: string } = {}): Pag
     state: stateSrc,
     gateway,
     lastVisitAt: state.state.last_visit_at,
-    filter: { bot: null, query: '' }
+    filter: { bot: null, query: over.query ?? '' },
+    narrow: over.narrow
   })
 }
 
@@ -400,4 +403,182 @@ test('expanded decision text shows the description exactly once', () => {
     question: 'What should the cutoff be?',
     detail: null
   })
+})
+
+test('bot rows: phoneParts labels the scheduled figure; parts (desktop) stay as before', () => {
+  const lib = fixturePage().bots.find(b => b.bot === 'librarian')
+  assert.ok(lib)
+  const text = (ps: typeof lib.parts) => ps.map(p => (p.kind === 'card' ? p.card.id : p.text)).join(' · ')
+  assert.match(text(lib.parts), /^1 scheduled( · |$)/)
+  assert.match(text(lib.phoneParts), /^1 scheduled card( · |$)/)
+  // Every other bot (running, ready, idle) reads the same on phone and desktop.
+  for (const b of fixturePage().bots.filter(r => r.bot !== 'librarian')) assert.deepEqual(b.phoneParts, b.parts)
+})
+
+test('bot-row search matches the status line shown: phoneParts on a narrow viewport, parts on desktop', () => {
+  const has = (m: PageModel) => m.bots.some(b => b.bot === 'librarian')
+  // The phone label "1 scheduled card" is only on the phone status line.
+  assert.equal(has(fixturePage({ query: '1 scheduled card', narrow: true })), true)
+  assert.equal(has(fixturePage({ query: '1 scheduled card', narrow: false })), false)
+  assert.equal(has(fixturePage({ query: '1 scheduled card' })), false)
+  // The shared prefix matches either way, and desktop search (narrow absent or false) is unchanged.
+  assert.equal(has(fixturePage({ query: '1 scheduled', narrow: true })), true)
+  assert.equal(has(fixturePage({ query: '1 scheduled' })), true)
+  assert.deepEqual(
+    fixturePage({ query: 'scheduled', narrow: false }).bots.map(b => b.bot),
+    fixturePage({ query: 'scheduled' }).bots.map(b => b.bot)
+  )
+})
+
+test('bot-row search leaves out job names on the phone when the job state is unreadable; desktop unchanged', () => {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
+  const page = (state: 'ok' | 'unreadable', narrow: boolean | undefined) =>
+    buildPage({
+      now: NOW,
+      tz: 'America/Chicago',
+      summary: {
+        ok: true,
+        summary: { ...summary, cron: [{ ...cronProfile('ops', [job({ name: 'zz hidden scout' })]), state }] },
+        at: NOW
+      },
+      state: { ok: true, response: guardStateResponse(readJson('tests/fixtures/state.sample.json')).value },
+      gateway: { at: NOW, profiles: [] },
+      lastVisitAt: null,
+      filter: { bot: null, query: 'zz hidden scout' },
+      narrow
+    })
+  const has = (m: PageModel) => m.bots.some(b => b.bot === 'ops')
+  // On the phone the unreadable profile shows only the gap, so its hidden job name does not match.
+  assert.equal(has(page('unreadable', true)), false)
+  assert.notEqual(page('unreadable', false).bots.find(b => b.bot === 'ops')?.jobsGap ?? null, null)
+  // Readable job state on the phone, and desktop either way, still match the job name.
+  assert.equal(has(page('ok', true)), true)
+  assert.equal(has(page('unreadable', false)), true)
+  assert.equal(has(page('unreadable', undefined)), true)
+})
+
+test('phone bot-row search matches the visible quiet-failure note when the job state is unreadable', () => {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
+  const jobs = [
+    // First failure on a 4 h interval: a quiet note on the ops row.
+    job({ id: 'j_quiet', name: 'zz quiet scout', last_status: 'error', failure_streak: 1 }),
+    job({ id: 'j_plain', name: 'zz plain scout' })
+  ]
+  const page = (query: string) =>
+    buildPage({
+      now: NOW,
+      tz: 'America/Chicago',
+      summary: {
+        ok: true,
+        summary: { ...summary, cron: [{ ...cronProfile('ops', jobs), state: 'unreadable' }] },
+        at: NOW
+      },
+      state: { ok: true, response: guardStateResponse(readJson('tests/fixtures/state.sample.json')).value },
+      gateway: { at: NOW, profiles: [] },
+      lastVisitAt: null,
+      filter: { bot: null, query },
+      narrow: true
+    })
+  const ops = (m: PageModel) => m.bots.find(b => b.bot === 'ops')
+  const row = ops(page('zz quiet scout'))
+  assert.ok(row)
+  assert.notEqual(row.jobsGap, null)
+  assert.ok(row.notes.some(n => n.includes('zz quiet scout')))
+  // A job name with no note stays hidden behind the gap, so it does not match.
+  assert.equal(ops(page('zz plain scout')), undefined)
+})
+
+// ── Phone job cards (improve-mobile-layout task 2.4): status pill text and tone, LAST and NEXT ──
+
+const at = (mo: number, d: number, h: number, mi = 0) => Date.UTC(2026, mo - 1, d, h, mi) / 1000
+
+function jobsPage(jobs: ReturnType<typeof job>[]): PageModel {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
+  return buildPage({
+    now: NOW,
+    tz: 'America/Chicago',
+    summary: { ok: true, summary: { ...summary, cron: [cronProfile('ops', jobs)] }, at: NOW },
+    state: { ok: true, response: guardStateResponse(readJson('tests/fixtures/state.sample.json')).value },
+    gateway: { at: NOW, profiles: [] },
+    lastVisitAt: null,
+    filter: { bot: null, query: '' }
+  })
+}
+
+test('phone job cards: status, tone, LAST and NEXT for every job state; the desktop line is unchanged', () => {
+  const jobs = [
+    job({ id: 'j_ok', name: 'ok job', last_run_at: at(12, 3, 13, 1), next_run_at: at(12, 4, 13) }),
+    job({ id: 'j_never', name: 'new job', last_run_at: null, last_status: null, next_run_at: at(12, 23, 11, 57) }),
+    job({ id: 'j_paused', name: 'paused job', paused: true, last_run_at: at(12, 1, 9), next_run_at: at(12, 4, 9) }),
+    job({ id: 'j_off', name: 'disabled job', enabled: false, last_run_at: at(12, 1, 9), next_run_at: null }),
+    job({ id: 'j_fail', name: 'failing job', last_status: 'error', failure_streak: 1, last_run_at: at(12, 3, 17) }),
+    job({
+      id: 'j_dlv',
+      name: 'delivery job',
+      last_status: 'delivery_failed',
+      last_run_at: at(12, 3, 16),
+      next_run_at: null
+    }),
+    job({
+      id: 'j_pfail',
+      name: 'paused failing job',
+      paused: true,
+      last_status: 'error',
+      failure_streak: 2,
+      last_run_at: at(12, 1, 9),
+      next_run_at: null
+    })
+  ]
+  const ops = jobsPage(jobs).bots.find(b => b.bot === 'ops')
+  assert.ok(ops)
+  const row = (id: string) => {
+    const j = ops.jobs.find(x => x.key === `ops:${id}`)
+    assert.ok(j, id)
+    return { status: j.status, last: j.last, next: j.next, line: j.line }
+  }
+  assert.deepEqual(row('j_ok'), {
+    status: { text: 'ok', tone: 'ok' },
+    last: 'Today 7:01 AM',
+    next: 'Fri 7:00 AM',
+    line: 'ok job · ok · last checked 7:01 AM · next Fri 7:00 AM'
+  })
+  assert.deepEqual(row('j_never'), {
+    status: { text: 'not run yet', tone: 'neutral' },
+    last: 'Never',
+    next: 'Dec 23 5:57 AM',
+    line: 'new job · not run yet · next Dec 23 5:57 AM'
+  })
+  assert.deepEqual(row('j_paused'), {
+    status: { text: 'paused', tone: 'neutral' },
+    last: 'Tue 3:00 AM',
+    next: 'Paused',
+    line: 'paused job · paused · last checked Tue 3:00 AM'
+  })
+  assert.deepEqual(row('j_off'), {
+    status: { text: 'paused', tone: 'neutral' },
+    last: 'Tue 3:00 AM',
+    next: 'Paused',
+    line: 'disabled job · paused · last checked Tue 3:00 AM'
+  })
+  assert.deepEqual(row('j_fail'), {
+    status: { text: 'failed', tone: 'bad' },
+    last: 'Today 11:00 AM',
+    next: 'Today 3:00 PM',
+    line: 'failing job · failed · last checked 11:00 AM · next 3:00 PM'
+  })
+  assert.deepEqual(row('j_dlv'), {
+    status: { text: 'delivery failed', tone: 'bad' },
+    last: 'Today 10:00 AM',
+    next: '—',
+    line: 'delivery job · delivery failed · last checked 10:00 AM'
+  })
+  // Paused with a failed last run: the phone pill reads paused (neutral); the desktop line and the failure
+  // indicator are unchanged.
+  assert.deepEqual(row('j_pfail'), {
+    status: { text: 'paused', tone: 'neutral' },
+    last: 'Tue 3:00 AM',
+    next: 'Paused',
+    line: 'paused failing job · failed · last checked Tue 3:00 AM'
+  })
+  assert.equal(ops.jobs.find(x => x.key === 'ops:j_pfail')?.failing, true)
 })

@@ -1,6 +1,15 @@
 // Inline style objects. Theme variables only (light, dark and custom skins); amber (--ui-yellow) means stale only,
 // accent means "waiting on you", red means failure.
 import type { CSSProperties } from 'react'
+import type { JobStatusVM } from '../core/page-model.ts'
+
+/** A phone job's state (JobStatusVM tone): the pill tint and its leading dot. */
+type JobTone = JobStatusVM['tone']
+const TONE_COLOR: Record<JobTone, string> = {
+  ok: 'var(--ui-green)',
+  bad: 'var(--ui-red)',
+  neutral: 'var(--ui-text-quaternary)'
+}
 
 export const color = {
   primary: 'var(--ui-text-primary)',
@@ -298,5 +307,107 @@ export const s = {
     paddingTop: 10,
     borderTop: `1px solid ${color.stroke}`
   } as CSSProperties,
-  empty: { padding: '14px 10px', color: color.secondary } as CSSProperties
+  empty: { padding: '14px 10px', color: color.secondary } as CSSProperties,
+
+  // ── Phone-only entries (improve-mobile-layout design D1): used only when the host viewport is narrow. The entries
+  // above are shared with desktop and are never edited for the phone layout. ──
+
+  /** A hyphenated title word kept on one line (CardTitle keepHyphens). */
+  noWrap: { whiteSpace: 'nowrap' } as CSSProperties,
+  /** Needs-you collapsed row on phone (design D2): header, title, meta row, action row. */
+  phoneCard: { display: 'grid', gap: 4, minWidth: 0 } as CSSProperties,
+  /** Phone card header: tag and bot on the left, the wait on the right. */
+  phoneCardHead: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    fontSize: 12,
+    color: color.tertiary
+  } as CSSProperties,
+  phoneCardWho: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } as CSSProperties,
+  /** The phone header's type tag (design D2): the desktop tag box in tertiary text at regular weight, so the wait
+   * stays the one strong element; never shrunk by a long bot name. */
+  phoneTag: {
+    fontSize: 11,
+    fontWeight: 400,
+    color: color.tertiary,
+    border: `1px solid ${color.stroke}`,
+    borderRadius: 4,
+    padding: '0 5px',
+    lineHeight: '16px',
+    flexShrink: 0
+  } as CSSProperties,
+  /** The phone header's bot name: may shrink and break anywhere, so a long unbroken name never pushes the wait out. */
+  phoneBot: { minWidth: 0, overflowWrap: 'anywhere' } as CSSProperties,
+  /** The wait: the one strong element of the header (stale overrides the color with amber). */
+  phoneWait: { flex: '0 0 auto', fontWeight: 600, color: color.secondary, whiteSpace: 'nowrap' } as CSSProperties,
+  phoneTitle: { fontSize: 15, lineHeight: 1.35 } as CSSProperties,
+  /** The section aside on phone: full width under the title (the In-flight totals chips). */
+  phoneAside: {
+    fontSize: 12,
+    color: color.tertiary,
+    textAlign: 'left',
+    minWidth: 0,
+    alignSelf: 'stretch'
+  } as CSSProperties,
+  /** In-flight totals on phone: two columns of chips (design D5). */
+  chipGrid: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 } as CSSProperties,
+  totalChip: {
+    fontSize: 12,
+    lineHeight: '18px',
+    color: color.secondary,
+    border: `1px solid ${color.strokeStrong}`,
+    borderRadius: 6,
+    padding: '4px 8px',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    minWidth: 0
+  } as CSSProperties,
+  /** The bot status dot on phone: 8 px, centered on the first text line (tone unchanged, design D6). */
+  phoneBotDot: { alignSelf: 'start', marginTop: 5, width: 8, height: 8 } as CSSProperties,
+  /** A phone job card (design D7): name and pill on line 1, LAST and NEXT on line 2; cards separated by a line. */
+  jobCard: {
+    display: 'grid',
+    gap: 4,
+    padding: '8px 0',
+    borderTop: `1px solid ${color.stroke}`
+  } as CSSProperties,
+  jobCardHead: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    alignItems: 'center',
+    columnGap: 8
+  } as CSSProperties,
+  jobName: { fontSize: 13, fontWeight: 600, color: color.primary, overflowWrap: 'anywhere' } as CSSProperties,
+  /** The status pill: tinted by state (ok green, failed red, paused / not run yet neutral with a stroke border). */
+  jobPill: (tone: JobTone): CSSProperties => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    fontSize: 11,
+    fontWeight: 600,
+    lineHeight: '16px',
+    padding: '1px 7px',
+    borderRadius: 999,
+    whiteSpace: 'nowrap',
+    color: color.secondary,
+    border: `1px solid ${tone === 'neutral' ? color.strokeStrong : `color-mix(in srgb, ${TONE_COLOR[tone]} 55%, transparent)`}`,
+    background: tone === 'neutral' ? 'transparent' : `color-mix(in srgb, ${TONE_COLOR[tone]} 16%, transparent)`
+  }),
+  /** The 6 px dot leading each pill, in the pill's state color (design D6, joint-review amendment A1). */
+  jobPillDot: (tone: JobTone): CSSProperties => ({
+    display: 'inline-block',
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    flex: '0 0 auto',
+    background: TONE_COLOR[tone]
+  }),
+  jobFields: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', columnGap: 8 } as CSSProperties,
+  jobField: { display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 } as CSSProperties,
+  jobValue: { fontSize: 13, color: color.secondary, whiteSpace: 'nowrap' } as CSSProperties,
+  /** The phone action row; gridTemplateColumns is set per row (main actions 1fr each, ⋯ 44px). */
+  phoneActions: { display: 'grid', gap: 6, alignItems: 'stretch', marginTop: 6 } as CSSProperties
 }

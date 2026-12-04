@@ -154,6 +154,9 @@ export const en = {
     question: 'Question',
     lastError: 'Last error'
   },
+  time: {
+    today: 'Today'
+  },
   wait: {
     waiting: (duration: string) => `waiting ${duration}`,
     stale: 'stale'
@@ -167,6 +170,7 @@ export const en = {
     running: (n: number) => `${n} running`,
     ready: (n: number) => `${n} ready`,
     scheduled: (n: number) => `${n} scheduled`,
+    scheduledCards: (n: number) => `${n} scheduled ${n === 1 ? 'card' : 'cards'}`,
     idle: 'Idle',
     waitingOnYou: (n: number) => `${n} waiting on you`,
     jobs: (n: number) => plural(n, 'job', 'jobs'),
@@ -176,6 +180,12 @@ export const en = {
     nextRun: (time: string) => `next run ${time}`,
     noActiveCards: 'No cards running or ready',
     jobsHeading: 'Scheduled jobs',
+    jobsHeadingCount: (n: number) => `Scheduled jobs · ${n}`,
+    lastLabel: 'Last',
+    nextLabel: 'Next',
+    never: 'Never',
+    pausedNext: 'Paused',
+    noNext: '—',
     cardRunning: 'running',
     cardReady: 'ready',
     expand: (bot: string) => `Show details for ${bot}`,

@@ -3,9 +3,10 @@
 // Chromium runs with its sandbox on. MC_VISUAL_NO_SANDBOX=1 turns it off, only for hosts that cannot run the
 // sandbox (e.g. some containers or root on Linux).
 
-import { existsSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { homedir, platform } from 'node:os'
+import { homedir, platform, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -87,13 +88,45 @@ export function freePort() {
   })
 }
 
+/** The revision the "before" images and the desktop diff render (the branch base of improve-mobile-layout). */
+export const BASE_REV = 'efbbdb0'
+
+/** `--base <rev>` from argv, else BASE_REV. */
+export function baseRev(argv = process.argv) {
+  const i = argv.indexOf('--base')
+  return i >= 0 && argv[i + 1] ? argv[i + 1] : BASE_REV
+}
+
+/** Writes `git show <rev>:desktop/plugin.js` to a fresh temp directory. Returns { file, cleanup }: file is the bundle
+ * path (for MC_PLUGIN_BUNDLE); cleanup removes the temp directory (idempotent; call it in a finally block). */
+export function baseBundle(rev = BASE_REV) {
+  // Resolve the CLI-supplied revision to a commit ID first, so a leading dash can never reach git show as an option.
+  const commit = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `${rev}^{commit}`], {
+    cwd: ROOT,
+    encoding: 'utf8'
+  }).trim()
+  if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Error(`--base: not a commit: ${rev}`)
+  const bytes = execFileSync('git', ['show', `${commit}:desktop/plugin.js`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })
+  const dir = mkdtempSync(join(tmpdir(), 'mc-base-'))
+  const cleanup = () => rmSync(dir, { recursive: true, force: true })
+  const file = join(dir, 'plugin.js')
+  try {
+    writeFileSync(file, bytes)
+  } catch (e) {
+    cleanup()
+    throw e
+  }
+  return { file, cleanup }
+}
+
 /** Starts scripts/harness/serve.mjs on port 0 and reads the port it bound from its first stdout line, so no other
- * process can take the port between choosing and binding it. Resolves to { origin, stop }. */
-export async function startHarness() {
+ * process can take the port between choosing and binding it. `bundle`: an alternate plugin bundle to serve at
+ * /desktop/plugin.js (MC_PLUGIN_BUNDLE); default the working desktop/plugin.js. Resolves to { origin, stop }. */
+export async function startHarness(bundle = null) {
   const { spawn } = await import('node:child_process')
   const child = spawn(process.execPath, [join(ROOT, 'scripts', 'harness', 'serve.mjs')], {
     cwd: ROOT,
-    env: { ...process.env, PORT: '0' },
+    env: { ...process.env, PORT: '0', MC_PLUGIN_BUNDLE: bundle ?? '' },
     stdio: ['ignore', 'pipe', 'inherit']
   })
   let out = ''
@@ -114,17 +147,20 @@ export const CLOCK = {
   afternoon: new Date(2026, 11, 3, 15, 30, 0)
 }
 
+/** Harness pane width per ?w= mode: desktop 1100, phone (design frame 5) 400, mobile (iPhone) 390. */
+export const PANE_WIDTHS = { desktop: 1100, phone: 400, mobile: 390 }
+
 /**
  * Opens one harness view and waits until it has settled (<html data-harness-ready>).
- * opts: { scenario, theme, w ('desktop'|'phone'), open (card id to expand), keys, clock (Date) }.
+ * opts: { scenario, theme, w ('desktop'|'phone'|'mobile'), open (card id to expand), keys, clock (Date) }.
  * Only the harness origin is reachable: every other request (other hosts, other 127.0.0.1 ports) is aborted,
  * so a check can never depend on the network or on another local service.
  * Resolves to { page, errors } where errors collects console errors and page errors.
  */
 export async function openHarness(browser, origin, opts) {
-  const phone = opts.w === 'phone'
+  const w = PANE_WIDTHS[opts.w] ? opts.w : 'desktop'
   const context = await browser.newContext({
-    viewport: { width: phone ? 400 + 210 : 1100 + 210, height: 900 },
+    viewport: { width: PANE_WIDTHS[w] + 210, height: 900 },
     deviceScaleFactor: 1,
     reducedMotion: 'reduce',
     colorScheme: opts.theme === 'dark' ? 'dark' : 'light'
@@ -139,7 +175,7 @@ export async function openHarness(browser, origin, opts) {
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort()
   )
   if (opts.clock) await page.clock.setFixedTime(opts.clock)
-  const q = new URLSearchParams({ scenario: opts.scenario, theme: opts.theme, w: phone ? 'phone' : 'desktop' })
+  const q = new URLSearchParams({ scenario: opts.scenario, theme: opts.theme, w })
   if (opts.open) q.set('open', opts.open)
   if (opts.keys) q.set('keys', opts.keys)
   await page.goto(`${origin}/?${q}`)
@@ -150,4 +186,29 @@ export async function openHarness(browser, origin, opts) {
     throw new Error(`harness did not settle for ${q}: ${errors.join(' | ') || (e instanceof Error ? e.message : e)}`)
   }
   return { page, errors, close: () => context.close() }
+}
+
+/** Screenshots the whole plugin pane: grows the viewport until the page's own scroller no longer scrolls. */
+export async function shootPane(page, path) {
+  await growToContent(page)
+  return page.locator('.pane').screenshot({ path, animations: 'disabled' })
+}
+
+/** Grows the viewport until the page's own scroller no longer scrolls, so every section is fully on screen. */
+export async function growToContent(page) {
+  const contentHeight = await page.evaluate(() => {
+    const pane = document.querySelector('.pane')
+    let max = pane.clientHeight
+    for (const el of pane.querySelectorAll('*')) {
+      const oy = getComputedStyle(el).overflowY
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) {
+        max = Math.max(max, el.scrollHeight + (pane.clientHeight - el.clientHeight))
+      }
+    }
+    return max
+  })
+  const bar = await page.evaluate(() => document.querySelector('.bar').getBoundingClientRect().height)
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: size.width, height: Math.ceil(contentHeight + bar + 2) })
+  await page.waitForTimeout(150)
 }

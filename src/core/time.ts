@@ -56,6 +56,14 @@ export function formatClock(epochSec: number, now: number, tz?: string): string 
   return `${d.month ?? ''} ${d.day ?? ''} ${time}`
 }
 
+/** The phone job fields' clock (LAST / NEXT): formatClock with a day prefix on every tier, so all times share one
+ * "<day> <time>" shape: "Today 7:01 AM", "Fri 7:00 AM", "Dec 23 5:57 AM". The weekday and date tiers are exactly
+ * formatClock's; only the same-day tier gains "Today" (from the bundle). */
+export function formatDayClock(epochSec: number, now: number, tz?: string, t: Translate = enT): string {
+  const clock = formatClock(epochSec, now, tz)
+  return localDay(epochSec, tz) === localDay(now, tz) ? `${t('time.today')} ${clock}` : clock
+}
+
 /** "12m", "4h", "5d" (see header for the rounding). */
 export function formatDuration(seconds: number, t: Translate = enT): string {
   const s = Number.isFinite(seconds) ? Math.max(0, seconds) : 0

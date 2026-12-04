@@ -12,6 +12,8 @@ export interface PageOptions {
   summary?: (s: { kanban: { cards: Record<string, unknown>[] } }) => void
   /** Answers card writes (default: `{ ok: true, card: { id, status: 'ready' } }`). */
   write?: CardWrite
+  /** Render at phone width (the host viewport reports narrow). */
+  narrow?: boolean
 }
 
 export function click(n: HostNode | undefined): void {
@@ -21,6 +23,7 @@ export function click(n: HostNode | undefined): void {
 
 export async function mountPage(opts: PageOptions = {}) {
   const run = await runPlugin({
+    narrow: opts.narrow === true,
     requestProfile: async (_r, method) =>
       method === 'inbox.list' ? { items: [] } : method === 'session.active_list' ? { sessions: [] } : {},
     rest: async (path, o) => {
