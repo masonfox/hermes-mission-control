@@ -356,8 +356,9 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
   if (ctl.narrow) {
     // Phone card (design D2): a header with the tag and bot on the left and the wait on the right (the one strong
     // element; amber when stale), the full-width title with no inline id and no split hyphenated words, a meta row
-    // starting with the card id, then the full-width action row.
-    const id = vm.title.id
+    // starting with the card id, then the full-width action row. Expanded, the id returns inline after the title and
+    // leaves the meta row.
+    const id = props.expanded ? null : vm.title.id
     return (
       <div style={s.phoneCard}>
         <div style={s.phoneCardHead}>
@@ -368,7 +369,13 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
           <span style={vm.stale ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
         </div>
         <div style={s.phoneTitle}>
-          <CardTitle id={id} idPlacement="none" keepHyphens title={vm.title.title} weight={600} />
+          <CardTitle
+            id={vm.title.id}
+            idPlacement={props.expanded ? 'inline' : 'none'}
+            keepHyphens
+            title={vm.title.title}
+            weight={600}
+          />
         </div>
         {id === null && meta.rest === null ? null : (
           <div style={s.metaLine}>

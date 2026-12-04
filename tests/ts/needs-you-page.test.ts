@@ -373,6 +373,31 @@ test('phone: the id moves from the title to the start of the meta row; hyphenate
   assert.equal((tag?.props.style as { flexShrink?: number } | undefined)?.flexShrink, 0)
 })
 
+test('phone: expanded, the id returns inline in the title and leaves the meta row (no empty row, no stray middot)', async () => {
+  const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
+  p.expand('t_9f2c1a77')
+  const head = p.within(p.head('t_9f2c1a77') as HostNode)
+  assert.ok(
+    head.some(n => n.type === 'span' && p.text(n) === '(t_9f2c1a77)'),
+    'no inline id in the title'
+  )
+  assert.equal(
+    head.some(n => n.type === 'div' && p.text(n).startsWith('t_9f2c1a77')),
+    false
+  )
+  const meta = head.find(n => n.type === 'div' && p.text(n).startsWith('Rec:'))
+  assert.ok(meta, 'no meta row')
+  assert.equal(p.text(meta), 'Rec: Arm it.')
+  // Collapsed again: the id moves back to the start of the meta row.
+  p.expand('t_9f2c1a77')
+  const again = p.within(p.head('t_9f2c1a77') as HostNode)
+  assert.equal(
+    again.some(n => p.text(n) === '(t_9f2c1a77)'),
+    false
+  )
+  assert.ok(again.some(n => n.type === 'div' && p.text(n) === 't_9f2c1a77 · Rec: Arm it.'))
+})
+
 test('phone: each collapsed row puts its actions in a data-mc-phone-actions row; ⋯ is last on blocked cards', async () => {
   const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
   const rows = p.within(p.row('t_9f2c1a77'))
