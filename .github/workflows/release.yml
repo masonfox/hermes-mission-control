@@ -1,0 +1,86 @@
+name: release
+
+# Tags and releases every push to main using the version in plugin.yaml.
+#
+# - Tag format: vX.Y.Z (plain semver, read from plugin.yaml).
+# - Tag already on this commit  -> re-run: nothing to tag; create the release only if it is missing.
+# - Tag already on another commit -> the push did not bump the version: fail, never move the tag.
+# - Loop safety: this workflow only triggers on branch pushes to main, never on tags, and tag/release
+#   creation uses GITHUB_TOKEN (whose events do not start new workflow runs).
+
+on:
+  push:
+    branches: [main]
+
+# Least privilege: nothing by default; the single job below gets contents: write.
+permissions: {}
+
+# Serialize releases so two quick merges cannot race on tag creation. Never cancel a run midway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: tag and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Read and cross-check the version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?[[:space:]]*$/\1/p' plugin.yaml | head -n1)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=plugin.yaml::Could not read a plain X.Y.Z version from plugin.yaml (got '${version}')."
+            exit 1
+          fi
+          pkg=$(jq -r .version package.json)
+          manifest=$(jq -r .version dashboard/manifest.json)
+          if [[ "$pkg" != "$version" || "$manifest" != "$version" ]]; then
+            echo "::error::Version mismatch: plugin.yaml=${version}, package.json=${pkg}, dashboard/manifest.json=${manifest}. Bump all three together."
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Tag (fail if the version was not bumped)
+        id: tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            tag_sha=$(git rev-parse "refs/tags/${TAG}^{commit}")
+            if [[ "$tag_sha" == "$GITHUB_SHA" ]]; then
+              echo "::notice::${TAG} already points at ${GITHUB_SHA}; re-run, not creating the tag again."
+              echo "created=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error file=plugin.yaml::Version was not bumped: ${TAG} already exists on ${tag_sha}, but this push is ${GITHUB_SHA}. Bump the version in plugin.yaml, package.json and dashboard/manifest.json. The existing tag was left untouched."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" -m "Release ${TAG}" "$GITHUB_SHA"
+          git push origin "refs/tags/${TAG}"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+      - name: GitHub Release (skipped if one already exists)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "::notice::Release ${TAG} already exists; nothing to do."
+            exit 0
+          fi
+          gh release create "${TAG}" --verify-tag --title "${TAG}" --generate-notes
