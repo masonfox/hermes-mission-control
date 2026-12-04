@@ -22,7 +22,7 @@ Run the harness with `npm run harness` (`npm run build` first) and open http://1
 | `?w=desktop\|phone\|mobile` | Pane width: `desktop` 1100 px; `phone` 400 px (narrow, the width of design frame 5); `mobile` 390 px (narrow, an iPhone). |
 | `?theme=dark\|light\|skin` | Theme variables. |
 | `?open=<card id>`, `?keys=j,j,Enter` | Expand an item; replay key presses after load. |
-| `MC_PLUGIN_BUNDLE=<path> npm run harness` | Serve that file at `/desktop/plugin.js` instead of the working bundle, e.g. a pre-change bundle written with `git show efbbdb0:desktop/plugin.js > /tmp/base.js`. |
+| `MC_PLUGIN_BUNDLE=<path> npm run harness` | Serve that file at `/desktop/plugin.js` instead of the working bundle, e.g. a pre-change bundle extracted into a fresh private directory: `d=$(mktemp -d) && git show efbbdb0:desktop/plugin.js > "$d/plugin.js" && MC_PLUGIN_BUNDLE="$d/plugin.js" npm run harness`. |
 
 ## Phone layout (improve-mobile-layout)
 
