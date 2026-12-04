@@ -8,7 +8,7 @@ import type { InboxItem, WaitingSession } from './gateway-types.ts'
 import type { SourceGap } from './headline.ts'
 import { headline, sinceLastVisit, sinceLine, sourceName } from './headline.ts'
 import { formatClock, waitText } from './time.ts'
-import type { CardName, LinePart } from './totals.ts'
+import type { CardName, LinePart, TotalsPart } from './totals.ts'
 import {
   botStatusParts,
   cardName,
@@ -16,7 +16,7 @@ import {
   cronLine,
   orderBots,
   quietNoteLine,
-  totalsLine,
+  totalsParts,
   unavailableLine,
   waitingByBot
 } from './totals.ts'
@@ -142,6 +142,10 @@ export interface PageModel {
   needsYouEmpty: boolean
   needsYouGaps: string[]
   totals: string | null
+  /** The same figures as `totals`, one per phone chip (null exactly when `totals` is). */
+  totalsParts: TotalsPart[] | null
+  /** "Counts may be incomplete." when `totals` carries it (shown under the phone chips); else null. */
+  totalsNote: string | null
   inFlightGap: string | null
   bots: BotRowVM[]
   reports: ReportVM[]
@@ -377,6 +381,11 @@ export function buildPage(input: PageInput): PageModel {
       )
     )
 
+  const figures = kanbanOk
+    ? totalsParts({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t)
+    : null
+  const totalsNote = kanbanOk && (gaps.length > 0 || input.state === null) ? t('gaps.notComplete') : null
+
   const reportOk = (r: ReportVM) => botOk(r.bot) && matchesQuery([r.title, r.preview, r.item.session_id], query)
   const reports = classified.reports.map(r => reportVM(r, false, now, tz, t)).filter(reportOk)
   const archived = classified.archivedReports.map(r => reportVM(r, true, now, tz, t)).filter(reportOk)
@@ -390,12 +399,10 @@ export function buildPage(input: PageInput): PageModel {
     needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],
     // Board-scoped counts; when any other source (a profile's job state or gateway, the saved state) is missing
     // or the saved state is still pending they are labeled as not complete, never presented as the whole picture.
-    totals: kanbanOk
-      ? [
-          totalsLine({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t),
-          ...(gaps.length > 0 || input.state === null ? [t('gaps.notComplete')] : [])
-        ].join(' · ')
-      : null,
+    totals:
+      figures === null ? null : [...figures.map(p => p.text), ...(totalsNote === null ? [] : [totalsNote])].join(' · '),
+    totalsParts: figures,
+    totalsNote,
     inFlightGap: boardGap,
     bots,
     reports,

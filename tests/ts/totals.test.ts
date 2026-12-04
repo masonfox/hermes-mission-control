@@ -12,6 +12,7 @@ import {
   orderBots,
   quietNoteLine,
   totalsLine,
+  totalsParts,
   unavailableLine,
   waitingByBot
 } from '../../src/core/totals.ts'
@@ -51,6 +52,39 @@ test('consistency: waiting on you equals the card items in Needs you (fixture, s
   const line = totalsLine({ totals: s.kanban.totals, needsYou: out.needsYou, snoozed: out.snoozed })
   assert.equal(line, '4 waiting on you · 6 waiting on cards/time · 4 todo · 2 scheduled · 101 done · 1 snoozed')
   assert.equal(Number(/^(\d+) waiting on you/.exec(line)?.[1]), cardItemCount(out.needsYou))
+})
+
+test('totalsParts: the texts joined with " · " are exactly totalsLine, and only "waiting on you" is accent', () => {
+  const s = guardSummary(readJson('tests/ts/fixtures/summary.sample.json')).value
+  assert.ok(s)
+  const state = guardStateResponse(readJson('tests/ts/fixtures/state.sample.json')).value.state
+  const out = classify({ now: NOW, cards: s.kanban.cards, cron: s.cron, waiting: [], reports: [], state })
+  const inputs = [
+    { totals: counts({ waiting_cards_time: 6, todo: 4, scheduled: 2, done: 101 }), needsYou: [], snoozed: [] },
+    { totals: counts({ waiting_cards_time: 6, scheduled: 2 }), needsYou: [], snoozed: [] },
+    { totals: counts({}), needsYou: [], snoozed: [] },
+    { totals: s.kanban.totals, needsYou: out.needsYou, snoozed: out.snoozed }
+  ]
+  for (const input of inputs) {
+    const parts = totalsParts(input)
+    assert.equal(parts.map(p => p.text).join(' · '), totalsLine(input))
+    assert.deepEqual(
+      parts.filter(p => p.accent).map(p => p.key),
+      ['waitingOnYou']
+    )
+    assert.match(parts[0]?.text ?? '', /^\d+ waiting on you$/)
+  }
+  assert.deepEqual(
+    totalsParts(inputs[3] as (typeof inputs)[number]).map(p => [p.key, p.text]),
+    [
+      ['waitingOnYou', '4 waiting on you'],
+      ['waitingCardsTime', '6 waiting on cards/time'],
+      ['todo', '4 todo'],
+      ['scheduled', '2 scheduled'],
+      ['done', '101 done'],
+      ['snoozed', '1 snoozed']
+    ]
+  )
 })
 
 test('approvals, clarify and failed items are not counted as waiting on you in the totals', () => {

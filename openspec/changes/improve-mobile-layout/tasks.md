@@ -23,7 +23,7 @@
 
 ## 2. View-model additions (additive; desktop strings unchanged)
 
-- [ ] 2.1 Add `totalsParts()` to `src/core/totals.ts` and rebuild `totalsLine` on it. Add `totalsParts` to `PageModel`. Extend `tests/ts/totals.test.ts` so that `totalsParts` text joined with " · " equals `totalsLine` for the existing cases, and so that the "waiting on you" part is flagged as accent. Verify with `npm test`.
+- [x] 2.1 Add `totalsParts()` to `src/core/totals.ts` and rebuild `totalsLine` on it. Add `totalsParts` to `PageModel`. Extend `tests/ts/totals.test.ts` so that `totalsParts` text joined with " · " equals `totalsLine` for the existing cases, and so that the "waiting on you" part is flagged as accent. Verify with `npm test`.
 - [ ] 2.2 Add the `{ labeled: true }` option to `botStatusParts`, which uses the new `inFlight.scheduledCards` string ("<n> scheduled cards"). Add `phoneParts` to `BotRowVM`. Add tests pinning `parts` (unchanged) and `phoneParts` for a scheduled-only bot. Verify with `npm test`.
 - [ ] 2.3 Add `formatDayClock` to `src/core/time.ts`, which adds the "Today" prefix on the same-day tier only (i18n `time.today`). Extend `tests/ts/time.test.ts` with three cases: same day "Today 7:01 AM", weekday "Fri 7:00 AM" and far date "Dec 23 5:57 AM". Verify with `npm test`.
 - [ ] 2.4 Extend `JobVM` with `status { text, tone }`, `last` and `next` (design D7; new i18n strings `inFlight.never` and `inFlight.pausedNext`), keeping `line` unchanged. `status.tone` drives both the pill tint and its leading dot color (D6). Add tests in `tests/ts/view-model.test.ts` covering:
