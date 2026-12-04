@@ -325,6 +325,19 @@ export const s = {
     color: color.tertiary
   } as CSSProperties,
   phoneCardWho: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } as CSSProperties,
+  /** The phone header's type tag: the desktop tag box, never shrunk by a long bot name. */
+  phoneTag: {
+    fontSize: 11,
+    fontWeight: 600,
+    color: color.secondary,
+    border: `1px solid ${color.stroke}`,
+    borderRadius: 4,
+    padding: '0 5px',
+    lineHeight: '16px',
+    flexShrink: 0
+  } as CSSProperties,
+  /** The phone header's bot name: may shrink and break anywhere, so a long unbroken name never pushes the wait out. */
+  phoneBot: { minWidth: 0, overflowWrap: 'anywhere' } as CSSProperties,
   /** The wait: the one strong element of the header (stale overrides the color with amber). */
   phoneWait: { flex: '0 0 auto', fontWeight: 600, color: color.secondary, whiteSpace: 'nowrap' } as CSSProperties,
   phoneTitle: { fontSize: 15, lineHeight: 1.35 } as CSSProperties,

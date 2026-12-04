@@ -366,6 +366,11 @@ test('phone: the id moves from the title to the start of the meta row; hyphenate
   // The header carries tag, bot and wait; the wait is the strong element.
   const wait = row.find(n => n.type === 'span' && p.text(n).startsWith('waiting '))
   assert.equal((wait?.props.style as { fontWeight?: number } | undefined)?.fontWeight, 600)
+  // A long unbroken bot name shrinks and breaks instead of pushing the wait out; the tag keeps its width.
+  const bot = row.find(n => n.type === 'span' && p.text(n) === 'ops')
+  assert.deepEqual(bot?.props.style as object, { minWidth: 0, overflowWrap: 'anywhere' })
+  const tag = row.find(n => n.type === 'span' && p.text(n) === 'Decision')
+  assert.equal((tag?.props.style as { flexShrink?: number } | undefined)?.flexShrink, 0)
 })
 
 test('phone: each collapsed row puts its actions in a data-mc-phone-actions row; ⋯ is last on blocked cards', async () => {

@@ -362,8 +362,8 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
       <div style={s.phoneCard}>
         <div style={s.phoneCardHead}>
           <span style={s.phoneCardWho}>
-            {tag}
-            <span>{meta.bot}</span>
+            <span style={s.phoneTag}>{vm.tag}</span>
+            <span style={s.phoneBot}>{meta.bot}</span>
           </span>
           <span style={vm.stale ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
         </div>
