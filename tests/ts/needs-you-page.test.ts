@@ -420,8 +420,22 @@ test('phone: each collapsed row puts its actions in a data-mc-phone-actions row;
       id
     )
   }
+  // A click anywhere in the action row stops there, so it never reaches the row head and toggles the row.
+  let stopped = 0
+  ;(strip.props.onClick as (e: unknown) => void)({ stopPropagation: () => stopped++ })
+  assert.equal(stopped, 1)
   click(buttons[0])
   assert.equal(expanded(p, 't_9f2c1a77'), false)
+  // The main action is held 10 s (shown as pending), then sends the recommended answer.
+  assert.ok(p.nodes().some(n => p.text(n) === 'Arm it · ops will resume'))
+  assert.equal(p.cardWrites().length, 0)
+  await p.run.advance(10_000)
+  const w = p.cardWrites()
+  assert.deepEqual(
+    w.map(c => c.name),
+    ['POST /cards/t_9f2c1a77/answer']
+  )
+  assert.equal((w[0]?.params as { decision?: string } | undefined)?.decision, 'arm')
   // Expanded, the row keeps only ⋯, right-aligned after an empty first column.
   p.expand('t_9f2c1a77')
   const open = p.within(p.row('t_9f2c1a77')).find(n => n.props['data-mc-phone-actions'] !== undefined)
