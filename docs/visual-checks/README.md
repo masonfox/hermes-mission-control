@@ -38,7 +38,8 @@ Run the harness with `npm run harness` (`npm run build` first) and open http://1
 |---|---|---|
 | `frame-1-side-by-side.png` | `frame1`, desktop, dark, `open=t_3b3fb006` | Frame 1: dense collapsed rows (tag column, bold title with dim id, meta line with `Rec:`, right-aligned main action and the ⋯ menu on blocked cards), one expanded two-column item with the "librarian recommends" panel, section headers with icons, aligned In flight and Reports columns |
 | `frame-3-side-by-side.png` | `frame3`, desktop, dark | Frame 3: healthy, "Nothing needs you", calm empty state |
-| `frame-5-side-by-side.png` | `frame1`, phone width, dark, expanded | Frame 5: phone stacking (tag, bot and wait on line 1; title; meta; actions left-aligned), recommends panel first |
+| `frame-5-side-by-side.png` | `frame1`, phone width, dark, expanded | Frame 5 at 400 px, now rendered with the improve-mobile-layout phone card (header with the wait on the right; title without the inline id; meta row starting with the id; full-width 44 px action row with ⋯ at the right edge), totals chips and labeled bot rows; recommends panel first |
+| `mobile/{needs-you,in-flight}-{before,after}.png` | `mobile`, `w=mobile` (390 px), dark, ops expanded | improve-mobile-layout before (efbbdb0) and after: the phone Needs-you card and the In-flight chips, bot rows and two-line job cards |
 | `live-fallback-{dark,light,skin}.png` | `live-fallback`, desktop, `open=t_4853e306` | The live t_4853ea09 lettered ask (event 3061): options listed with letters and full text, short-label buttons, the rationale clamped with More, WHY clamped to 2 lines with `preview_finalize` and `invalid_format` as code chips, the reply box with Send & resume / Send note disabled with the helper; plus the null-reason card t_4853ea09 collapsed with Reply |
 | `before-reply-dark.png` | `live-fallback`, the pre-fix bundle | The faint reply box this change fixes (Hermes input chrome: about 1.05:1 boundary) |
 
@@ -71,9 +72,11 @@ The rules live in `src/ui/page-style.tsx`. They use theme variables only: `--ui-
 - In flight shows one row per bot, not the single combined line with "Expand ▾". The per-bot rollup ("Collapsed by default when healthy") is unchanged from add-mission-control-page.
 - The empty state says "Nothing needs you" (the spec wording) instead of "All clear."
 
-**Frame 5**
+**Frame 5** (superseded by improve-mobile-layout for the phone row layout)
 
-- The ⋯ menu sits beside the main action rather than in the top-right corner, because the actions row is the one place both fit at 400 px.
+- The collapsed phone row follows improve-mobile-layout design D2, not the frame: the wait sits right-aligned in the header (bold; amber when stale), the id moves from the title to the start of the meta row, and the actions fill a full-width row of 44 px controls with ⋯ in a 44 px column at the right edge (the frame shows left-aligned small buttons and the id inline).
+- An expanded phone row keeps only ⋯, right-aligned on its own line above the recommends panel.
+- In flight on phone shows the totals as a two-column chip grid and labels the kanban figure "<n> scheduled cards"; the frame shows one totals line and "2 scheduled".
 - The design shows the expanded question before the recommendation. The built page puts the recommends panel first on phone, as the design brief's phone rule requires.
 
 ## What the Hermes component kit cannot do, and the substitute used

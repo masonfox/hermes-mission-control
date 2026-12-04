@@ -67,7 +67,7 @@
 
 ## 6. Verification (integration)
 
-- [ ] 6.1 Run `npm run visual`. Verify:
+- [x] 6.1 Run `npm run visual`. Verify:
   - it exits 0;
   - it writes `docs/visual-checks/mobile/needs-you-after.png` and `in-flight-after.png`;
   - the desktop diff reports 0 differing pixels for all five desktop shots;
