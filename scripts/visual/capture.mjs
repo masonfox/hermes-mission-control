@@ -90,8 +90,51 @@ async function measureTapTargets(page) {
   return failures
 }
 
+/**
+ * Checks the In-flight totals chips at 390 px (in-flight "Phone totals"): the mobile fixture's five chips form two
+ * columns over three rows, and each chip's text stays on one line (white-space nowrap, no overflow, one line box,
+ * the height of one line). Returns the failures.
+ */
+async function measureChips(page) {
+  const chips = await page.locator('[data-mc-chips] > span').evaluateAll(els =>
+    els.map(el => {
+      const r = el.getBoundingClientRect()
+      const cs = getComputedStyle(el)
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const px = v => Number.parseFloat(v) || 0
+      const oneLine =
+        px(cs.lineHeight) + px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth)
+      return {
+        text: el.textContent,
+        left: Math.round(r.left),
+        top: Math.round(r.top),
+        height: r.height,
+        oneLine,
+        nowrap: cs.whiteSpace === 'nowrap',
+        overflow: el.scrollWidth > el.clientWidth,
+        lines: new Set([...range.getClientRects()].map(q => Math.round(q.top))).size
+      }
+    })
+  )
+  const failures = []
+  if (chips.length !== 5) failures.push(`expected 5 chips, found ${chips.length}`)
+  const cols = new Set(chips.map(c => c.left)).size
+  const rows = new Set(chips.map(c => c.top)).size
+  console.log(`capture: totals chips: ${chips.length} chips in ${cols} columns x ${rows} rows`)
+  if (cols !== 2 || rows !== 3) failures.push(`chips form ${cols} columns x ${rows} rows, expected 2 x 3`)
+  for (const c of chips) {
+    if (!c.nowrap || c.overflow || c.lines !== 1 || c.height > c.oneLine + 0.5)
+      failures.push(
+        `chip "${c.text}" is not one line (nowrap ${c.nowrap}, overflow ${c.overflow}, ${c.lines} line boxes, height ${c.height} of ${c.oneLine} px)`
+      )
+  }
+  return failures
+}
+
 /** The 390 px Needs-you and In-flight sections of the mobile scenario, ops expanded in In flight. Returns the
- * console errors seen, plus (for the working bundle, `suffix` "after") any tap target under 44 x 44 px. */
+ * console errors seen, plus (for the working bundle, `suffix` "after") any tap target under 44 x 44 px and any
+ * totals-chip layout failure (not two columns over three rows, or a chip that wraps). */
 async function captureMobile(browser, origin, suffix) {
   const { page, errors, close } = await openHarness(browser, origin, {
     scenario: 'mobile',
@@ -102,6 +145,7 @@ async function captureMobile(browser, origin, suffix) {
   try {
     if (suffix === 'after') {
       for (const f of await measureTapTargets(page)) errors.push(`tap target under ${MIN_TAP} x ${MIN_TAP} px: ${f}`)
+      for (const f of await measureChips(page)) errors.push(`totals chips: ${f}`)
     }
     const sections = page.locator('.pane section')
     await sections.nth(1).locator('[data-mc-row] > [role="button"]').filter({ hasText: /^ops/ }).click()
