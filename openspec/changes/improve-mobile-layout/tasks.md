@@ -50,14 +50,14 @@
 ## 4. In-flight phone layout
 
 - [x] 4.1 Render the totals as the two-column chip grid when narrow, in `src/ui/page.tsx`, with "waiting on you" in the accent color. Verify in the harness at 390 px that five chips sit in three rows and that no figure is orphaned.
-- [ ] 4.2 In the narrow bot row (`src/ui/in-flight.tsx`):
+- [x] 4.2 In the narrow bot row (`src/ui/in-flight.tsx`):
   - use `phoneParts`;
   - show no cron line in the head;
   - use an 8 px status dot;
   - pass a strong chevron tone through `Row` (`src/ui/parts.tsx`, optional prop, default unchanged).
 
   Verify in the harness that the head reads "2 scheduled cards" and the chevron uses the secondary color.
-- [ ] 4.3 In the narrow bot expansion, use a single "Scheduled jobs · <n>" heading, or the existing gap text when there are no jobs or the state is unreadable, followed by D7 job cards: name plus a tinted status pill that begins with a 6 px dot in the pill's state color (green / red / neutral), then the LAST and NEXT fields. Keep the bot dot tone mapping unchanged. Verify in the harness that the never-run and paused jobs have the same structure as ok jobs, that the failing job's pill and dot are red, that ok pills have green dots, and that neutral pills have neutral dots.
+- [x] 4.3 In the narrow bot expansion, use a single "Scheduled jobs · <n>" heading, or the existing gap text when there are no jobs or the state is unreadable, followed by D7 job cards: name plus a tinted status pill that begins with a 6 px dot in the pill's state color (green / red / neutral), then the LAST and NEXT fields. Keep the bot dot tone mapping unchanged. Verify in the harness that the never-run and paused jobs have the same structure as ok jobs, that the failing job's pill and dot are red, that ok pills have green dots, and that neutral pills have neutral dots.
 - [ ] 4.4 Add page tests for the narrow In-flight markup: the chip count matches `totalsParts`; the jobs heading includes the count; every job renders both LAST and NEXT labels; and the `narrow: false` output is unchanged. Verify with `npm test`.
 
 ## 5. Build and docs

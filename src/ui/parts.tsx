@@ -57,7 +57,8 @@ export function CardTitle(props: {
  * A focusable row: head (always shown) and body (shown when expanded). Treatments come from rowTreatment(). There is
  * no leading chevron: the expand chevron sits at the right edge (always for In flight / Reports rows, only while
  * expanded for Needs-you rows, whose right edge holds the main action). `trail` holds right-aligned controls; their
- * clicks never toggle the row.
+ * clicks never toggle the row. `chevronTone="strong"` (phone In-flight rows): a larger chevron in the secondary
+ * color; the default is unchanged.
  */
 export function Row(props: {
   id: string
@@ -65,6 +66,7 @@ export function Row(props: {
   children?: ReactNode
   trail?: ReactNode
   chevron?: 'always' | 'expanded'
+  chevronTone?: 'default' | 'strong'
 }) {
   const ctl = usePage()
   const expanded = ctl.isExpanded(props.id)
@@ -96,7 +98,13 @@ export function Row(props: {
             {props.trail}
           </div>
         )}
-        {showChevron ? <Codicon name="chevron-right" size={12} style={s.chevron(tr.chevron)} /> : null}
+        {showChevron ? (
+          props.chevronTone === 'strong' ? (
+            <Codicon name="chevron-right" size={14} style={{ ...s.chevron(tr.chevron), color: color.secondary }} />
+          ) : (
+            <Codicon name="chevron-right" size={12} style={s.chevron(tr.chevron)} />
+          )
+        ) : null}
       </div>
       {expanded ? props.children : null}
     </div>

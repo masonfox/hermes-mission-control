@@ -2,6 +2,14 @@
 // accent means "waiting on you", red means failure.
 import type { CSSProperties } from 'react'
 
+/** A phone job's state (JobStatusVM tone): the pill tint and its leading dot. */
+type JobTone = 'ok' | 'bad' | 'neutral'
+const TONE_COLOR: Record<JobTone, string> = {
+  ok: 'var(--ui-green)',
+  bad: 'var(--ui-red)',
+  neutral: 'var(--ui-text-quaternary)'
+}
+
 export const color = {
   primary: 'var(--ui-text-primary)',
   secondary: 'var(--ui-text-secondary)',
@@ -342,6 +350,49 @@ export const s = {
     textOverflow: 'ellipsis',
     minWidth: 0
   } as CSSProperties,
+  /** The bot status dot on phone: 8 px, centered on the first text line (tone unchanged, design D6). */
+  phoneBotDot: { alignSelf: 'start', marginTop: 5, width: 8, height: 8 } as CSSProperties,
+  /** A phone job card (design D7): name and pill on line 1, LAST and NEXT on line 2; cards separated by a line. */
+  jobCard: {
+    display: 'grid',
+    gap: 4,
+    padding: '8px 0',
+    borderTop: `1px solid ${color.stroke}`
+  } as CSSProperties,
+  jobCardHead: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    alignItems: 'center',
+    columnGap: 8
+  } as CSSProperties,
+  jobName: { fontSize: 13, fontWeight: 600, color: color.primary, overflowWrap: 'anywhere' } as CSSProperties,
+  /** The status pill: tinted by state (ok green, failed red, paused / not run yet neutral with a stroke border). */
+  jobPill: (tone: JobTone): CSSProperties => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    fontSize: 11,
+    fontWeight: 600,
+    lineHeight: '16px',
+    padding: '1px 7px',
+    borderRadius: 999,
+    whiteSpace: 'nowrap',
+    color: color.secondary,
+    border: `1px solid ${tone === 'neutral' ? color.strokeStrong : `color-mix(in srgb, ${TONE_COLOR[tone]} 55%, transparent)`}`,
+    background: tone === 'neutral' ? 'transparent' : `color-mix(in srgb, ${TONE_COLOR[tone]} 16%, transparent)`
+  }),
+  /** The 6 px dot leading each pill, in the pill's state color (design D6, joint-review amendment A1). */
+  jobPillDot: (tone: JobTone): CSSProperties => ({
+    display: 'inline-block',
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    flex: '0 0 auto',
+    background: TONE_COLOR[tone]
+  }),
+  jobFields: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', columnGap: 8 } as CSSProperties,
+  jobField: { display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 } as CSSProperties,
+  jobValue: { fontSize: 13, color: color.secondary, whiteSpace: 'nowrap' } as CSSProperties,
   /** The phone action row; gridTemplateColumns is set per row (main actions 1fr each, ⋯ 44px). */
   phoneActions: { display: 'grid', gap: 6, alignItems: 'stretch', marginTop: 6 } as CSSProperties
 }

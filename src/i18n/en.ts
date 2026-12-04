@@ -180,6 +180,7 @@ export const en = {
     nextRun: (time: string) => `next run ${time}`,
     noActiveCards: 'No cards running or ready',
     jobsHeading: 'Scheduled jobs',
+    jobsHeadingCount: (n: number) => `Scheduled jobs · ${n}`,
     lastLabel: 'Last',
     nextLabel: 'Next',
     never: 'Never',
