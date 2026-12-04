@@ -41,7 +41,7 @@
 - [x] 3.1 Add the `CardTitle` options `idPlacement` and `keepHyphens` in `src/ui/parts.tsx` (design D4). The defaults reproduce the current output exactly. Verify with a test in `tests/ts/needs-you-page.test.ts` (or a new `parts.test.ts`) asserting that hyphenated tokens of 24 characters or fewer are wrapped in nowrap spans and that the default render is unchanged.
 - [x] 3.2 Rewrite the narrow branch of `ItemHead` in `src/ui/needs-you.tsx` to the D2 card: a header with the tag and bot on the left and the wait (strong, right) on the right; the title with `idPlacement="none"` and `keepHyphens`; and a meta row starting with the id. Add the new narrow-only style entries to `src/ui/styles.ts`, leaving existing entries untouched. Verify in the harness at `?scenario=mobile&w=mobile` that the header, title and meta order match D2 and that stale waits are amber.
 - [x] 3.3 Replace the narrow `ActionStrip` with the full-width grid action row carrying `data-mc-phone-actions`, and add the 44 px scoped rule to `PAGE_CSS` in `src/ui/page-style.tsx` (design D3). Verify in the harness that the main action spans the row, that Allow/Deny split it equally, and that ⋯ sits at the right edge.
-- [ ] 3.4 Add a page test (`tests/ts/needs-you-page.test.ts`) asserting that, with `narrow: true`:
+- [x] 3.4 Add a page test (`tests/ts/needs-you-page.test.ts`) asserting that, with `narrow: true`:
   - the id renders in the meta row rather than in the title;
   - the action container carries `data-mc-phone-actions`.
 

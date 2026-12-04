@@ -321,3 +321,94 @@ test('desktop titles render exactly as before: plain title text then the inline 
   assert.ok(title, 'no title span with an inline id')
   assert.equal(p.text(title), 'Merge duplicate Kierkegaard editions (t_3b3fb006)')
 })
+
+// ── Phone card (improve-mobile-layout tasks 3.2-3.4) ──
+
+const DEAD_MAN = "Arm the dead-man's switch for the nightly re-index of the ingest queue"
+
+function withDeadMansSwitch(s: { kanban: { cards: Record<string, unknown>[] } }) {
+  s.kanban.cards.push({
+    id: 't_9f2c1a77',
+    title: DEAD_MAN,
+    assignee: 'ops',
+    status: 'blocked',
+    block_kind: 'needs_input',
+    event_id: 6101,
+    since: (s as unknown as { generated_at: number }).generated_at - 4 * 3600,
+    reason: 'ASK: Arm the switch tonight?\nOPTIONS: arm=Arm it | wait=Wait a night\nRECOMMEND: arm',
+    review_summary_full: null,
+    session_id: null,
+    open_parents: 0
+  })
+}
+
+test('phone: the id moves from the title to the start of the meta row; hyphenated words are kept whole', async () => {
+  const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
+  const row = p.within(p.row('t_9f2c1a77'))
+  // The title holds only the title: no "(t_9f2c1a77)" anywhere in the row.
+  assert.equal(
+    row.some(n => p.text(n) === '(t_9f2c1a77)'),
+    false
+  )
+  const title = row.find(n => n.type === 'span' && p.text(n) === DEAD_MAN)
+  assert.ok(title, 'no title span holding only the title')
+  assert.deepEqual(
+    p
+      .within(title)
+      .filter(n => n.props['data-mc-nowrap'] !== undefined)
+      .map(n => p.text(n)),
+    ["dead-man's", 're-index']
+  )
+  // The meta row begins with the bare id, then the recommendation.
+  const meta = row.find(n => n.type === 'div' && p.text(n).startsWith('t_9f2c1a77'))
+  assert.ok(meta, 'no meta row starting with the id')
+  assert.equal(p.text(meta), 't_9f2c1a77 · Rec: Arm it.')
+  // The header carries tag, bot and wait; the wait is the strong element.
+  const wait = row.find(n => n.type === 'span' && p.text(n).startsWith('waiting '))
+  assert.equal((wait?.props.style as { fontWeight?: number } | undefined)?.fontWeight, 600)
+})
+
+test('phone: each collapsed row puts its actions in a data-mc-phone-actions row; ⋯ is last on blocked cards', async () => {
+  const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
+  const rows = p.within(p.row('t_9f2c1a77'))
+  const strip = rows.find(n => n.props['data-mc-phone-actions'] !== undefined)
+  assert.ok(strip, 'no phone action row')
+  const buttons = p.within(strip).filter(n => n.type === 'Button')
+  assert.deepEqual(
+    buttons.map(b => p.text(b) || String(b.props['aria-label'])),
+    ['Arm it', 'More actions']
+  )
+  assert.equal((strip.props.style as { gridTemplateColumns?: string }).gridTemplateColumns, 'minmax(0, 1fr) 44px')
+  // Every collapsed Needs-you row has one; the main action still sends without expanding the row.
+  for (const id of ['t_3b3fb006', 't_7a9e0b11']) {
+    assert.ok(
+      p.within(p.row(id)).some(n => n.props['data-mc-phone-actions'] !== undefined),
+      id
+    )
+  }
+  click(buttons[0])
+  assert.equal(expanded(p, 't_9f2c1a77'), false)
+  // Expanded, the row keeps only ⋯, right-aligned after an empty first column.
+  p.expand('t_9f2c1a77')
+  const open = p.within(p.row('t_9f2c1a77')).find(n => n.props['data-mc-phone-actions'] !== undefined)
+  assert.ok(open)
+  assert.deepEqual(
+    p
+      .within(open)
+      .filter(n => n.type === 'Button')
+      .map(b => b.props['aria-label']),
+    ['More actions']
+  )
+})
+
+test('phone: the scoped style gives phone action buttons a 44 x 44 px minimum; desktop has no phone action rows', async () => {
+  const p = await mountPage({ narrow: true })
+  const css = p.nodes().find(n => n.type === 'style')
+  assert.ok(css)
+  assert.match(p.text(css), /\[data-mc-phone-actions\]\[data-mc-phone-actions\] button\{min-height:44px;min-width:44px/)
+  const desk = await mountPage()
+  assert.equal(
+    desk.nodes().some(n => n.props['data-mc-phone-actions'] !== undefined),
+    false
+  )
+})
