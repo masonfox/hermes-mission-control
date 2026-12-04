@@ -2,6 +2,7 @@
 // status, one "Scheduled jobs · <n>" heading, two-line job cards with LAST and NEXT; desktop unchanged.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { formatDayClock } from '../../src/core/time.ts'
 import type { HostNode } from './fakes/react.ts'
 import { click, mountPage } from './page-harness.ts'
 
@@ -96,6 +97,78 @@ test('phone: one "Scheduled jobs · <n>" heading, then every job with both LAST 
   assert.equal(tone(byName('infra scout')), 'bad')
   assert.equal(tone(byName('disk watch')), 'neutral')
   assert.match(p.text(byName('disk watch')), /NextPaused$/)
+})
+
+test('phone: each job card pairs LAST and NEXT with the right values, and its pill text, tone and dot match its state', async () => {
+  const p = await mountPage({ narrow: true })
+  click(botHead(p, 'default'))
+  click(botHead(p, 'ops'))
+  // The page renders with the real clock and the host time zone (tests/fixtures/summary.sample.json).
+  const now = Math.floor(Date.now() / 1000)
+  const at = (sec: number) => formatDayClock(sec, now)
+  const cards = p.within(inFlight(p)).filter(x => x.props['data-mc-job'] !== undefined)
+  const card = (name: string) => {
+    const c = cards.find(x => p.text(x).startsWith(name))
+    assert.ok(c, name)
+    const field = (label: string) => {
+      const f = p
+        .within(c)
+        .find(x => x.type === 'span' && x.children.length === 2 && p.text(x.children[0] as HostNode) === label)
+      assert.ok(f, `${name}: no ${label} field`)
+      return p.text(f.children[1] as HostNode)
+    }
+    const pill = p.within(c).find(x => x.props['data-tone'] !== undefined)
+    assert.ok(pill, `${name}: no pill`)
+    const dot = pill.children[0] as HostNode
+    const ds = dot.props.style as { width?: number; height?: number; background?: string }
+    return {
+      last: field('Last'),
+      next: field('Next'),
+      pill: p.text(pill),
+      tone: pill.props['data-tone'],
+      dot: [ds.width, ds.height, ds.background]
+    }
+  }
+  const green = [6, 6, 'var(--ui-green)']
+  const red = [6, 6, 'var(--ui-red)']
+  const grey = [6, 6, 'var(--ui-text-quaternary)']
+  assert.deepEqual(card('morning brief'), {
+    last: at(1796212803),
+    next: at(1796299200),
+    pill: 'ok',
+    tone: 'ok',
+    dot: green
+  })
+  assert.deepEqual(card('hourly digest'), {
+    last: at(1796180400),
+    next: at(1796212800),
+    pill: 'ok',
+    tone: 'ok',
+    dot: green
+  })
+  assert.deepEqual(card('weekly review'), {
+    last: at(1796047200),
+    next: at(1796652000),
+    pill: 'delivery failed',
+    tone: 'bad',
+    dot: red
+  })
+  assert.deepEqual(card('infra scout'), {
+    last: at(1796187600),
+    next: at(1796202000),
+    pill: 'failed',
+    tone: 'bad',
+    dot: red
+  })
+  // Disabled with a failed last run: the pill reads paused (neutral), NEXT "Paused".
+  assert.deepEqual(card('one-off reminder'), {
+    last: at(1796144401),
+    next: 'Paused',
+    pill: 'paused',
+    tone: 'neutral',
+    dot: grey
+  })
+  assert.deepEqual(card('disk watch'), { last: 'Never', next: 'Paused', pill: 'paused', tone: 'neutral', dot: grey })
 })
 
 test('phone: a bot with no jobs shows its gap text instead of a heading', async () => {
