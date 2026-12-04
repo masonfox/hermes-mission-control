@@ -4,7 +4,7 @@
 // sandbox (e.g. some containers or root on Linux).
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { homedir, platform, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -97,7 +97,8 @@ export function baseRev(argv = process.argv) {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : BASE_REV
 }
 
-/** Writes `git show <rev>:desktop/plugin.js` to a fresh temp file and returns its path (for MC_PLUGIN_BUNDLE). */
+/** Writes `git show <rev>:desktop/plugin.js` to a fresh temp directory. Returns { file, cleanup }: file is the bundle
+ * path (for MC_PLUGIN_BUNDLE); cleanup removes the temp directory (idempotent; call it in a finally block). */
 export function baseBundle(rev = BASE_REV) {
   // Resolve the CLI-supplied revision to a commit ID first, so a leading dash can never reach git show as an option.
   const commit = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `${rev}^{commit}`], {
@@ -106,9 +107,16 @@ export function baseBundle(rev = BASE_REV) {
   }).trim()
   if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Error(`--base: not a commit: ${rev}`)
   const bytes = execFileSync('git', ['show', `${commit}:desktop/plugin.js`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 })
-  const file = join(mkdtempSync(join(tmpdir(), 'mc-base-')), 'plugin.js')
-  writeFileSync(file, bytes)
-  return file
+  const dir = mkdtempSync(join(tmpdir(), 'mc-base-'))
+  const cleanup = () => rmSync(dir, { recursive: true, force: true })
+  const file = join(dir, 'plugin.js')
+  try {
+    writeFileSync(file, bytes)
+  } catch (e) {
+    cleanup()
+    throw e
+  }
+  return { file, cleanup }
 }
 
 /** Starts scripts/harness/serve.mjs on port 0 and reads the port it bound from its first stdout line, so no other

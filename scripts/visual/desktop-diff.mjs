@@ -100,13 +100,15 @@ async function main() {
   const rev = baseRev()
   // A fresh, uniquely named private directory (never a pre-existing one); removed in the finally below.
   const tmp = mkdtempSync(join(tmpdir(), 'mc-desktop-diff-'))
+  let bundle
   let base
   let current
   let browser
   let failed = false
   try {
     rmSync(OUT, { recursive: true, force: true })
-    base = await startHarness(baseBundle(rev))
+    bundle = baseBundle(rev)
+    base = await startHarness(bundle.file)
     current = await startHarness()
     browser = await launch()
     const page = await browser.newPage()
@@ -136,9 +138,16 @@ async function main() {
     try {
       await browser?.close()
     } finally {
-      base?.stop()
-      current?.stop()
-      rmSync(tmp, { recursive: true, force: true })
+      try {
+        base?.stop()
+        current?.stop()
+      } finally {
+        try {
+          rmSync(tmp, { recursive: true, force: true })
+        } finally {
+          bundle?.cleanup()
+        }
+      }
     }
   }
   if (failed) {

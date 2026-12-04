@@ -189,20 +189,17 @@ async function main() {
   }
   mkdirSync(BUILT, { recursive: true })
   mkdirSync(MOBILE, { recursive: true })
-  const before = process.argv.includes('--before') ? await startHarness(baseBundle(baseRev())) : null
-  // Each resource is released even if a later one fails to start or to close.
+  const bundle = process.argv.includes('--before') ? baseBundle(baseRev()) : null
+  // Each resource is released even if a later one fails to start or to close, and the base bundle's temp
+  // directory is removed whatever happens to the harnesses and the browser.
+  let before = null
   let harness
   let browser
-  try {
-    harness = await startHarness()
-    browser = await launch()
-  } catch (e) {
-    harness?.stop()
-    before?.stop()
-    throw e
-  }
   let failed = false
   try {
+    if (bundle !== null) before = await startHarness(bundle.file)
+    harness = await startHarness()
+    browser = await launch()
     const shots = [
       ...FRAMES.map(f => ({ ...f, theme: 'dark', file: join(BUILT, `frame-${f.n}.png`) })),
       ...['dark', 'light', 'skin'].map(theme => ({
@@ -245,10 +242,14 @@ async function main() {
     }
   } finally {
     try {
-      await browser.close()
+      await browser?.close()
     } finally {
-      harness.stop()
-      before?.stop()
+      try {
+        harness?.stop()
+        before?.stop()
+      } finally {
+        bundle?.cleanup()
+      }
     }
   }
   if (failed) process.exit(1)
