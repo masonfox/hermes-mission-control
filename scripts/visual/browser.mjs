@@ -173,3 +173,28 @@ export async function openHarness(browser, origin, opts) {
   }
   return { page, errors, close: () => context.close() }
 }
+
+/** Screenshots the whole plugin pane: grows the viewport until the page's own scroller no longer scrolls. */
+export async function shootPane(page, path) {
+  await growToContent(page)
+  return page.locator('.pane').screenshot({ path, animations: 'disabled' })
+}
+
+/** Grows the viewport until the page's own scroller no longer scrolls, so every section is fully on screen. */
+export async function growToContent(page) {
+  const contentHeight = await page.evaluate(() => {
+    const pane = document.querySelector('.pane')
+    let max = pane.clientHeight
+    for (const el of pane.querySelectorAll('*')) {
+      const oy = getComputedStyle(el).overflowY
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) {
+        max = Math.max(max, el.scrollHeight + (pane.clientHeight - el.clientHeight))
+      }
+    }
+    return max
+  })
+  const bar = await page.evaluate(() => document.querySelector('.bar').getBoundingClientRect().height)
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: size.width, height: Math.ceil(contentHeight + bar + 2) })
+  await page.waitForTimeout(150)
+}

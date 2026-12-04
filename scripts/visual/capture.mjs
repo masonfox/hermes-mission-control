@@ -11,7 +11,18 @@
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { baseBundle, baseRev, CLOCK, launch, openHarness, PANE_WIDTHS, ROOT, startHarness } from './browser.mjs'
+import {
+  baseBundle,
+  baseRev,
+  CLOCK,
+  growToContent,
+  launch,
+  openHarness,
+  PANE_WIDTHS,
+  ROOT,
+  shootPane,
+  startHarness
+} from './browser.mjs'
 
 const OUT = join(ROOT, 'docs', 'visual-checks')
 const BUILT = join(OUT, 'built')
@@ -28,31 +39,6 @@ const FRAMES = [
   { n: 3, scenario: 'frame3', w: 'desktop', open: null, clock: CLOCK.afternoon, label: 'desktop, healthy' },
   { n: 5, scenario: 'frame1', w: 'phone', open: FRAME_OPEN, clock: CLOCK.morning, label: 'phone, busy, expanded' }
 ]
-
-/** Screenshots the whole plugin pane: grows the viewport until the page's own scroller no longer scrolls. */
-async function shootPane(page, path) {
-  await growToContent(page)
-  return page.locator('.pane').screenshot({ path, animations: 'disabled' })
-}
-
-/** Grows the viewport until the page's own scroller no longer scrolls, so every section is fully on screen. */
-async function growToContent(page) {
-  const contentHeight = await page.evaluate(() => {
-    const pane = document.querySelector('.pane')
-    let max = pane.clientHeight
-    for (const el of pane.querySelectorAll('*')) {
-      const oy = getComputedStyle(el).overflowY
-      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) {
-        max = Math.max(max, el.scrollHeight + (pane.clientHeight - el.clientHeight))
-      }
-    }
-    return max
-  })
-  const bar = await page.evaluate(() => document.querySelector('.bar').getBoundingClientRect().height)
-  const size = page.viewportSize()
-  await page.setViewportSize({ width: size.width, height: Math.ceil(contentHeight + bar + 2) })
-  await page.waitForTimeout(150)
-}
 
 /** The 390 px Needs-you and In-flight sections of the mobile scenario, ops expanded in In flight. Returns the
  * console errors seen. */
