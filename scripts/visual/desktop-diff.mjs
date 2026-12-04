@@ -8,7 +8,7 @@
 // On any difference it writes a red-overlay PNG per differing shot to docs/visual-checks/desktop-diff/ and exits 1.
 // No new dependency: Playwright is already used by the other visual scripts.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { baseBundle, baseRev, CLOCK, launch, openHarness, ROOT, shootPane, startHarness } from './browser.mjs'
@@ -98,14 +98,14 @@ async function shoot(browser, origin, s, file) {
 
 async function main() {
   const rev = baseRev()
-  const tmp = join(tmpdir(), `mc-desktop-diff-${process.pid}`)
-  mkdirSync(tmp, { recursive: true })
-  rmSync(OUT, { recursive: true, force: true })
+  // A fresh, uniquely named private directory (never a pre-existing one); removed in the finally below.
+  const tmp = mkdtempSync(join(tmpdir(), 'mc-desktop-diff-'))
   let base
   let current
   let browser
   let failed = false
   try {
+    rmSync(OUT, { recursive: true, force: true })
     base = await startHarness(baseBundle(rev))
     current = await startHarness()
     browser = await launch()
