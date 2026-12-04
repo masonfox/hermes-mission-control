@@ -49,7 +49,7 @@ Images: `docs/visual-checks/mobile/needs-you-{before,after}.png` and `in-flight-
 
 ## 6.4 Tap targets
 
-- **Enforced (harness):** `scripts/visual/capture.mjs` measures Playwright `boundingBox` for ⋯ and the main action of the blocked dead-man's-switch decision, plus every control in a `[data-mc-phone-actions]` row. The run fails under 44 × 44. Result: pass (figures above).
+- **Enforced (harness):** `scripts/visual/capture.mjs` measures Playwright `boundingBox` (and effective opacity) for all six expected controls by row: ⋯ and "Arm it" on the blocked decision, Allow and Deny, Accept on the review, and Open thread on the failed job. It also measures every other control in a `[data-mc-phone-actions]` row. The run fails if any control is missing, hidden or smaller than 44 × 44. Final run: ⋯ 44 × 44; Arm it 281 × 44; Allow and Deny 163 × 44; Accept and Open thread 331 × 44; opacity 1 for all. Added during review: capture also checks that the five totals chips sit at their expected two-column, three-row positions without overlap, each on a single line. A real Playwright click on "Arm it" must hold the decision ("Arm it · ops will resume") while the row stays collapsed.
 - **Real Hermes webapp at 390 px (Safari responsive mode or iPhone): UNVERIFIED.** It cannot be done headlessly from this environment: there is no Hermes login or webapp here, and no device. This check is best-effort under joint-review amendment A2, so it does not block. The risk is that the real kit `Button` ignores the scoped rule `[data-mc-phone-actions][data-mc-phone-actions] button{min-height:44px;min-width:44px}`, which uses doubled-attribute specificity. The PR body must carry this UNVERIFIED line.
 
 ## Decisions taken during apply (no questions asked, per the standing rule)
@@ -67,6 +67,28 @@ Images: `docs/visual-checks/mobile/needs-you-{before,after}.png` and `in-flight-
 | B9 | Committed desktop PNGs (frames 1 and 3, live fallback) are not regenerated | They are pixel-identical to the base, and only machine-specific bytes differ. Regenerating them would add noise without a change |
 | B10 | The page-test host gained a `narrow` option (`tests/ts/plugin-run.ts`, `page-harness.ts`) | This lets the phone branches be tested on the real page |
 | B11 | `docs/visual-checks/desktop-diff/` is git-ignored | It holds failure-only output |
+
+## Multi-review (Orca: codex reviewers and verifier, claude fixer)
+
+- **Round 1.** Five codex lenses (correctness, security, tests, maintainability, spec) produced 19 findings, deduped to 19 (correctness-3 and spec-1 merged). The codex verifier confirmed all of them and refuted none.
+  - **16 autofixed**, one commit each (`fix(review): <id> …`):
+    - security-2, security-3, tests-3, security-1;
+    - correctness-3 + spec-1: a paused or disabled job always gets a neutral "paused" pill on phone;
+    - spec-2: In-flight card titles keep hyphenated words whole on phone;
+    - correctness-1: a long bot name can no longer push the wait off the pane;
+    - spec-3: an expanded phone row shows the id inline, not in the meta row;
+    - spec-4: the phone tag is tertiary and regular weight, so the wait is the strongest header element;
+    - maintainability-5, tests-2, tests-4, tests-1, maintainability-1;
+    - correctness-2: phone search matches "<n> scheduled cards";
+    - spec-5: an unreadable job state shows the gap on phone even if a jobs array is present.
+  - Frame 5 was regenerated after spec-3.
+- **Round 2** (scoped to the fixes) produced 5 findings, deduped to 4. All were autofixed: rr-correctness-spec-1, rr-correctness-spec-2 + rr-tests-maintainability-2, rr-tests-maintainability-1 and rr-tests-maintainability-3. Security was clean.
+- **Round 3** (the last autofix round) produced 1 finding, rr3-1: phone search dropped rows whose visible quiet-failure note matched. Decided as fix (Phase 5) and fixed in a3efdca. A scoped re-review of that commit found nothing.
+- **Decided without fixing** (coordinator, standing no-questions rule):
+  - maintainability-4: won't fix. Removing `sectionAside`'s unreachable narrow branch means editing a shared desktop style entry, which D1 forbids.
+  - maintainability-3: won't fix. `formatDayClock` recomputes the local day, but the cost is negligible (a handful of jobs), and `formatClock` stays the single source of truth.
+  - maintainability-2: deferred. The three harness pane-width maps (`sdk-stub.js`, `main.js`, `scripts/visual/browser.mjs`) agree today; sharing one browser/node module is a tooling refactor outside this change.
+- **Final state:** `npm run check` green (315 tests); `npm run visual` exit 0; desktop diff 0 px on all five shots.
 
 ## Incident
 

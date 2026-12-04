@@ -85,3 +85,14 @@ Trade-offs accepted: a narrow desktop pane also gets the phone cards (it already
 ## Apply phase (2026-12-03)
 
 Apply decisions B1–B11 and the verification results are recorded in `build-report.md`. Material ones: all tasks done in one session (no Orca fan-out, B1); the neutral pill dot uses `--ui-text-quaternary` (B6); the real-webapp 390 px tap-target check is UNVERIFIED per A2, with the harness gate enforced and passing.
+
+## Multi-review decisions (2026-12-03)
+
+The coordinator decided these without asking, per the standing rule. Details are in `build-report.md` under "Multi-review".
+
+| Finding | Decision | Reason |
+|---|---|---|
+| rr3-1: phone search drops rows whose visible quiet note matches | fix (a3efdca) | One-line, phone-only change; desktop search unchanged |
+| maintainability-4: unreachable narrow branch in `s.sectionAside` | won't fix | The fix edits a shared desktop style entry, which D1 forbids |
+| maintainability-3: `formatDayClock` recomputes local days | won't fix | Negligible cost; `formatClock` stays the single source |
+| maintainability-2: three harness pane-width maps | defer (follow-up) | Drift risk only; the maps agree today; a tooling refactor out of scope |
