@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict'
 import type { ChildProcess } from 'node:child_process'
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { guardStateResponse, guardSummary } from '../../src/core/guards.ts'
 
 /** Starts the harness server on port 0 and resolves to the port it reports binding (no free-port race). */
-function startServer(): Promise<{ port: number; child: ChildProcess }> {
+function startServer(env: Record<string, string> = {}): Promise<{ port: number; child: ChildProcess }> {
   const child = spawn(process.execPath, ['scripts/harness/serve.mjs'], {
-    env: { ...process.env, PORT: '0' },
+    env: { ...process.env, PORT: '0', ...env },
     stdio: ['ignore', 'pipe', 'pipe']
   })
   let out = ''
@@ -34,6 +36,44 @@ function get(port: number, path: string): Promise<number> {
     req.end()
   })
 }
+
+function getBody(port: number, path: string): Promise<string> {
+  return new Promise((ok, fail) => {
+    const req = request({ host: '127.0.0.1', port, path, method: 'GET' }, res => {
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', (d: string) => {
+        body += d
+      })
+      res.on('end', () => ok(body))
+    })
+    req.once('error', fail)
+    req.end()
+  })
+}
+
+test('MC_PLUGIN_BUNDLE serves an alternate bundle at /desktop/plugin.js', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mc-bundle-'))
+  const alt = join(dir, 'plugin.js')
+  const bytes = 'export default "alternate bundle"\n'
+  writeFileSync(alt, bytes)
+  const { port, child } = await startServer({ MC_PLUGIN_BUNDLE: alt })
+  try {
+    assert.equal(await getBody(port, '/desktop/plugin.js'), bytes)
+  } finally {
+    child.kill()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('without MC_PLUGIN_BUNDLE the committed desktop/plugin.js is served', async () => {
+  const { port, child } = await startServer({ MC_PLUGIN_BUNDLE: '' })
+  try {
+    assert.equal(await getBody(port, '/desktop/plugin.js'), readFileSync('desktop/plugin.js', 'utf8'))
+  } finally {
+    child.kill()
+  }
+})
 
 test('the harness server answers malformed URL encoding with 400 and keeps running', async () => {
   const { port, child } = await startServer()
