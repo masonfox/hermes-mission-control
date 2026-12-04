@@ -68,6 +68,19 @@ export function hasApproveWithNote(ask: AskBlock): boolean {
   return ask.kind === 'yes-no'
 }
 
+/**
+ * The description an expanded decision card shows, each piece at most once. Free-text: `detail` is the whole
+ * reason (`question` is only its first sentence), so only `detail` is shown. Structured ASK block: `question` is
+ * not part of `detail`, so it is shown, then `detail` when non-empty and different.
+ */
+export function decisionText(ask: AskBlock): { question: string | null; detail: string | null } {
+  if (ask.kind === 'free-text') return { question: null, detail: ask.detail === '' ? null : ask.detail }
+  return {
+    question: ask.question === '' ? null : ask.question,
+    detail: ask.detail === '' || ask.detail === ask.question ? null : ask.detail
+  }
+}
+
 export interface ReviewButton {
   id: 'accept' | 'changes'
   label: string

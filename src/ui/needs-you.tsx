@@ -19,6 +19,7 @@ import {
   answerNote,
   decisionButtons,
   decisionHeldText,
+  decisionText,
   hasApproveWithNote,
   isBlockedCard,
   noteGating,
@@ -451,10 +452,11 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   const blocked = isBlockedCard(item)
   const send = sendButtons(text, buttons.length > 0, ctl.t)
   const recommended = buttons.find(b => b.recommended) ?? null
+  const body = decisionText(ask)
 
   const left = (
     <>
-      {ask.question === '' ? null : <div style={s.question}>{ask.question}</div>}
+      {body.question === null ? null : <div style={s.question}>{body.question}</div>}
       {ask.lettered && ask.kind === 'either-or' ? (
         <ol aria-label={ctl.t('needsYou.optionsHeading')} style={s.optionList}>
           {ask.options.map(o => (
@@ -466,7 +468,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
         </ol>
       ) : null}
       {ask.why === null ? null : <Body label={ctl.t('needsYou.why')} text={ask.why} />}
-      {ask.detail === '' || ask.detail === ask.question ? null : <Body text={ask.detail} />}
+      {body.detail === null ? null : <Body text={body.detail} />}
       {item.card.reason === null ? <div style={s.dim}>{ctl.t('needsYou.noReason')}</div> : null}
       <ReplyBox
         autoFocus={ctl.replyFocus === vm.key}
@@ -669,10 +671,13 @@ function ClarifyPanel(props: { item: ClarifyItem; vm: ItemVM }) {
   return (
     <TwoColumn
       left={
-        <div style={s.actions}>
-          <OpenThread profile={item.profile} sessionId={item.sessionId} />
-          <SnoozeMenu itemKey={props.vm.key} />
-        </div>
+        <>
+          {item.question === null || item.question === '' ? null : <div style={s.text}>{item.question}</div>}
+          <div style={s.actions}>
+            <OpenThread profile={item.profile} sessionId={item.sessionId} />
+            <SnoozeMenu itemKey={props.vm.key} />
+          </div>
+        </>
       }
       right={null}
     />
