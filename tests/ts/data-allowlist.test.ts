@@ -416,13 +416,18 @@ test('the data layer and UI never name a forbidden gateway method or the raw bri
     assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/, `${f}: hard-coded color`)
     assert.doesNotMatch(src, /\bsurface\s*:/, f)
   }
-  // Only the SDK, React and own sources are imported.
+  // Only the SDK, React, `marked` (the report markdown lexer, bundled by esbuild; render-report-markdown) and own
+  // sources are imported.
   for (const f of files) {
     const src = readFileSync(f, 'utf8')
     for (const m of src.matchAll(/from '([^']+)'/g)) {
       const spec = m[1] ?? ''
       assert.ok(
-        spec.startsWith('.') || spec === '@hermes/plugin-sdk' || spec === 'react' || spec === 'react/jsx-runtime',
+        spec.startsWith('.') ||
+          spec === '@hermes/plugin-sdk' ||
+          spec === 'react' ||
+          spec === 'react/jsx-runtime' ||
+          (spec === 'marked' && f === 'src/ui/markdown.tsx'),
         `${f} imports ${spec}`
       )
     }

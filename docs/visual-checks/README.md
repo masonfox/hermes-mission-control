@@ -89,3 +89,7 @@ The rules live in `src/ui/page-style.tsx`. They use theme variables only: `--ui-
 | No Card or Section container | A `div[data-mc-box]` with a 1px `--ui-stroke-secondary` border and radius 6 (`s.sectionBox`); rows `div[data-mc-row]` separated by `--ui-stroke-tertiary` |
 | No Tooltip | The native `title` attribute (chips, the ⋯ trigger) |
 | No split button | Two separate buttons (Send & resume, Send note), plus the ⋯ `DropdownMenu` for Resume without reply (design D1) |
+
+## Report markdown (render-report-markdown)
+
+`node scripts/visual/markdown.mjs` (set `PLAYWRIGHT_CHROMIUM_PATH` if there is no Playwright Chromium) opens the harness scenario `markdown` (frame3 plus two reports: the real 2026-12-04 Daily Executive Briefing and a sample with every construct, a wide table, a long code line and hostile input), at desktop and 390 px, dark. It asserts the structure, that hostile input is inert and that nothing scrolls sideways except the wide table and the code block inside their own boxes, and writes `markdown/{briefing,sample}-{desktop,mobile}.png`. Pass `--base 378e2df` to `desktop-diff.mjs`: the default base `efbbdb0` is no longer on main. The live-fallback shots differ by 1 px even when the base bundle is compared with itself (pre-existing).

@@ -6,7 +6,8 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildSync } from 'esbuild'
+import { build } from 'esbuild'
+import { buildOptions } from './build-options.mjs'
 
 const MAX_BYTES = 200 * 1024
 const ALLOWED = new Set(['@hermes/plugin-sdk', 'react', 'react/jsx-runtime'])
@@ -15,19 +16,8 @@ const committed = readFileSync('desktop/plugin.js', 'utf8')
 const dir = mkdtempSync(join(tmpdir(), 'mc-bundle-'))
 const fresh = join(dir, 'plugin.js')
 try {
-  // JS API: bin/esbuild is a native binary (not runnable by node) once the install script ran, e.g. on Linux CI.
-  buildSync({
-    entryPoints: ['src/plugin.tsx'],
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    jsx: 'automatic',
-    minify: true,
-    legalComments: 'none',
-    external: ['@hermes/plugin-sdk', 'react', 'react/jsx-runtime'],
-    outfile: fresh,
-    logLevel: 'error'
-  })
+  // Same options as `npm run build` (scripts/build-options.mjs).
+  await build({ ...buildOptions, outfile: fresh, logLevel: 'error' })
   const built = readFileSync(fresh, 'utf8')
   const failures = []
   if (built !== committed)

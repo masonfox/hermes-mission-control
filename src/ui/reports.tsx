@@ -10,6 +10,7 @@ import { uuidV4 } from '../core/uuid.ts'
 import { noteGating, replyBoxInitialState } from '../core/view-model.ts'
 import { KEYS } from '../data/keys.ts'
 import { useMC } from './context.tsx'
+import { Markdown } from './markdown.tsx'
 import { usePage } from './page-ctl.tsx'
 import { OpenThread, ReplyBox, Row } from './parts.tsx'
 import { color, s } from './styles.ts'
@@ -161,16 +162,27 @@ function ReportPanel(props: { vm: ReportVM }) {
   const body = full.isLoading ? (
     <div style={s.dim}>{ctl.t('reports.loadingFull')}</div>
   ) : full.data !== null && full.data !== undefined ? (
-    <div style={{ ...s.text, color: color.primary }}>{full.data}</div>
+    <div style={{ ...s.text, whiteSpace: 'normal', minWidth: 0, color: color.primary }}>
+      <Markdown text={full.data} />
+    </div>
   ) : (
     <>
-      <div style={{ ...s.text, color: color.primary }}>{vm.preview}</div>
+      <div style={{ ...s.text, whiteSpace: 'normal', minWidth: 0, color: color.primary }}>
+        <Markdown text={vm.preview} />
+      </div>
       <div style={s.helper}>{ctl.t('reports.fullTextUnavailable')}</div>
     </>
   )
 
   return (
-    <div style={{ padding: ctl.narrow ? '0 10px 12px 10px' : '0 12px 14px 30px', display: 'grid', gap: 10 }}>
+    <div
+      style={{
+        padding: ctl.narrow ? '0 10px 12px 10px' : '0 12px 14px 30px',
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: 10
+      }}
+    >
       {body}
       <ReplyBox
         disabled={vm.item.running}

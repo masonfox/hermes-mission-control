@@ -14,8 +14,11 @@ export const FIELD_ATTR = 'data-mc-field'
 export const BOX_ATTR = 'data-mc-box'
 export const ROW_ATTR = 'data-mc-row'
 export const PHONE_ACTIONS_ATTR = 'data-mc-phone-actions'
+export const MD_ATTR = 'data-mc-md'
 
 const PA = `[${PHONE_ACTIONS_ATTR}][${PHONE_ACTIONS_ATTR}]`
+
+const M = `[${MD_ATTR}]`
 
 const F = `textarea[${FIELD_ATTR}][${FIELD_ATTR}]`
 
@@ -27,7 +30,26 @@ export const PAGE_CSS = [
   `${F}:disabled{opacity:.6}`,
   `[${BOX_ATTR}]>[${ROW_ATTR}]:last-child{border-bottom:0}`,
   `${PA} button{min-height:44px;min-width:44px;justify-content:center}`,
-  `${PA}>button{width:100%}`
+  `${PA}>button{width:100%}`,
+  // Report markdown (render-report-markdown): theme variables only; blocks shrink and wrap, tables and code scroll sideways.
+  `${M}{overflow-wrap:anywhere;min-width:0;line-height:1.5}`,
+  `${M}>:first-child{margin-top:0}${M}>:last-child{margin-bottom:0}`,
+  `${M} p,${M} ul,${M} ol,${M} blockquote,${M} pre,${M} [data-mc-md-table]{margin:0 0 10px}`,
+  `${M} h1,${M} h2,${M} h3,${M} h4,${M} h5,${M} h6{color:var(--ui-text-primary);font-weight:600;line-height:1.3;margin:14px 0 6px}`,
+  `${M} h1{font-size:17px}${M} h2{font-size:15px}${M} h3{font-size:14px}${M} h4,${M} h5,${M} h6{font-size:13px}`,
+  `${M} strong{color:var(--ui-text-primary);font-weight:600}`,
+  `${M} a{color:var(--ui-accent);text-decoration:underline;text-underline-offset:2px}`,
+  `${M} ul,${M} ol{padding-left:22px}${M} li{margin:2px 0}${M} li>ul,${M} li>ol{margin:2px 0}`,
+  `${M} li[data-mc-task]{list-style:none;margin-left:-20px}${M} li[data-mc-task]>input{margin:0 6px 0 0;vertical-align:-1px}`,
+  `${M} blockquote{border-left:3px solid var(--ui-stroke-secondary);padding:2px 0 2px 12px;color:var(--ui-text-secondary)}`,
+  `${M} code{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;background:var(--ui-bg-quaternary);border-radius:4px;padding:1px 4px;color:var(--ui-text-primary)}`,
+  `${M} pre{background:var(--ui-bg-quaternary);border-radius:6px;padding:8px 10px;overflow-x:auto;overflow-wrap:normal}`,
+  `${M} pre code{background:none;padding:0;white-space:pre}`,
+  `${M} hr{border:0;border-top:1px solid var(--ui-stroke-tertiary);margin:12px 0}`,
+  `${M} [data-mc-md-table]{overflow-x:auto;max-width:100%}`,
+  `${M} table{border-collapse:collapse;font-size:12px}`,
+  `${M} th,${M} td{border:1px solid var(--ui-stroke-tertiary);padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:normal}`,
+  `${M} th{background:var(--ui-bg-quaternary);color:var(--ui-text-primary);font-weight:600}`
 ].join('\n')
 
 /** Rendered once by the page. */
