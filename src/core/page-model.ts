@@ -70,6 +70,9 @@ export interface PageInput {
   filter: { bot: string | null; query: string }
   /** Keys whose decision/review is held in the undo window (shown as pending, not hidden). */
   t?: Translate
+  /** The host's narrow (phone) viewport: bot-row search then matches the phone status line (`phoneParts`), the text
+   * shown on screen. Absent or false: desktop search over `parts`. */
+  narrow?: boolean
 }
 
 // ── View models ──
@@ -405,7 +408,9 @@ export function buildPage(input: PageInput): PageModel {
       matchesQuery(
         [
           row.name,
-          ...row.parts.map(p => (p.kind === 'card' ? cardNameText(p.card) : p.text)),
+          ...(input.narrow === true ? row.phoneParts : row.parts).map(p =>
+            p.kind === 'card' ? cardNameText(p.card) : p.text
+          ),
           ...row.active.map(a => cardNameText(a.card)),
           ...row.jobs.map(j => j.name)
         ],

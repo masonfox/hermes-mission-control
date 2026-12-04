@@ -35,7 +35,9 @@ import { cronProfile, job, NOW, readJson, report, waiting } from './helpers.ts'
 
 const uiSource = (f: string) => readFileSync(`src/ui/${f}`, 'utf8')
 
-function fixturePage(over: { gateway?: GatewaySnapshot; tz?: string } = {}): PageModel {
+function fixturePage(
+  over: { gateway?: GatewaySnapshot; tz?: string; query?: string; narrow?: boolean } = {}
+): PageModel {
   const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
   const state = guardStateResponse(readJson('tests/fixtures/state.sample.json')).value
   const now = summary.generated_at
@@ -105,7 +107,8 @@ function fixturePage(over: { gateway?: GatewaySnapshot; tz?: string } = {}): Pag
     state: stateSrc,
     gateway,
     lastVisitAt: state.state.last_visit_at,
-    filter: { bot: null, query: '' }
+    filter: { bot: null, query: over.query ?? '' },
+    narrow: over.narrow
   })
 }
 
@@ -410,6 +413,21 @@ test('bot rows: phoneParts labels the scheduled figure; parts (desktop) stay as 
   assert.match(text(lib.phoneParts), /^1 scheduled card( · |$)/)
   // Every other bot (running, ready, idle) reads the same on phone and desktop.
   for (const b of fixturePage().bots.filter(r => r.bot !== 'librarian')) assert.deepEqual(b.phoneParts, b.parts)
+})
+
+test('bot-row search matches the status line shown: phoneParts on a narrow viewport, parts on desktop', () => {
+  const has = (m: PageModel) => m.bots.some(b => b.bot === 'librarian')
+  // The phone label "1 scheduled card" is only on the phone status line.
+  assert.equal(has(fixturePage({ query: '1 scheduled card', narrow: true })), true)
+  assert.equal(has(fixturePage({ query: '1 scheduled card', narrow: false })), false)
+  assert.equal(has(fixturePage({ query: '1 scheduled card' })), false)
+  // The shared prefix matches either way, and desktop search (narrow absent or false) is unchanged.
+  assert.equal(has(fixturePage({ query: '1 scheduled', narrow: true })), true)
+  assert.equal(has(fixturePage({ query: '1 scheduled' })), true)
+  assert.deepEqual(
+    fixturePage({ query: 'scheduled', narrow: false }).bots.map(b => b.bot),
+    fixturePage({ query: 'scheduled' }).bots.map(b => b.bot)
+  )
 })
 
 // ── Phone job cards (improve-mobile-layout task 2.4): status pill text and tone, LAST and NEXT ──

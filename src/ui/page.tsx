@@ -152,9 +152,10 @@ export function MissionControlPage() {
         gateway: gatewayQ.data ?? null,
         lastVisitAt: baseline?.at ?? null,
         filter: { bot, query },
-        t
+        t,
+        narrow
       }),
-    [now, summaryQ.data, stateQ.data, gatewayQ.data, baseline, bot, query, t]
+    [now, summaryQ.data, stateQ.data, gatewayQ.data, baseline, bot, query, t, narrow]
   )
 
   // Each card item's current event from the last successful board read, before search, bot filter and snoozes.
