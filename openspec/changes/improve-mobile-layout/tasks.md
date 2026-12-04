@@ -26,11 +26,12 @@
 - [ ] 2.1 Add `totalsParts()` to `src/core/totals.ts` and rebuild `totalsLine` on it. Add `totalsParts` to `PageModel`. Extend `tests/ts/totals.test.ts` so that `totalsParts` text joined with " · " equals `totalsLine` for the existing cases, and so that the "waiting on you" part is flagged as accent. Verify with `npm test`.
 - [ ] 2.2 Add the `{ labeled: true }` option to `botStatusParts`, which uses the new `inFlight.scheduledCards` string ("<n> scheduled cards"). Add `phoneParts` to `BotRowVM`. Add tests pinning `parts` (unchanged) and `phoneParts` for a scheduled-only bot. Verify with `npm test`.
 - [ ] 2.3 Add `formatDayClock` to `src/core/time.ts`, which adds the "Today" prefix on the same-day tier only (i18n `time.today`). Extend `tests/ts/time.test.ts` with three cases: same day "Today 7:01 AM", weekday "Fri 7:00 AM" and far date "Dec 23 5:57 AM". Verify with `npm test`.
-- [ ] 2.4 Extend `JobVM` with `status { text, tone }`, `last` and `next` (design D7; new i18n strings `inFlight.never` and `inFlight.pausedNext`), keeping `line` unchanged. Add tests in `tests/ts/view-model.test.ts` covering:
+- [ ] 2.4 Extend `JobVM` with `status { text, tone }`, `last` and `next` (design D7; new i18n strings `inFlight.never` and `inFlight.pausedNext`), keeping `line` unchanged. `status.tone` drives both the pill tint and its leading dot color (D6). Add tests in `tests/ts/view-model.test.ts` covering:
   - an ok job (tone ok, LAST and NEXT day-prefixed);
   - a never-run job (LAST "Never");
   - a paused job (NEXT "Paused");
   - a failed job and a delivery-failed job (tone bad);
+  - a never-run job and a paused job (tone neutral);
   - an unchanged `line` for each.
 
   Verify with `npm test`, and with `tests/ts/i18n.test.ts` passing for the new keys.
@@ -56,7 +57,7 @@
   - pass a strong chevron tone through `Row` (`src/ui/parts.tsx`, optional prop, default unchanged).
 
   Verify in the harness that the head reads "2 scheduled cards" and the chevron uses the secondary color.
-- [ ] 4.3 In the narrow bot expansion, use a single "Scheduled jobs · <n>" heading, or the existing gap text when there are no jobs or the state is unreadable, followed by D7 job cards: name plus a tinted status pill, then the LAST and NEXT fields. Verify in the harness that the never-run and paused jobs have the same structure as ok jobs and that the failing job's pill is red.
+- [ ] 4.3 In the narrow bot expansion, use a single "Scheduled jobs · <n>" heading, or the existing gap text when there are no jobs or the state is unreadable, followed by D7 job cards: name plus a tinted status pill that begins with a 6 px dot in the pill's state color (green / red / neutral), then the LAST and NEXT fields. Keep the bot dot tone mapping unchanged. Verify in the harness that the never-run and paused jobs have the same structure as ok jobs, that the failing job's pill and dot are red, that ok pills have green dots, and that neutral pills have neutral dots.
 - [ ] 4.4 Add page tests for the narrow In-flight markup: the chip count matches `totalsParts`; the jobs heading includes the count; every job renders both LAST and NEXT labels; and the `narrow: false` output is unchanged. Verify with `npm test`.
 
 ## 5. Build and docs
@@ -71,9 +72,9 @@
   - it writes `docs/visual-checks/mobile/needs-you-after.png` and `in-flight-after.png`;
   - the desktop diff reports 0 differing pixels for all five desktop shots;
   - the contrast check still passes.
-- [ ] 6.2 Compare the before and after mobile images side by side against the ask. Needs you must show right/full-width 44 px actions, no inline id, unbroken "dead-man's", and an emphasized wait. In flight must show chips with no orphaned "snoozed", deduped headers, two-line job cards with LAST/NEXT, one time shape, a uniform never-run row, and colored pills. Record the result in `build-report.md`.
+- [ ] 6.2 Compare the before and after mobile images side by side against the ask. Needs you must show right/full-width 44 px actions, no inline id, unbroken "dead-man's", and an emphasized wait. In flight must show chips with no orphaned "snoozed", deduped headers, two-line job cards with LAST/NEXT, one time shape, a uniform never-run row, and colored pills each led by a state-colored dot. Record the result in `build-report.md`, and state plainly there and in the PR body that bot-level dot tones are unchanged by design (assumption 2, flagged for Mason's later veto).
 - [ ] 6.3 Confirm the frame 1 and frame 3 side-by-side images are unchanged (they are covered by the diff in 6.1). Frame 5 is a narrow render, so it is expected to change. Regenerate `frame-5-side-by-side.png` and record in `build-report.md` how it now differs from design frame 5 and why (this change supersedes the frame-5 phone row layout).
-- [ ] 6.4 Measure in the harness that ⋯ and the main action are at least 44 × 44 px (Playwright `boundingBox` in the capture script, failing the run if smaller). Also check once in a real Hermes webapp at 390 px (Safari responsive mode or iPhone) that the kit buttons honor the rule. Note the result in `build-report.md`.
+- [ ] 6.4 Measure in the harness that ⋯ and the main action are at least 44 × 44 px (Playwright `boundingBox` in the capture script, failing the run if smaller). The harness measurement is the enforced check. Checking once in a real Hermes webapp at 390 px (Safari responsive mode or iPhone) that the kit buttons honor the rule is best-effort, not a blocker: if it cannot be done headlessly, record it as UNVERIFIED in `build-report.md` and the PR body. Note the result either way in `build-report.md`.
 
 ## Workflow follow-up
 

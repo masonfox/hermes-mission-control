@@ -64,7 +64,7 @@ The kit `Button` takes `size` (`sm` / `default` / `xs`) and `style`. `style` rea
 
 - **Approach:** add one rule to `PAGE_CSS`: `[data-mc-phone-actions] button{min-height:44px;min-width:44px}`, with the attribute repeated if specificity requires it, as is already done for the reply field. The phone action container carries that attribute.
 - **Why:** the rule only matches inside the phone action container, so desktop is unaffected. It survives kit class changes.
-- **Verification:** the bounding box is checked in the harness (task 6.4).
+- **Verification:** the bounding box is checked in the harness (task 6.4); the real-webapp check is best-effort (see Risks).
 
 ### D4. Card id position and hyphen handling
 
@@ -92,8 +92,9 @@ The kit `Button` takes `size` (`sm` / `default` / `xs`) and `style`. `style` rea
 The gray dots are the `muted` tone, which the spec assigns to idle and scheduled-only bots ("Idle" with a gray dot, in-flight-rollup "One row per bot"). Changing the tone mapping would change desktop and contradict that spec.
 
 - **Approach:** "state color" is delivered where the state lives, on the job rows. Pills are tinted by job state: ok uses `--ui-green`, the same variable as the `good` dot; failed and delivery failed use `--ui-red`; paused and not run yet are neutral with a stroke border.
-- **Bot dots on phone:** larger (8 px) but tone-unchanged.
-- **Recorded assumption:** it is flagged for the joint review (task 1.1) because Mason may want a distinct "scheduled" tone.
+- **Pill dot (joint-review amendment 1):** each job status pill begins with a 6 px dot in the pill's state color: `--ui-green` for ok, `--ui-red` for failed and delivery failed, and the neutral stroke color for paused and not run yet. This answers "status dots ... no state color" where the state lives.
+- **Bot dots on phone:** larger (8 px) but tone-unchanged, by design.
+- **Recorded assumption (kept at joint review, flagged for Mason's later veto):** bot-level dot tones are unchanged. The PR body and `build-report.md` must say so plainly, so Mason can ask for a distinct "scheduled" tone in a follow-up.
 
 ### D7. Job card model and the day-prefixed time
 
@@ -105,7 +106,7 @@ The gray dots are the `muted` tone, which the spec assigns to idle and scheduled
   - **Why:** the complaint is three different shapes. A uniform "<day> <time>" shape fixes the scan without inventing relative times ("in 3h"), which would conflict with the Single time format requirement.
   - **Scope:** used only in phone job fields; desktop and the other phone strings keep `formatClock`.
 - **Layout:**
-  - Line 1 is `grid-template-columns: minmax(0,1fr) auto`: the name in primary 13 px/600, the pill on the right.
+  - Line 1 is `grid-template-columns: minmax(0,1fr) auto`: the name in primary 13 px/600, the pill on the right. The pill is `inline-flex` with a leading 6 px round dot (`gap: 4px`) colored from `status.tone` (D6).
   - Line 2 is a two-column grid of `{label, value}`. The label uses the existing `s.fieldLabel` style (11 px uppercase tertiary), and the value is secondary 13 px.
   - Cards are separated by a 1 px stroke line.
 
@@ -135,7 +136,7 @@ New `scripts/visual/desktop-diff.mjs`, run as part of `npm run visual`:
 
 ## Risks / Trade-offs
 
-- [The real Hermes kit `Button` ignores `min-height` or uses `!important`] → D3 uses a scoped selector with raised specificity. Before claiming the target is met, task 6.4 also verifies it in a real Hermes webapp at 390 px (Safari responsive mode or iPhone), not only in the stub.
+- [The real Hermes kit `Button` ignores `min-height` or uses `!important`] → D3 uses a scoped selector with raised specificity. The enforced check is the harness bounding-box measurement (task 6.4: at least 44 × 44 px, failing the run otherwise). A check in a real Hermes webapp at 390 px (Safari responsive mode or iPhone) is best-effort, not a blocker (joint-review amendment 2): if it cannot be done headlessly, `build-report.md` and the PR body record it as UNVERIFIED.
 - [Pixel diff flakes from font rendering or timing] → the same machine, browser, clock and fonts are used for both bundles within one run. If a flake still appears, it shows up as a non-zero diff to investigate, not a lowered tolerance.
 - [`viewport.narrow` is set at widths larger than a phone (e.g. a narrow desktop pane)] → the phone card layout then appears there too. It is acceptable, and arguably better, because the old narrow layout was already used there.
 - [Two status lines (`parts`, `phoneParts`) can drift] → both come from one `botStatusParts` call with one flag, and a unit test pins both outputs for the same input.
@@ -148,7 +149,7 @@ UI-only. Rebuild `desktop/plugin.js` with `npm run build` and ship it as usual. 
 ## Assumptions recorded (no questions asked, per the standing rule)
 
 1. "Mobile" means the host's `viewport.narrow`, not a CSS breakpoint (D1).
-2. The bot dot tone mapping is unchanged; state color goes on the job pills (D6). This is flagged for the joint review.
+2. The bot dot tone mapping is unchanged; state color goes on the job pills, each led by a 6 px state-colored dot (D6). Kept at the joint review and flagged for Mason's later veto in the PR body and `build-report.md`.
 3. The card id moves to the meta row only in Needs-you collapsed rows on phone. In-flight card references keep the inline id (D4).
 4. The uniform time shape is "<day> <time>" with "Today", applied to phone job fields only (D7).
 5. The existing 400 px `w=phone` harness mode stays for frame 5, and the new 390 px `w=mobile` carries the mobile checks (D8).
