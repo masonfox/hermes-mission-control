@@ -38,7 +38,7 @@ import {
 } from '../core/view-model.ts'
 import type { StateOp } from '../data/actions.ts'
 import type { Route } from '../data/host.ts'
-import { errorStep, isConflict } from '../data/host.ts'
+import { errorStep, isCliFailure, isConflict, isMissingRoute } from '../data/host.ts'
 import { KEYS, POLL } from '../data/keys.ts'
 import { archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
@@ -248,8 +248,14 @@ export function MissionControlPage() {
           host.notify({ kind: 'error', message: t('needsYou.staleChanged') })
           restoreDraft.current(id, action.draft, action.body.event_id)
         } else {
-          // Comment step failed, or the route is missing on an older backend: nothing was written.
-          host.notify({ kind: 'error', message: t('needsYou.sendFailed') })
+          // Nothing was written. Say which: the route is missing (a gateway that started before this plugin
+          // version), the `hermes kanban` command failed (details are in the Hermes logs), or anything else.
+          const key = isMissingRoute(e)
+            ? 'needsYou.backendStale'
+            : isCliFailure(e)
+              ? 'needsYou.cliFailed'
+              : 'needsYou.sendFailed'
+          host.notify({ kind: 'error', message: t(key) })
           restoreDraft.current(id, action.draft, action.body.event_id)
         }
         settle()
