@@ -92,7 +92,8 @@ async function measureTapTargets(page) {
 
 /**
  * Checks the In-flight totals chips at 390 px (in-flight "Phone totals"): the mobile fixture's five chips form two
- * columns over three rows, and each chip's text stays on one line (white-space nowrap, no overflow, one line box,
+ * columns over three rows, placed row-major in DOM order (chips 1-2 in row 1, 3-4 in row 2, chip 5 alone in row 3's
+ * left column), no two chip rectangles overlap, and each chip's text stays on one line (white-space nowrap, no overflow, one line box,
  * the height of one line). Returns the failures.
  */
 async function measureChips(page) {
@@ -109,6 +110,7 @@ async function measureChips(page) {
         text: el.textContent,
         left: Math.round(r.left),
         top: Math.round(r.top),
+        rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
         height: r.height,
         oneLine,
         nowrap: cs.whiteSpace === 'nowrap',
@@ -123,6 +125,25 @@ async function measureChips(page) {
   const rows = new Set(chips.map(c => c.top)).size
   console.log(`capture: totals chips: ${chips.length} chips in ${cols} columns x ${rows} rows`)
   if (cols !== 2 || rows !== 3) failures.push(`chips form ${cols} columns x ${rows} rows, expected 2 x 3`)
+  if (chips.length === 5) {
+    // Row-major two-column grid: chip i sits in column i % 2 and row floor(i / 2), in DOM order.
+    const colLeft = [chips[0].left, chips[1].left]
+    const rowTop = [chips[0].top, chips[2].top, chips[4].top]
+    const ordered = colLeft[0] < colLeft[1] && rowTop[0] < rowTop[1] && rowTop[1] < rowTop[2]
+    chips.forEach((c, i) => {
+      const [col, row] = [i % 2, Math.floor(i / 2)]
+      if (!ordered || c.left !== colLeft[col] || c.top !== rowTop[row])
+        failures.push(
+          `chip ${i + 1} "${c.text}" at (${c.left}, ${c.top}) is not in row ${row + 1}, ${col === 0 ? 'left' : 'right'} column of the row-major grid`
+        )
+    })
+  }
+  for (let i = 0; i < chips.length; i++)
+    for (let j = i + 1; j < chips.length; j++) {
+      const [a, b] = [chips[i].rect, chips[j].rect]
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+        failures.push(`chips ${i + 1} "${chips[i].text}" and ${j + 1} "${chips[j].text}" overlap`)
+    }
   for (const c of chips) {
     if (!c.nowrap || c.overflow || c.lines !== 1 || c.height > c.oneLine + 0.5)
       failures.push(
