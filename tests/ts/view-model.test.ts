@@ -31,7 +31,7 @@ import {
   rowTreatment,
   sendButtons
 } from '../../src/core/view-model.ts'
-import { readJson, report, waiting } from './helpers.ts'
+import { cronProfile, job, NOW, readJson, report, waiting } from './helpers.ts'
 
 const uiSource = (f: string) => readFileSync(`src/ui/${f}`, 'utf8')
 
@@ -410,4 +410,81 @@ test('bot rows: phoneParts labels the scheduled figure; parts (desktop) stay as 
   assert.match(text(lib.phoneParts), /^1 scheduled card( · |$)/)
   // Every other bot (running, ready, idle) reads the same on phone and desktop.
   for (const b of fixturePage().bots.filter(r => r.bot !== 'librarian')) assert.deepEqual(b.phoneParts, b.parts)
+})
+
+// ── Phone job cards (improve-mobile-layout task 2.4): status pill text and tone, LAST and NEXT ──
+
+const at = (mo: number, d: number, h: number, mi = 0) => Date.UTC(2026, mo - 1, d, h, mi) / 1000
+
+function jobsPage(jobs: ReturnType<typeof job>[]): PageModel {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
+  return buildPage({
+    now: NOW,
+    tz: 'America/Chicago',
+    summary: { ok: true, summary: { ...summary, cron: [cronProfile('ops', jobs)] }, at: NOW },
+    state: { ok: true, response: guardStateResponse(readJson('tests/fixtures/state.sample.json')).value },
+    gateway: { at: NOW, profiles: [] },
+    lastVisitAt: null,
+    filter: { bot: null, query: '' }
+  })
+}
+
+test('phone job cards: status, tone, LAST and NEXT for every job state; the desktop line is unchanged', () => {
+  const jobs = [
+    job({ id: 'j_ok', name: 'ok job', last_run_at: at(12, 3, 13, 1), next_run_at: at(12, 4, 13) }),
+    job({ id: 'j_never', name: 'new job', last_run_at: null, last_status: null, next_run_at: at(12, 23, 11, 57) }),
+    job({ id: 'j_paused', name: 'paused job', paused: true, last_run_at: at(12, 1, 9), next_run_at: at(12, 4, 9) }),
+    job({ id: 'j_off', name: 'disabled job', enabled: false, last_run_at: at(12, 1, 9), next_run_at: null }),
+    job({ id: 'j_fail', name: 'failing job', last_status: 'error', failure_streak: 1, last_run_at: at(12, 3, 17) }),
+    job({
+      id: 'j_dlv',
+      name: 'delivery job',
+      last_status: 'delivery_failed',
+      last_run_at: at(12, 3, 16),
+      next_run_at: null
+    })
+  ]
+  const ops = jobsPage(jobs).bots.find(b => b.bot === 'ops')
+  assert.ok(ops)
+  const row = (id: string) => {
+    const j = ops.jobs.find(x => x.key === `ops:${id}`)
+    assert.ok(j, id)
+    return { status: j.status, last: j.last, next: j.next, line: j.line }
+  }
+  assert.deepEqual(row('j_ok'), {
+    status: { text: 'ok', tone: 'ok' },
+    last: 'Today 7:01 AM',
+    next: 'Fri 7:00 AM',
+    line: 'ok job · ok · last checked 7:01 AM · next Fri 7:00 AM'
+  })
+  assert.deepEqual(row('j_never'), {
+    status: { text: 'not run yet', tone: 'neutral' },
+    last: 'Never',
+    next: 'Dec 23 5:57 AM',
+    line: 'new job · not run yet · next Dec 23 5:57 AM'
+  })
+  assert.deepEqual(row('j_paused'), {
+    status: { text: 'paused', tone: 'neutral' },
+    last: 'Tue 3:00 AM',
+    next: 'Paused',
+    line: 'paused job · paused · last checked Tue 3:00 AM'
+  })
+  assert.deepEqual(row('j_off'), {
+    status: { text: 'paused', tone: 'neutral' },
+    last: 'Tue 3:00 AM',
+    next: 'Paused',
+    line: 'disabled job · paused · last checked Tue 3:00 AM'
+  })
+  assert.deepEqual(row('j_fail'), {
+    status: { text: 'failed', tone: 'bad' },
+    last: 'Today 11:00 AM',
+    next: 'Today 3:00 PM',
+    line: 'failing job · failed · last checked 11:00 AM · next 3:00 PM'
+  })
+  assert.deepEqual(row('j_dlv'), {
+    status: { text: 'delivery failed', tone: 'bad' },
+    last: 'Today 10:00 AM',
+    next: '—',
+    line: 'delivery job · delivery failed · last checked 10:00 AM'
+  })
 })
