@@ -49,7 +49,7 @@
 
 ## 4. In-flight phone layout
 
-- [ ] 4.1 Render the totals as the two-column chip grid when narrow, in `src/ui/page.tsx`, with "waiting on you" in the accent color. Verify in the harness at 390 px that five chips sit in three rows and that no figure is orphaned.
+- [x] 4.1 Render the totals as the two-column chip grid when narrow, in `src/ui/page.tsx`, with "waiting on you" in the accent color. Verify in the harness at 390 px that five chips sit in three rows and that no figure is orphaned.
 - [ ] 4.2 In the narrow bot row (`src/ui/in-flight.tsx`):
   - use `phoneParts`;
   - show no cron line in the head;

@@ -24,6 +24,7 @@ import type { GatewaySnapshot, StateSource, SummarySource } from '../core/page-m
 import { buildPage } from '../core/page-model.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import { snoozeUntil } from '../core/snooze.ts'
+import type { TotalsPart } from '../core/totals.ts'
 import { createUndoRunner } from '../core/undo.ts'
 import {
   noteGating,
@@ -65,7 +66,7 @@ function isTyping(el: EventTarget | null): boolean {
 }
 
 /** A section: codicon + accent uppercase label (no count pill), an optional dim aside (In flight totals: right-aligned
- * on desktop, its own line on phone), and one bordered container whose rows are separated by thin lines. */
+ * on desktop, its own full-width block on phone), and one bordered container whose rows are separated by thin lines. */
 function Section(props: {
   icon: string
   title: string
@@ -82,13 +83,30 @@ function Section(props: {
           <span>{props.title}</span>
         </h2>
         {props.aside === undefined || props.aside === null ? null : (
-          <div style={s.sectionAside(props.narrow)}>{props.aside}</div>
+          <div style={props.narrow ? s.phoneAside : s.sectionAside(false)}>{props.aside}</div>
         )}
       </div>
       <div data-mc-box="" style={s.sectionBox}>
         {props.children}
       </div>
     </section>
+  )
+}
+
+/** In-flight totals on phone (design D5): a two-column grid of chips, one figure per chip, so no figure is ever
+ * split across lines; "waiting on you" keeps the accent color. A not-complete note follows the chips. */
+function TotalsChips(props: { parts: TotalsPart[]; note: string | null }) {
+  return (
+    <div style={{ display: 'grid', gap: 6 }}>
+      <div data-mc-chips="" style={s.chipGrid}>
+        {props.parts.map(p => (
+          <span key={p.key} style={p.accent ? { ...s.totalChip, color: color.accent } : s.totalChip} title={p.text}>
+            {p.text}
+          </span>
+        ))}
+      </div>
+      {props.note === null ? null : <div>{props.note}</div>}
+    </div>
   )
 }
 
@@ -706,7 +724,18 @@ export function MissionControlPage() {
             />
           </Section>
 
-          <Section aside={model.totals} icon="pulse" narrow={narrow} title={t('sections.inFlight')}>
+          <Section
+            aside={
+              narrow && model.totalsParts !== null ? (
+                <TotalsChips note={model.totalsNote} parts={model.totalsParts} />
+              ) : (
+                model.totals
+              )
+            }
+            icon="pulse"
+            narrow={narrow}
+            title={t('sections.inFlight')}
+          >
             <InFlightSection compact={model.needsYouEmpty} gap={model.inFlightGap} rows={model.bots} />
           </Section>
 

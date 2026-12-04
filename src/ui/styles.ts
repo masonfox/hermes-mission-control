@@ -320,6 +320,28 @@ export const s = {
   /** The wait: the one strong element of the header (stale overrides the color with amber). */
   phoneWait: { flex: '0 0 auto', fontWeight: 600, color: color.secondary, whiteSpace: 'nowrap' } as CSSProperties,
   phoneTitle: { fontSize: 15, lineHeight: 1.35 } as CSSProperties,
+  /** The section aside on phone: full width under the title (the In-flight totals chips). */
+  phoneAside: {
+    fontSize: 12,
+    color: color.tertiary,
+    textAlign: 'left',
+    minWidth: 0,
+    alignSelf: 'stretch'
+  } as CSSProperties,
+  /** In-flight totals on phone: two columns of chips (design D5). */
+  chipGrid: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 } as CSSProperties,
+  totalChip: {
+    fontSize: 12,
+    lineHeight: '18px',
+    color: color.secondary,
+    border: `1px solid ${color.strokeStrong}`,
+    borderRadius: 6,
+    padding: '4px 8px',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    minWidth: 0
+  } as CSSProperties,
   /** The phone action row; gridTemplateColumns is set per row (main actions 1fr each, ⋯ 44px). */
   phoneActions: { display: 'grid', gap: 6, alignItems: 'stretch', marginTop: 6 } as CSSProperties
 }
