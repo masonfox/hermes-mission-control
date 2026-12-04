@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission Control · Reports modal prototype</title>
+<style>
+/* Tokens: the --ui-* names Hermes supplies. Values = dark preset from scripts/harness/harness.css (see DESIGN.md). */
+:root{
+  --ui-base:#111214;--ui-bg-chrome:#17181b;--ui-bg-elevated:#202226;--ui-bg-quaternary:#23252a;
+  --ui-text-primary:#e8e9ec;--ui-text-secondary:#b4b7bf;--ui-text-tertiary:#868a94;--ui-text-quaternary:#5d616a;
+  --ui-stroke-secondary:#3a3d44;--ui-stroke-tertiary:#2a2c31;
+  --ui-accent:#6ea8fe;--ui-red:#f0686a;--ui-yellow:#e5b345;--ui-green:#4fc483;
+  --ui-row-hover-background:#1b1d21;--ui-row-active-background:#1d2633;--ui-shadow:#00000080;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--ui-bg-chrome);color:var(--ui-text-primary);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+.scroller{height:100%;overflow-y:auto;overflow-x:hidden}
+.page{max-width:880px;margin:0 auto;padding:28px 32px 40px;width:100%}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--ui-text-tertiary);margin:0 0 6px}
+h1.headline{font-size:21px;font-weight:600;line-height:1.3;margin:0 0 8px}
+.since{color:var(--ui-text-tertiary);margin:0 0 20px}
+.section{margin:0 0 24px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 0 8px}
+.section-title{font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--ui-accent);margin:0}
+.aside{font-size:12px;color:var(--ui-text-tertiary)}
+.box{border:1px solid var(--ui-stroke-secondary);border-radius:6px;overflow:hidden}
+.empty{padding:14px 10px;color:var(--ui-text-secondary)}
+.kbd-hint{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:var(--ui-text-tertiary);padding-top:10px;border-top:1px solid var(--ui-stroke-tertiary)}
+kbd{font:600 11px var(--font-mono);border:1px solid var(--ui-stroke-secondary);border-radius:4px;padding:0 5px;line-height:16px;color:var(--ui-text-secondary)}
+
+/* ── Group card (one per report type) ── */
+.group{border-bottom:1px solid var(--ui-stroke-tertiary);position:relative}
+.group:last-child{border-bottom:0}
+.group-head{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;cursor:pointer;width:100%;background:transparent;border:0;text-align:left;outline:none}
+.group-head:hover{background:var(--ui-row-hover-background)}
+.group-head.kb{box-shadow:inset 2px 0 0 0 var(--ui-accent);outline:1px solid var(--ui-stroke-secondary);outline-offset:2px}
+.group-grid{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:14px minmax(0,1fr);align-items:baseline}
+.dot-unread{display:inline-block;width:7px;height:7px;border-radius:999px;background:var(--ui-accent);margin-top:6px}
+.title{color:var(--ui-text-primary);font-weight:500;overflow-wrap:anywhere}
+.title.unread{font-weight:600}
+.meta{font-size:12px;color:var(--ui-text-tertiary);margin-top:2px;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center}
+.summary{color:var(--ui-text-secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{flex:0 0 auto;margin-top:4px;color:var(--ui-text-tertiary)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;line-height:16px;padding:1px 7px;border-radius:999px;white-space:nowrap;color:var(--ui-text-secondary)}
+.pill i{display:inline-block;width:6px;height:6px;border-radius:999px}
+.pill.bad{border:1px solid color-mix(in srgb,var(--ui-red) 55%,transparent);background:color-mix(in srgb,var(--ui-red) 16%,transparent)}
+.pill.bad i{background:var(--ui-red)}
+.pill.ok{border:1px solid color-mix(in srgb,var(--ui-green) 55%,transparent);background:color-mix(in srgb,var(--ui-green) 16%,transparent)}
+.pill.ok i{background:var(--ui-green)}
+.pill.neutral{border:1px solid var(--ui-stroke-secondary)}
+.pill.neutral i{background:var(--ui-text-quaternary)}
+.tag{font-size:11px;font-weight:600;color:var(--ui-text-secondary);border:1px solid var(--ui-stroke-tertiary);border-radius:4px;padding:0 5px;line-height:16px}
+.skel{height:10px;border-radius:4px;background:var(--ui-bg-quaternary);margin:8px 0}
+
+/* ── Buttons (kit look) ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-quaternary);cursor:pointer;font-size:12px}
+.btn:hover{background:var(--ui-row-hover-background)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ui-text-secondary)}
+.btn.ghost:hover{background:var(--ui-row-hover-background)}
+.btn.text{border-color:transparent;background:transparent;color:var(--ui-accent);padding:0 4px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.run:focus-visible,.icon:focus-visible,.group-head:focus-visible{outline:1px solid var(--ui-accent);outline-offset:0;border-color:var(--ui-accent)}
+.icon{width:28px;height:28px;padding:0;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--ui-text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1}
+.icon:hover{background:var(--ui-row-hover-background)}
+.icon:disabled{opacity:.35;cursor:default}
+
+/* ── Overlay ── */
+.scrim{position:fixed;inset:0;background:var(--ui-shadow);display:grid;place-items:center;padding:24px;z-index:50}
+.scrim[hidden]{display:none}
+.dlg{width:min(880px,100%);height:min(88vh,840px);background:var(--ui-bg-chrome);border:1px solid var(--ui-stroke-secondary);border-radius:6px;box-shadow:0 16px 48px var(--ui-shadow);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;position:relative}
+.dlg-head{display:flex;align-items:flex-start;gap:10px;padding:12px 14px 10px;border-bottom:1px solid var(--ui-stroke-tertiary);min-width:0}
+.dlg-title{flex:1 1 auto;min-width:0}
+.dlg-title h2{margin:0;font-size:15px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.dlg-title .meta{margin-top:3px}
+.stepper{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+.stepper .pos{font-size:12px;color:var(--ui-text-tertiary);padding:0 6px;white-space:nowrap;min-width:64px;text-align:center}
+.dlg-body{overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 20px;min-width:0;outline:none}
+.dlg-body:focus-visible{box-shadow:inset 0 0 0 1px var(--ui-stroke-secondary)}
+.dlg-foot{border-top:1px solid var(--ui-stroke-tertiary);padding:8px 14px;display:grid;gap:8px;background:var(--ui-bg-chrome)}
+.actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.actions .sp{flex:1}
+.hint{font-size:11px;color:var(--ui-text-tertiary)}
+textarea.field{width:100%;min-height:64px;resize:vertical;background:var(--ui-bg-elevated);border:1px solid var(--ui-text-tertiary);color:var(--ui-text-primary);border-radius:6px;padding:6px 8px;font:inherit}
+textarea.field::placeholder{color:var(--ui-text-secondary);opacity:1}
+textarea.field:hover{border-color:var(--ui-text-secondary)}
+textarea.field:focus,textarea.field:focus-visible{border-color:var(--ui-accent);outline:1px solid var(--ui-accent);outline-offset:0}
+.notice{border:1px solid var(--ui-stroke-secondary);border-radius:6px;background:var(--ui-bg-quaternary);padding:10px 12px;display:grid;gap:6px;margin:0 0 12px}
+.notice.bad{border-color:color-mix(in srgb,var(--ui-red) 55%,transparent)}
+.notice b{color:var(--ui-text-primary)}
+.notice code{font-family:var(--font-mono);font-size:12px}
+
+/* Variant B: run rail */
+.v-b .dlg{grid-template-columns:minmax(0,1fr) 216px}
+.v-b .dlg-head,.v-b .dlg-body,.v-b .dlg-foot{grid-column:1}
+.rail{grid-column:2;grid-row:1 / span 3;border-left:1px solid var(--ui-stroke-tertiary);display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;background:var(--ui-base)}
+.rail-head{padding:12px 12px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.rail-list{overflow-y:auto;overscroll-behavior:contain;padding:0 6px 8px;display:grid;align-content:start;gap:1px;margin:0;list-style:none}
+.run{display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:4px;width:100%;text-align:left;border:0;background:transparent;border-radius:4px;padding:6px 6px;cursor:pointer;color:var(--ui-text-secondary);font-size:12px;min-height:30px}
+.run:hover{background:var(--ui-row-hover-background)}
+.run[aria-current=true]{background:var(--ui-row-active-background);color:var(--ui-text-primary)}
+.run .when{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run.unread .when{font-weight:600;color:var(--ui-text-primary)}
+.run .dot6{width:6px;height:6px;border-radius:999px;background:var(--ui-red);display:inline-block}
+.run .dot7{width:7px;height:7px;border-radius:999px;background:var(--ui-accent);display:inline-block}
+.run .lt{font-size:11px;color:var(--ui-text-tertiary)}
+.v-b .runs-btn,.v-b .pos-wrap-hide{display:none}
+.v-b .dlg-head .stepper .pos{display:none}
+
+/* Variants A and C: history popover under the header */
+.pop{position:absolute;right:12px;top:54px;width:min(300px,calc(100% - 24px));max-height:min(60vh,420px);overflow:auto;background:var(--ui-bg-elevated);border:1px solid var(--ui-stroke-secondary);border-radius:6px;box-shadow:0 12px 32px var(--ui-shadow);padding:6px;z-index:5}
+.pop[hidden]{display:none}
+.pop-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 6px 8px}
+.run[aria-current=true] .when{color:var(--ui-text-primary);font-weight:600}
+.pop .run{padding:6px}
+
+/* Variant C: right drawer */
+.v-c .scrim{display:block;padding:0;background:var(--ui-shadow)}
+.v-c .dlg{position:absolute;top:0;right:0;bottom:0;height:auto;width:min(560px,100%);border-radius:0;border-width:0 0 0 1px;box-shadow:-12px 0 40px var(--ui-shadow)}
+.v-c .rail{display:none}
+.v-a .rail{display:none}
+.runs-btn{display:inline-flex}
+
+/* Report markdown (same rules as page-style.tsx data-mc-md) */
+.md{overflow-wrap:anywhere;min-width:0;line-height:1.5;color:var(--ui-text-secondary)}
+.dlg-body .md{font-size:14px;line-height:1.55}
+.dlg-body .md .tbl{border:1px solid var(--ui-stroke-secondary);border-radius:6px}
+.dlg-body .md .tbl th:first-child,.dlg-body .md .tbl td:first-child{border-left:0}
+.dlg-body .md .tbl th:last-child,.dlg-body .md .tbl td:last-child{border-right:0}
+.dlg-body .md .tbl tr:first-child th{border-top:0}.dlg-body .md .tbl tr:last-child td{border-bottom:0}
+.dlg-body .md table,.dlg-body .md th,.dlg-body .md td{font-size:12.5px}
+.dlg-body,.rail-list,.pop,.tbl,.md pre{scrollbar-width:thin;scrollbar-color:var(--ui-stroke-secondary) transparent}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md p,.md ul,.md ol,.md blockquote,.md pre,.md .tbl{margin:0 0 10px}
+.md h1,.md h2,.md h3,.md h4{color:var(--ui-text-primary);font-weight:600;line-height:1.3;margin:14px 0 6px}
+.md h1{font-size:17px}.md h2{font-size:15px}.md h3{font-size:14px}.md h4{font-size:13px}
+.md strong{color:var(--ui-text-primary);font-weight:600}
+.md a{color:var(--ui-accent);text-decoration:underline;text-underline-offset:2px}
+.md ul,.md ol{padding-left:22px}.md li{margin:2px 0}.md li>ul,.md li>ol{margin:2px 0}
+.md blockquote{border-left:3px solid var(--ui-stroke-secondary);padding:2px 0 2px 12px;color:var(--ui-text-secondary)}
+.md code{font-family:var(--font-mono);font-size:12px;background:var(--ui-bg-quaternary);border-radius:4px;padding:1px 4px;color:var(--ui-text-primary)}
+.md pre{background:var(--ui-bg-quaternary);border-radius:6px;padding:8px 10px;overflow-x:auto;overflow-wrap:normal}
+.md pre code{background:none;padding:0;white-space:pre}
+.md hr{border:0;border-top:1px solid var(--ui-stroke-tertiary);margin:12px 0}
+.md .tbl{overflow-x:auto;max-width:100%}
+.md table{border-collapse:collapse;font-size:12px}
+.md th,.md td{border:1px solid var(--ui-stroke-tertiary);padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:normal}
+.md th{background:var(--ui-bg-quaternary);color:var(--ui-text-primary);font-weight:600}
+
+/* Tweaks (prototype only) */
+.tw{position:fixed;left:12px;bottom:12px;z-index:100;font-size:12px}
+.tw>button{height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-elevated);cursor:pointer;color:var(--ui-text-secondary)}
+.tw-panel{position:absolute;left:0;bottom:36px;width:244px;background:var(--ui-bg-elevated);border:1px solid var(--ui-stroke-secondary);border-radius:6px;padding:10px;display:grid;gap:10px;box-shadow:0 12px 32px var(--ui-shadow)}
+.tw-panel[hidden]{display:none}
+.tw-panel .lbl{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--ui-text-tertiary);margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{height:26px;padding:0 8px;border-radius:4px;border:1px solid var(--ui-stroke-secondary);background:transparent;cursor:pointer;color:var(--ui-text-secondary)}
+.seg button[aria-pressed=true]{background:var(--ui-row-active-background);color:var(--ui-text-primary);border-color:var(--ui-accent)}
+
+/* Narrow (phone): full-screen sheet, rail becomes Runs popover, 44px targets */
+@media (max-width:640px){
+  .page{padding:16px 16px 32px}
+  h1.headline{font-size:18px}
+  .scrim{padding:0}
+  .dlg,.v-c .dlg{position:fixed;inset:0;width:100%;height:100%;border-radius:0;border:0;grid-template-columns:minmax(0,1fr)}
+  .v-b .dlg{grid-template-columns:minmax(0,1fr)}
+  .rail{display:none!important}
+  .v-b .runs-btn{display:inline-flex}
+  .v-b .dlg-head .stepper .pos{display:block}
+  .tw{display:none}
+  .dlg-head{padding:6px 6px 8px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:start}
+  .dlg-title{grid-column:1;grid-row:1;padding-top:6px}
+  #close{grid-column:2;grid-row:1}
+  .stepper{grid-column:1 / span 2;grid-row:2;width:100%;justify-content:space-between;padding-right:8px}
+  .kbhint{display:none}
+  .dlg-foot{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .actions .sp{display:none}
+  #replybtn{grid-column:1 / -1}
+  .btn{white-space:nowrap}
+  .icon,.btn{min-height:44px;min-width:44px}
+  .stepper .pos{flex:1}
+  .dlg-body{padding:12px 14px 20px}
+  .actions .btn{flex:1 1 0}
+  .pop{left:8px;right:8px;width:auto;top:auto;bottom:0;max-height:70vh;border-radius:6px 6px 0 0;position:fixed}
+  .pop .run{min-height:44px}
+  .group-head{padding:12px 10px}
+}
+@media (prefers-reduced-motion:no-preference){.chev{transition:transform 120ms ease}}
+</style>
+</head>
+<body class="v-b">
+<div class="scroller" id="scroller"><main class="page" id="page"></main></div>
+<div class="scrim" id="scrim" hidden></div>
+<div class="tw" id="tw"></div>
+<script>
+const DATA = {"groups":[{"id":"77c0a1e4b3d9","name":"ops infra scout","bot":"ops","runs":[{"id":"20261204_110000_scout","ts":1796400000000,"unread":true,"status":"failed","text":"","error":"ssh: connect to host 192.168.86.55 port 22: Operation timed out\nstep 2 of 5 (docker ps)","preview":""},{"id":"20261204_100000_scout","ts":1796396400000,"unread":false,"status":"ok","text":"# Infra scout - 2026-12-04 10:00\n\n**1 service unhealthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.local | honcho-api | unhealthy | 38h | 2.1% | 412 MiB | 0 | HTTP unconfirmed | TCP 8000 open |\n| honcho-db | foxnas-v2.local | honcho-db | healthy | 38h | 0.8% | 280 MiB | 0 | pg_isready ok | |\n| victorialogs | foxnas-v2.local | victorialogs | healthy | 6d | 1.4% | 910 MiB | 0 | /health 200 | ~4k lines/hr from overseerr |\n\n## Command used\n```sh\nssh nas /usr/local/bin/docker ps --format '{{.Names}}\\t{{.Status}}\\t{{.Ports}}' | grep -v healthy   # long on purpose so the block has to scroll sideways instead of widening the dialog xxxxxxxxxxxxxxxxxxxx\n```\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Infra scout - 2026-12-04 10:00\n\n**1 service unhealthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.lo"},{"id":"20261204_090000_scout","ts":1796392800000,"unread":false,"status":"ok","text":"# Infra scout - 2026-12-04 09:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.local | honcho-api | unhealthy | 38h | 2.1% | 412 MiB | 0 | HTTP unconfirmed | TCP 8000 open |\n| honcho-db | foxnas-v2.local | honcho-db | healthy | 38h | 0.8% | 280 MiB | 0 | pg_isready ok | |\n| victorialogs | foxnas-v2.local | victorialogs | healthy | 6d | 1.4% | 910 MiB | 0 | /health 200 | ~4k lines/hr from overseerr |\n\n## Command used\n```sh\nssh nas /usr/local/bin/docker ps --format '{{.Names}}\\t{{.Status}}\\t{{.Ports}}' | grep -v healthy   # long on purpose so the block has to scroll sideways instead of widening the dialog xxxxxxxxxxxxxxxxxxxx\n```\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Infra scout - 2026-12-04 09:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.l"},{"id":"20261204_080000_scout","ts":1796389200000,"unread":false,"status":"ok","text":"# Infra scout - 2026-12-04 08:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.local | honcho-api | unhealthy | 38h | 2.1% | 412 MiB | 0 | HTTP unconfirmed | TCP 8000 open |\n| honcho-db | foxnas-v2.local | honcho-db | healthy | 38h | 0.8% | 280 MiB | 0 | pg_isready ok | |\n| victorialogs | foxnas-v2.local | victorialogs | healthy | 6d | 1.4% | 910 MiB | 0 | /health 200 | ~4k lines/hr from overseerr |\n\n## Command used\n```sh\nssh nas /usr/local/bin/docker ps --format '{{.Names}}\\t{{.Status}}\\t{{.Ports}}' | grep -v healthy   # long on purpose so the block has to scroll sideways instead of widening the dialog xxxxxxxxxxxxxxxxxxxx\n```\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Infra scout - 2026-12-04 08:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.l"},{"id":"20261204_070000_scout","ts":1796385600000,"unread":false,"status":"ok","text":"# Infra scout - 2026-12-04 07:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.local | honcho-api | unhealthy | 38h | 2.1% | 412 MiB | 0 | HTTP unconfirmed | TCP 8000 open |\n| honcho-db | foxnas-v2.local | honcho-db | healthy | 38h | 0.8% | 280 MiB | 0 | pg_isready ok | |\n| victorialogs | foxnas-v2.local | victorialogs | healthy | 6d | 1.4% | 910 MiB | 0 | /health 200 | ~4k lines/hr from overseerr |\n\n## Command used\n```sh\nssh nas /usr/local/bin/docker ps --format '{{.Names}}\\t{{.Status}}\\t{{.Ports}}' | grep -v healthy   # long on purpose so the block has to scroll sideways instead of widening the dialog xxxxxxxxxxxxxxxxxxxx\n```\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Infra scout - 2026-12-04 07:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.l"},{"id":"20261204_060000_scout","ts":1796382000000,"unread":false,"status":"ok","text":"# Infra scout - 2026-12-04 06:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.local | honcho-api | unhealthy | 38h | 2.1% | 412 MiB | 0 | HTTP unconfirmed | TCP 8000 open |\n| honcho-db | foxnas-v2.local | honcho-db | healthy | 38h | 0.8% | 280 MiB | 0 | pg_isready ok | |\n| victorialogs | foxnas-v2.local | victorialogs | healthy | 6d | 1.4% | 910 MiB | 0 | /health 200 | ~4k lines/hr from overseerr |\n\n## Command used\n```sh\nssh nas /usr/local/bin/docker ps --format '{{.Names}}\\t{{.Status}}\\t{{.Ports}}' | grep -v healthy   # long on purpose so the block has to scroll sideways instead of widening the dialog xxxxxxxxxxxxxxxxxxxx\n```\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Infra scout - 2026-12-04 06:00\n\n**All services healthy.** Containers checked over SSH on foxnas.\n\n## Containers\n| Service | Host | Container | State | Uptime | CPU | Mem | Restarts | Last health check | Note |\n|---|---|---|---|---|---|---|---|---|---|\n| honcho-api | foxnas-v2.l"}]},{"id":"bd7e41a0c9f2","name":"BookOrbit Book Dock Triage","bot":"librarian","runs":[{"id":"20261204_090000_dock","ts":1796392800000,"unread":true,"status":"ok","text":"# Book Dock triage - 2026-12-04\n\n**3 files waiting in the dock.** Two are likely duplicates of books already in the library.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epub | different edition | file |\n| unknown-scan-0042.pdf | pdf | none | retry metadata fetch |\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Book Dock triage - 2026-12-04\n\n**3 files waiting in the dock.** Two are likely duplicates of books already in the library.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epu"},{"id":"20261203_090000_dock","ts":1796306400000,"unread":false,"status":"ok","text":"# Book Dock triage - 2026-12-03\n\n**0 files waiting in the dock.** Nothing needs a decision.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epub | different edition | file |\n| unknown-scan-0042.pdf | pdf | none | retry metadata fetch |\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Book Dock triage - 2026-12-03\n\n**0 files waiting in the dock.** Nothing needs a decision.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epub | different edition | file |\n| "},{"id":"20261202_090000_dock","ts":1796220000000,"unread":false,"status":"ok","text":"# Book Dock triage - 2026-12-02\n\n**2 files waiting in the dock.** Nothing needs a decision.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epub | different edition | file |\n| unknown-scan-0042.pdf | pdf | none | retry metadata fetch |\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Book Dock triage - 2026-12-02\n\n**2 files waiting in the dock.** Nothing needs a decision.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epub | different edition | file |\n| "},{"id":"20261201_090000_dock","ts":1796133600000,"unread":false,"status":"ok","text":"# Book Dock triage - 2026-12-01\n\n**5 files waiting in the dock.** Nothing needs a decision.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epub | different edition | file |\n| unknown-scan-0042.pdf | pdf | none | retry metadata fetch |\n\n*Prototype fixture: this run body is not real report text.*\n","preview":"# Book Dock triage - 2026-12-01\n\n**5 files waiting in the dock.** Nothing needs a decision.\n\n| File | Format | Match | Suggested action |\n|---|---|---|---|\n| Fear and Trembling.epub | epub | exact | discard |\n| The Essential Kierkegaard.epub | epub | different edition | file |\n| "}]},{"id":"fb33ded40c55","name":"Daily Executive Briefing","bot":"default","runs":[{"id":"20261204_070100_brief","ts":1796385660000,"text":"# Executive Briefing - 2026-12-04\n**Decision required.**\n\n## Executive Summary\nGateway is running and the Notes mount is present. Honcho is the one soft spot: its TCP port answers but `honcho-api` shows \"unhealthy\" in Docker (up 38h), and my HTTP check failed locally. Progress is mostly infra and specs (push alerting, centralized logging, ask-block contract, Mission Control plan). Two ops cards are waiting on you.\n\n## Decisions Required\n- **Webapp preference-sync audit: Webapp preference-sync baseline audit and origin hardening (t_d8aab66d)** (ASK, verbatim): needs an authenticated Webapp session for the cross-origin sync test. Options: (1) save a login in an ops browser profile via browser_vault, then ops runs the test; (2) you run the 2-browser check (steps in card comment). RECOMMEND: 1. Why: sync proof (b) can't be done unauthenticated; `webapp.public_url` is left unset pending your URL/HTTPS decision.\n- **Direct push alerting: ntfy + Kuma notifications + dead-man's switch (t_3c0d4368):** blocked needs_input. Needs you to create a Healthchecks.io account and paste the two ping URLs (I did not see a formal ask block). Recommendation: do it when convenient; the rest of the work is done first. Delay only leaves the dead-man's switch unbuilt.\n- **Finished PR cards wait on Mason silently ([default/adhoc] Finished PR cards wait on Mason silently (block-loop + active_pr guard) (t_cd18e5d7)):** blocked on default's own card. I could not read its block reason; it proposes using review instead of block for finished PRs. Treat as needing a look, not urgent.\n\n## Outcomes Delivered\n- **VERIFIED (Kanban done):** Preview native-scan duplicates (t_3b3fb006) closed with no merges. You said they are different editions, so last briefing's approval request is withdrawn. You can dismiss them as not-duplicates in BookOrbit.\n- **VERIFIED (Kanban done + git):** ops: Investigate noisy Overseerr logs (~4k lines/hr) in VictoriaLogs (t_10782d95). Orca AskUserQuestion deadlock ([default/adhoc] Orca agents deadlock on AskUserQuestion; replies queue forever (t_b15057f2)) and missing message_agent tool ([default/adhoc] message_agent tool missing in Desktop direct-SDK session (t_809e3e10)) closed.\n- **VERIFIED (git):** ntfy/Kuma alerting spec, tunnel-watch monitoring, centralized logging spec (VictoriaLogs+Alloy+Dozzle), and the ask-block contract (b428ddf, 90f5f45, f66c771, d46ee48).\n- Kanban totals: 142 done (40 completed in the last ~25h).\n\n## Work in Progress\n- Cover-fix chain unchanged: Implement cover-correction script for smart-scope 13 (t_ef6d88f1) scheduled; Create a librarian cron to correct missing book and or audiobook covers using this filter (t_a45eab93) and Schedule librarian cover-fix cron job (t_536976e6) todo.\n- Book Dock tracing: Trace Book Dock staging leftovers after filing or cancellation (t_b0d44166) scheduled.\n- Ops: Verify Sonarr error rate has dropped after fix (t_ef6e2cee) scheduled; [ops/ops-scout] sonarr: 320 error/fatal lines/1h (t_5e11cd68) todo, so the fix may not have held.\n- Open OpenSpec changes (5) unchanged and not reviewed.\n\n## Risks and Exceptions\n- **Honcho:** `honcho-api` Docker status \"unhealthy\" (up 38h). TCP 8000 open. My curl returned 000 instantly, which may be an environment issue, so the HTTP state is unconfirmed. Earlier unhealthy cards were closed but it seems to recur. Ops should recheck. I did not file a card for it, and none is open.\n- **Blocked column (3):** `blocked_monitor.py` failed here (\"unable to open database file\"), so I used a manual query. All three are about 12-13h old, with no LOOP flag known. Webapp preference-sync baseline audit and origin hardening (t_d8aab66d) and Direct push alerting: ntfy + Kuma notifications + dead-man's switch (t_3c0d4368) are NEEDS-DECISION (above). [default/adhoc] Finished PR cards wait on Mason silently (block-loop + active_pr guard) (t_cd18e5d7) is unclassified.\n- The previously reported series-audit blocked cards no longer appear blocked.\n- Briefing cron deliver target is still \"inbox\" while Switch exec-brief cron fb33ded40c55 deliver to Inbox (t_4a617bc6) is scheduled. Low risk.\n- NFS mounts present: book-ingest, books, read-aloud jobs, silverbullet-notes.\n\n## Proactive Discoveries\n- ops: Investigate noisy Overseerr logs (~4k lines/hr) in VictoriaLogs (t_10782d95), done. [ops/ops-scout] sonarr: 320 error/fatal lines/1h (t_5e11cd68), todo, 15h.\n- default: [default/adhoc] Finished PR cards wait on Mason silently (block-loop + active_pr guard) (t_cd18e5d7), blocked. Orca deadlock ([default/adhoc] Orca agents deadlock on AskUserQuestion; replies queue forever (t_b15057f2)) and message_agent gap ([default/adhoc] message_agent tool missing in Desktop direct-SDK session (t_809e3e10)), done.\n- Nothing auto-filed is older than 3 days and unresolved.\n\n## Today's Priorities\n1. **Mason:** unblock the two ops cards (Webapp preference-sync baseline audit and origin hardening (t_d8aab66d), Direct push alerting: ntfy + Kuma notifications + dead-man's switch (t_3c0d4368)).\n2. **Ops:** diagnose why honcho-api is unhealthy, and confirm Sonarr errors ([ops/ops-scout] sonarr: 320 error/fatal lines/1h (t_5e11cd68)).\n3. **Librarian:** cover-correction script (Implement cover-correction script for smart-scope 13 (t_ef6d88f1)).\n4. **Default:** fix the blocked_monitor.py database access error, and resolve [default/adhoc] Finished PR cards wait on Mason silently (block-loop + active_pr guard) (t_cd18e5d7).\n5. **Default:** self-discovery review on 2026-12-23.\n\n## Operational Scorecard\n| Metric | Value |\n|---|---|\n| Done (total) | 142 (40 in last ~25h) |\n| Running | 0 |\n| Blocked | 3 |\n| Todo / scheduled | 4 / 5 |\n| Awaiting human approval | 2 |\n| Review / triage | 0 / 0 |\n| Failed executions | none seen (not fully checked) |\n| Honcho | container unhealthy; HTTP unconfirmed |\n| Gateway | running (launchd ai.hermes.gateway) |\n| Model usage | not available |\n\nauto-filed ops: filed 3 / done 2 / archived 0 (open 1, stuck 0)\nauto-filed default: filed 3 / done 2 / archived 0 (open 1, stuck 0)\n\nDecision required.\n","unread":true,"status":"ok","preview":"# Executive Briefing - 2026-12-04\n**Decision required.**\n\n## Executive Summary\nGateway is running and the Notes mount is present. Honcho is the one soft spot: its TCP port answers but `honcho-api` shows \"unhealthy\" in Docker (up 38h), and my HTTP check failed locally. Progress is"},{"id":"20261203_070100_brief","ts":1796299260000,"text":"# Executive Briefing - 2026-12-03\n**Decision required.**\n\n## Executive Summary\nServices are healthy. Honcho returned HTTP 200, all NFS mounts are present (including Notes), and the gateway and dashboard are both loaded in launchd. About 71 cards finished in the last 25 hours, mostly specialist model right-sizing and the finding-to-card helper. Six librarian cards are blocked. One of them, the duplicate merges, needs your approval.\n\n## Decisions Required\n- **Approve book merges: Preview native-scan duplicates (t_3b3fb006).** Librarian previewed three merge groups and merged nothing.\n  - Group 1: #3450 into #3442.\n  - Group 2: #3440 and #3448 into #3305.\n  - Group 3: #3299 and #3302 into #3227. The alternative survivor is #3302.\n  - #3303 is a different edition and is left alone.\n  - Recommendation: reply `approve all`. Librarian re-runs each preview right before its merge. Merges are hard to undo, so skim the card comment first if unsure.\n  - Delay costs nothing but clutter.\n- The four series-audit cards (below) are blocked with no recorded reason and are about 6-24h old. They may need a decision, but I could not tell from the data. Triage is below.\n\n## Outcomes Delivered\n- **VERIFIED (git log):** dev, ops and librarian now run on claude-subscription-directsdk (sonnet), and cron and aux models were right-sized (47c89c3, 6e3b332).\n- **VERIFIED (Kanban done + git):** the shared finding-to-card helper is wired into series-audit and scout (Build the finding-to-card helper and wire series-audit and scout to it (Phases 1+2) (t_01cd8720); 17dfafa). The chief-of-staff role and decision ledger are defined (2360ce6). The card-references core patch is applied locally (36e3632).\n- **VERIFIED (Kanban done):** ops fixed a read-aloud worker exit 1 (Diagnose and fix launchd com.bookorbit.read-aloud-worker-update exit 1 (t_e99d7401)). Honcho unhealthy and \"insufficient credits\" findings were closed ([ops/ops-scout] container honcho-api unhealthy (t_cc2b1998), Triage Honcho 'insufficient API credits' memory failure (key/limit) (t_2d95dff2)). A managed-worker refusal was diagnosed ([default/adhoc] ops managed worker refused: 'Kanban execution unknown' (t_33149a4f gave u… (t_bf23371b); 979197e).\n- **REPORTED:** librarian improved metadata for low-score books (Improve metadata for books in 'Improve Metadata' scope (score < 80) (t_f1b9a8d2), [librarian/librarian-scout] 15 book(s) below metadataScore 80 (t_17df499b)).\n\n## Work in Progress\n- The cover-fix chain is unchanged: Implement cover-correction script for smart-scope 13 (t_ef6d88f1) is scheduled. Create a librarian cron to correct missing covers (t_a45eab93) and Schedule librarian cover-fix cron job (t_536976e6) are todo.\n- Book Dock tracing has moved on. Trace Book Dock staging leftovers after filing or cancellation (t_b0d44166) no longer appears blocked. Check for a natural upcoming ingest and capture before/after staging trace (t_01c3db15) is blocked as an event wait, scheduled until about 15:00 EST. The \"Write findings\" card (Write findings: documented lifecycle or reproducible app-side finding (t_cd07e69d)) is todo.\n- Open OpenSpec changes: `dev-escalation-only-review`, `general-card-references-core`, `ops-audit-mac-mini-privilege-scope`, `ops-decommission-silverbullet-ai-space`, `ops-gateway-launchd-supervision`. I did not review them.\n\n## Risks and Exceptions\nBlocked column (6, all librarian, all 6-24h, no LOOP flags):\n- Preview native-scan duplicates (t_3b3fb006): NEEDS-DECISION. See above.\n- Check for a natural upcoming ingest (t_01c3db15): WAITING on an event, no action needed.\n- Series-audit cards: Series-audit duplicate_index ([librarian/series-audit] duplicate_index (6 member(s)) (t_f1269e55)), edition_series_mismatch ([librarian/series-audit] edition_series_mismatch (6 member(s)) (t_d1d046f3)), inconsistent_series_name ([librarian/series-audit] inconsistent_series_name (7 member(s)) (t_1b0308f8)) and missing_index ([librarian/series-audit] missing_index (7 member(s)) (t_c5270358)). All are blocked with reason \"initial_status\", which suggests the filing helper creates them blocked. They are not stuck on any person. This is likely a helper quirk, so I'm flagging it for librarian to confirm. Treat as WAITING/unclassified.\n- **Briefing delivery:** the cron shows delivery \"inbox\", but the previous run's bot-chat delivery still shows queued and unconfirmed. Low risk, since the file in Notes is the source of truth.\n- The `ops-gateway-launchd-supervision` change is still open though the service is loaded, so it may need archiving (ops housekeeping).\n\n## Proactive Discoveries\nAuto-filed cards, filed in the last ~25h (all done unless noted):\n- ops: Diagnose and fix launchd com.bookorbit.read-aloud-worker-update exit 1 (t_e99d7401, done). Honcho-api unhealthy ([ops/ops-scout] container honcho-api unhealthy (t_cc2b1998), done).\n- default: Triage Honcho 'insufficient API credits' memory failure (t_2d95dff2, done).\n- librarian: Improve metadata for books in 'Improve Metadata' scope (t_f1b9a8d2, done).\n- Nothing stuck for more than 3 days. The series-audit cards have no idempotency key matching the glob and are not counted here.\n\n## Today's Priorities\n1. **Mason:** reply to approve or adjust the three merges (Preview native-scan duplicates: Fear and Trembling and The Essential Kierkegaard (t_3b3fb006)).\n2. **Librarian:** clarify why the four series-audit cards sit blocked, and capture the ingest trace (Check for a natural upcoming ingest and capture before/after staging trace (t_01c3db15)).\n3. **Librarian:** implement the cover-correction script (Implement cover-correction script for smart-scope 13 (t_ef6d88f1)).\n4. **Ops:** progress the privilege scope audit and archive the launchd change.\n5. **Default:** the self-discovery 3-week review is on 2026-12-23.\n\n## Operational Scorecard\n| Metric | Value |\n|---|---|\n| Kanban done (total) | 102 (71 completed in last 25h) |\n| Running | 0 |\n| Blocked | 6 |\n| Todo / scheduled | 4 / 2 |\n| Awaiting human approval | 1 (Preview native-scan duplicates: Fear and Trembling and The Essential Kierkegaard (t_3b3fb006)) |\n| Review or triage | 0 / 0 |\n| Failed executions | none seen (not fully checked) |\n| Honcho | HTTP 200 |\n| Gateway and dashboard | running (launchd) |\n| Model usage | not available |\n\nauto-filed ops: filed 2 / done 2 / archived 0 (open 0, stuck 0)\nauto-filed librarian: filed 2 / done 1 / archived 1 probe (open 0, stuck 0)\nauto-filed default: filed 3 / done 3 / archived 0 (open 0, stuck 0)\n\nDecision required.\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-12-03\n**Decision required.**\n\n## Executive Summary\nServices are healthy. Honcho returned HTTP 200, all NFS mounts are present (including Notes), and the gateway and dashboard are both loaded in launchd. About 71 cards finished in the last 25 hours, mos"},{"id":"20261202_070100_brief","ts":1796212860000,"text":"# Executive Briefing - 2026-12-02\n**Decision required.**\n\n## Executive Summary\nServices are healthy. Honcho returned HTTP 200, all NFS mounts are present (including Notes), and the dashboard and gateway are both running under launchd. The gateway cutover from the last brief is done. The self-discovery loop has shipped and its scouts are live. One card still needs you: t_b0d44166.\n\n## Decisions Required\n- **Unblock t_b0d44166 (librarian, blocked, needs_input, 6-24h old).** It needs a real ingest to observe Book Dock staging leftovers. The staging root and Book Dock were empty at the last check.\n  - Recommendation: drop a real book into ingest when convenient and tell librarian. Auto-finalize is on, so timing matters.\n  - Delay costs nothing except that the card stays open.\n  - Blocked-monitor class: WAITING / NEEDS-DECISION.\n\n## Outcomes Delivered\n- **VERIFIED (Kanban done + git):** the gateway is under launchd supervision (t_169d4cd4, t_13980e91). `launchctl list` shows `ai.hermes.gateway` (PID 95059) and `ai.hermes.dashboard`.\n- **VERIFIED:** the launchctl guard fix was applied via a scoped allowlist (t_d3b3ddc2, t_23e29049, t_44e92572; commit 0ad81e1).\n- **VERIFIED:** the Scribe skills and brief archive are done (t_3384329d; 9f15952).\n- **VERIFIED:** self-discovery loop steps 1-5 are done (t_45ea082e, t_84672ef3, t_29c7f1e6, t_28ff4ab6, t_bc494f45). The friction-report selftests deduped and closed.\n- **VERIFIED:** the ghost stack and mysql container were removed from the NAS (t_83ca0f43, t_903b5915). Tailscale and mosh are installed (t_7bfe0b19).\n\n## Work in Progress\n- Librarian cover-fix for smart-scope 13: t_ef6d88f1 is scheduled. t_a45eab93 and t_536976e6 are todo.\n- t_375496b5 is scheduled, waiting on a Hermes native-inbox release. A Monday cron checks for it.\n- Open OpenSpec changes (I did not review them): `dev-escalation-only-review`, `ops-audit-mac-mini-privilege-scope`, `ops-decommission-silverbullet-ai-space`, `ops-gateway-launchd-supervision`.\n\n## Risks and Exceptions\n- **t_b0d44166** (blocked, librarian, 6-24h, no LOOP flag): see Decisions Required.\n- **Briefing cron delivery:** the previous run is still \"queued\" on bot-chat and unconfirmed. Delivery is set to `local`, so this is low risk.\n- `ops-gateway-launchd-supervision` is still open as an OpenSpec change even though the service is loaded. It may need archiving. This is ops housekeeping.\n\n## Proactive Discoveries\nAuto-filed cards: 8 filed this week (4 are selftests, not listed). None are stuck. Top items:\n- ops: t_13980e91 (done). The gateway plist was installed but not loaded, and ops loaded it.\n- ops: t_d3b3ddc2 (done). It documented the launchctl guard block.\n- librarian: t_f1b9a8d2 (done). Metadata improvement for books scoring below 80.\n- ops: t_44fc2003 (archived). It flagged that mysql exited 137, and the mysql container was then removed.\n\nThe `ops-audit-mac-mini-privilege-scope` change is still the most security-relevant open item.\n\n## Today's Priorities\n1. **Mason/Librarian:** provide a real ingest for t_b0d44166.\n2. **Ops:** progress the privilege scope audit and archive the launchd change.\n3. **Librarian:** implement the cover-correction script (t_ef6d88f1).\n4. **Default:** keep the self-discovery scouts quiet. The 3-week review is on 2026-12-23.\n\n## Operational Scorecard\n| Metric | Value |\n|---|---|\n| Kanban done | 35 |\n| Running | 0 |\n| Blocked | 1 |\n| Todo / scheduled | 2 / 2 |\n| Review or triage | 0 |\n| Failed executions | none seen (not fully checked) |\n| Honcho | HTTP 200 |\n| Dashboard and gateway | running (launchd) |\n| Model usage | not available |\n\nauto-filed ops: filed 3 / done 2 / archived 1 (open 0, stuck 0)\nauto-filed librarian: filed 1 / done 1 / archived 0 (open 0, stuck 0)\n\nDecision required.\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-12-02\n**Decision required.**\n\n## Executive Summary\nServices are healthy. Honcho returned HTTP 200, all NFS mounts are present (including Notes), and the dashboard and gateway are both running under launchd. The gateway cutover from the last brief is do"},{"id":"20261201_070100_brief","ts":1796126460000,"text":"# Executive Briefing - 2026-12-01\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-12-01\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261130_070100_brief","ts":1796040060000,"text":"# Executive Briefing - 2026-11-30\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-30\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261129_070100_brief","ts":1795953660000,"text":"# Executive Briefing - 2026-11-29\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-29\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261128_070100_brief","ts":1795867260000,"text":"# Executive Briefing - 2026-11-28\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-28\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261127_070100_brief","ts":1795780860000,"text":"","unread":false,"status":"failed","error":"Run exceeded the 30 minute limit and was stopped.\nlast tool call: terminal (docker ps on foxnas)","preview":""},{"id":"20261126_070100_brief","ts":1795694460000,"text":"# Executive Briefing - 2026-11-26\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-26\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261125_070100_brief","ts":1795608060000,"text":"# Executive Briefing - 2026-11-25\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-25\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261124_070100_brief","ts":1795521660000,"text":"# Executive Briefing - 2026-11-24\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-24\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261123_070100_brief","ts":1795435260000,"text":"# Executive Briefing - 2026-11-23\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-23\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261122_070100_brief","ts":1795348860000,"text":"# Executive Briefing - 2026-11-22\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-22\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"},{"id":"20261121_070100_brief","ts":1795262460000,"text":"# Executive Briefing - 2026-11-21\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*\n","unread":false,"status":"ok","preview":"# Executive Briefing - 2026-11-21\n**No decision required.**\n\nOlder runs exist so the history list has realistic length. Real text is included for Dec 2, 3 and 4 only.\n\n*Prototype fixture: this run body is not real report text.*"}]},{"id":"5e9158e10e19","name":"Weekly chief-of-staff review","bot":"default","runs":[{"id":"20261202_114859_weekly","ts":1796230080000,"text":"# Weekly Chief-of-Staff Review: 2026-W49\n\n*Covers Nov 25 to Dec 2. This is the first review, so there's no earlier one to compare against. It ran on Wednesday instead of the usual Sunday. Board: 58 done, 6 blocked, 4 todo, 2 scheduled, 1 ready, 1 running. Saved to `Briefs/Weekly-2026-W49.md`.*\n\n**Bottom line:** A lot shipped and most of it holds when checked live. Two things need you. First, the Briefs folder in Notes is empty, so the daily briefs written there are gone. Second, the series-audit approval work now lives in two parallel places.\n\n## 1. Outcomes: VERIFIED vs REPORTED\n**VERIFIED (I checked these live today)**\n- **Gateway runs under launchd:** Put the Hermes gateway under launchd supervision (t_169d4cd4). The gateway and dashboard services both have running processes.\n- **Specialist models:** Model audit A: move dev/ops/librarian primary to claude-subscription-directsdk-experimental (t_8f8b9083). The dev, ops and librarian configs all show that provider with model sonnet.\n- **NAS cleanup:** Permanently remove the mysql container and its data from the NAS (t_903b5915) and Fully remove the ghost stack from the NAS (t_83ca0f43). No mysql or ghost containers are left on the NAS. I didn't check the data folders or the Cloudflare tunnel.\n- **GitHub reply:** Reply to GitHub comment on tome#423 about Tome-to-BookOrbit migration scripts (t_efc313de). Your comment with the gist link is live on masonfox/tome#423.\n- **Notes mount:** Add SilverBullet Notes space to NAS mount watchdog (t_9ce7f695). The mount is present. I didn't test the watchdog's remount.\n\n**PARTIAL (some claims checked, others don't hold up)**\n- **Finding-to-card helper:** Build the finding-to-card helper and wire series-audit and scout to it (Phases 1+2) (t_01cd8720).\n  - **Holds up:** the script exists, it filed 4 grouped cards that each carry their key and `approve: mason`, and there are no duplicate cards.\n  - **Doesn't hold up:** the card titles undercount their checklists.\n    - \"missing_index (7 member(s))\" (t_c5270358) has 39 checklist lines.\n    - \"inconsistent_series_name (7)\" (t_1b0308f8) has 8.\n    - That's about 59 items in total, but the backlog it was built for has only 27 high-priority findings.\n  - **Not checked:** the librarian says it tested two failure cases, but I didn't re-run either:\n    - a fixed item comes off the list only after 2 audit runs in a row no longer find it;\n    - the helper stops with an error instead of failing silently.\n\n**REPORTED only (not checked):** the other ~50 done cards, including:\n- the bookorbit-mcp v3.11.0 fixes\n- the launchctl guard fix\n- Model audit B\n- Map Book Dock staging lifecycle in code (t_7972b32a)\n\nI left the self-test cards out of the count.\n\n## 2. Decisions I made (ledger)\n- Adopted the chief-of-staff role and authority tiers. Created the `chief-of-staff` skill and patched `kanban-delegation`.\n- Added this cron and the Book ingest watcher cron. Added a \"Working with the chief of staff\" section to the specialist bots' role files.\n- Opened the helper card (t_01cd8720) and archived the design card (t_dc75711f).\n- **Logged after the fact:** a switch to Codex for one stuck librarian run, Trace Book Dock staging leftovers after filing or cancellation (t_b0d44166).\n- **Not sure about:** that Codex switch was needed because Anthropic rejected the librarian's credential. Nobody confirmed that was fixed. Today's provider change may have made it moot, but I haven't verified that.\n\n## 3. Verification failures / reopened work\n- **Helper card counts:** the titles don't match the checklists, and it's filing more than high-priority findings (see section 1). The librarian needs to follow up.\n- **Blocked column groomer:** none of its runs have reached you. Every one says \"no delivery target resolved for deliver=all\", so you never got its needs-a-decision output.\n- **Daily brief:** the 7:01 run's delivery was still queued 4.5 hours later.\n\n## 4. Friction trend\n- **Wrong status on a waiting card:** Check for a natural upcoming ingest and capture before/after staging trace (t_01c3db15) is marked blocked, but it's waiting for an event, not a person. Its own summary says so. It should be scheduled instead.\n- **Two tracks for the same work:**\n  - **Series fixes:** Correct the 27 HIGH series-audit findings (t_93f711d5) uses groups A-E. The 4 new grouped cards (t_c5270358, t_1b0308f8, t_d1d046f3, t_f1269e55) cover the same data.\n  - **Covers:** three cards cover one job:\n    - Create a librarian cron to correct missing book and or audiobook covers… (t_a45eab93, mine)\n    - Schedule librarian cover-fix cron job (t_536976e6)\n    - Implement cover-correction script for smart-scope 13 (t_ef6d88f1)\n- **Auto-filed cards:**\n  - The ops scout filed 1 card, about a launchd job exiting with an error. It was confirmed harmless and closed, and it's still exiting the same way today.\n  - The librarian scout and series audit started filing through the new helper today.\n\n## 5. Did earlier fixes hold?\n- **Gateway under launchd:** held. Both services are running.\n- **Launchd job exiting with error 1:** Confirm launchd hermes.runtime.008fd9bca371 exit 1 is benign no-op (t_716a0b06). Unchanged, as expected: still error 1, no side effects seen.\n- **Notes mount:** held, but see the Briefs risk below.\n\n## 6. Risks\n- **The daily briefs in Notes are gone.** The Briefs folder is empty and was recreated at 08:40 today by a different file owner. At the same time the Notes space was reorganized:\n  - New: `Root.md`, `Literature/`, `Maps/`, `People/`, `Permanent/` and a `.git` folder\n  - Gone: `index.md`\n\n  If you did this on purpose, fine. If not, the `.git` folder may let you restore them.\n- **Model audit C is still running:** Model audit C apply: cron + auxiliary model right-sizing on DirectSDK provider (t_7bd36295) changes the models on every cron and background task. I'll check it against its Done-means when it finishes.\n- **Hermes upgrade has no owner:** v0.23.6, which adds the cron Inbox, is out and we're on v0.23.5. Native Hermes inbox released: execute proposal for exec-brief (t_367cd9bc) can't move until someone does the upgrade.\n\n## 7. Next week\n**Priorities**\n1. Verify Model audit C (t_7bd36295).\n2. Have the librarian fix the helper's title counts and limit it to high-priority findings.\n3. Merge the duplicate series and cover cards.\n\n**Dropping:** the Native Hermes inbox card (t_367cd9bc) until ops does the upgrade.\n\n**ACTION ITEM: decisions for you**\n1. **Briefs:** was clearing them intentional? *I recommend:* if not, say so and I'll send ops a card to restore them from the Notes `.git`.\n2. **Series approvals:** give your approvals on the 4 grouped cards, not on t_93f711d5. *I recommend:* keep the 4 grouped cards as the single place for approvals and fold t_93f711d5 into them. Review the duplicate-book merges first, since they're the hardest to undo.\n3. **\"A Christmas Memory\":** finalize it in the BookOrbit UI (request 143). It's held because its match score is 53. Filing it also gives the stuck staging-trace card (t_01c3db15) the real ingest it's waiting for.\n4. **Groomer delivery:** *I recommend* sending it to the same place as the daily brief. With your OK, I'll run `hermes cron edit 3a72ecc063a7 --deliver <target>`.\n","unread":false,"status":"ok","preview":"# Weekly Chief-of-Staff Review: 2026-W49\n\n*Covers Nov 25 to Dec 2. This is the first review, so there's no earlier one to compare against. It ran on Wednesday instead of the usual Sunday. Board: 58 done, 6 blocked, 4 todo, 2 scheduled, 1 ready, 1 running. Saved to `Briefs/Weekly-"}]}]};
+const NOW = new Date('2026-12-04T11:30:00-05:00');
+
+/* ───────── helpers ───────── */
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function clock(d){let h=d.getHours(),m=d.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+String(m).padStart(2,'0')+' '+ap}
+/* formatClock vocabulary: time today, weekday+time within a week, date+time beyond */
+function fmt(ts){const d=new Date(ts),days=Math.floor((new Date(NOW).setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5);
+  if(days<=0)return clock(d); if(days<7)return DAY[d.getDay()]+' '+clock(d); return MON[d.getMonth()]+' '+d.getDate()+' '+clock(d)}
+function fmtLong(ts){const d=new Date(ts);return DAY[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate()+' · '+clock(d)}
+/* Run list: always weekday + date + time, so two runs on one day never look alike. */
+function fmtRun(ts){const d=new Date(ts);return DAY[d.getDay()]+' '+MON[d.getMonth()]+' '+d.getDate()+', '+clock(d)}
+function ago(ts){const m=Math.round((NOW-ts)/6e4);if(m<60)return m+'m ago';const h=Math.round(m/60);if(h<24)return h+'h ago';return Math.round(h/24)+'d ago'}
+function plural(n,a,b){return n+' '+(n===1?a:b)}
+
+/* One-line summary from the 280-char preview: strip markdown, skip headings and short bold-only lines. */
+function summarize(preview){
+  const lines=String(preview).split(/\n+/).map(l=>l.trim()).filter(Boolean);
+  for(const l of lines){
+    if(/^#{1,6}\s/.test(l))continue;
+    const t=l.replace(/[*_`>#]/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').trim();
+    if(t.length>=40)return t;
+  }
+  return lines.length?lines[lines.length-1].replace(/[*_`>#]/g,'').trim():'';
+}
+
+/* ───────── markdown (prototype-only; build uses src/ui/markdown.tsx) ───────── */
+function inl(s){
+  s=esc(s);const codes=[];
+  s=s.replace(/`([^`]+)`/g,(_,c)=>{codes.push(c);return '\u0000'+(codes.length-1)+'\u0000'});
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>');
+  s=s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>'<code>'+codes[i]+'</code>');
+}
+function md(src){
+  const L=src.replace(/\r/g,'').split('\n');let o='',i=0;
+  const isT=l=>/^\s*\|.*\|\s*$/.test(l);
+  while(i<L.length){
+    let l=L[i];
+    if(!l.trim()){i++;continue}
+    let m;
+    if(/^```/.test(l)){const b=[];i++;while(i<L.length&&!/^```/.test(L[i]))b.push(L[i++]);i++;o+='<pre><code>'+esc(b.join('\n'))+'</code></pre>';continue}
+    if(m=l.match(/^(#{1,6})\s+(.*)$/)){const n=Math.min(m[1].length,4);o+=`<h${n}>${inl(m[2])}</h${n}>`;i++;continue}
+    if(/^---+\s*$/.test(l)){o+='<hr>';i++;continue}
+    if(isT(l)&&i+1<L.length&&/^\s*\|[\s:|-]+\|\s*$/.test(L[i+1])){
+      const row=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+      const h=row(l);i+=2;const rows=[];while(i<L.length&&isT(L[i]))rows.push(row(L[i++]));
+      o+='<div class="tbl" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><thead><tr>'+h.map(c=>'<th>'+inl(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+inl(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';continue}
+    if(/^>\s?/.test(l)){const b=[];while(i<L.length&&/^>\s?/.test(L[i]))b.push(L[i++].replace(/^>\s?/,''));o+='<blockquote>'+md(b.join('\n'))+'</blockquote>';continue}
+    if(/^(\s*)([-*]|\d+\.)\s+/.test(l)){
+      const items=[];
+      while(i<L.length){const mm=L[i].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+        if(mm){items.push({ind:mm[1].length,ord:/\d/.test(mm[2]),t:mm[3]});i++}
+        else if(L[i].trim()&&/^\s{2,}\S/.test(L[i])&&items.length){items[items.length-1].t+=' '+L[i].trim();i++}
+        else break}
+      const stack=[];let h='';
+      for(const it of items){
+        while(stack.length&&it.ind<stack[stack.length-1].ind){h+='</li></'+stack.pop().tag+'>'}
+        const top=stack[stack.length-1];
+        if(!top||it.ind>top.ind){const tag=it.ord?'ol':'ul';h+='<'+tag+'><li>'+inl(it.t);stack.push({ind:it.ind,tag})}
+        else h+='</li><li>'+inl(it.t);
+      }
+      while(stack.length)h+='</li></'+stack.pop().tag+'>';
+      o+=h;continue}
+    const p=[];while(i<L.length&&L[i].trim()&&!/^(#{1,6}\s|```|---+\s*$|>|\s*([-*]|\d+\.)\s+)/.test(L[i])&&!(isT(L[i])))p.push(L[i++]);
+    if(!p.length){p.push(L[i++])}
+    o+='<p>'+p.map(inl).join('<br>')+'</p>';
+  }
+  return o;
+}
+
+/* ───────── state ───────── */
+const Q=new URLSearchParams(location.search);
+const S={variant:Q.get('v')||'b',mode:Q.get('mode')||'normal',open:null,run:null,pop:false,kb:false,focusIdx:-1,reply:false,loadingTimer:null,returnFocus:null};
+const read=new Set(); /* runs opened this session */
+const groups=()=>S.mode==='empty'?[]:DATA.groups;
+const byId=id=>DATA.groups.find(g=>g.id===id);
+const isUnread=r=>r.unread&&!read.has(r.id);
+const groupUnread=g=>g.runs.some(isUnread);
+
+/* ───────── hash route: #/mission-control?report=<job_id>&run=<session_id> ───────── */
+function parseHash(){const h=location.hash||'';const q=h.split('?')[1]||'';const p=new URLSearchParams(q);return {report:p.get('report'),run:p.get('run')}}
+function hashFor(g,r){return '#/mission-control?report='+g.id+(r?'&run='+r.id:'')}
+function syncFromHash(){
+  const {report,run}=parseHash();const g=report&&byId(report);
+  if(!g){closeViewer(true);return}
+  const r=g.runs.find(x=>x.id===run)||g.runs[0];
+  openViewer(g,r,{fromHash:true});
+}
+
+/* ───────── list ───────── */
+const CHEV='<svg class="chev" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>';
+function renderList(){
+  const gs=groups();const unreadG=gs.filter(groupUnread).length;const failed=gs.filter(g=>g.runs[0].status==='failed').length;
+  const head=[unreadG?plural(unreadG,'report has','reports have')+' something new':'All reports read',failed?plural(failed,'failed run','failed runs'):null].filter(Boolean).join(' · ');
+  let body='';
+  if(S.mode==='loading-list'){body='<div class="empty"><div class="skel" style="width:48%"></div><div class="skel" style="width:82%"></div><div class="skel" style="width:40%;margin-top:20px"></div><div class="skel" style="width:70%"></div></div>'}
+  else if(!gs.length){body='<div class="empty">No reports</div>'}
+  else body=gs.map((g,idx)=>{
+    const r=g.runs[0],u=groupUnread(g),f=r.status==='failed',run=r.status==='running';
+    const sum=f?'Run failed: '+(r.error||'').split('\n')[0]:run?'Run in progress':summarize(r.preview);
+    return `<div class="group" data-gid="${g.id}"><button class="group-head${S.kb&&S.focusIdx===idx?' kb':''}" data-idx="${idx}" data-open="${g.id}" aria-haspopup="dialog" aria-label="${esc(g.name)}, ${esc(g.bot)}, latest ${esc(fmt(r.ts))}, ${plural(g.runs.length,'run','runs')}${u?', unread':''}${f?', latest run failed':''}">
+      <div class="group-grid">${u?'<span class="dot-unread" role="img" aria-label="Unread"></span>':'<span></span>'}
+        <div style="min-width:0">
+          <div><span class="title${u?' unread':''}">${esc(g.name)}</span>${f?' <span class="pill bad"><i></i>Failed</span>':''}</div>
+          <div class="meta"><span>${esc(g.bot)}</span><span>·</span><span title="${esc(fmtLong(r.ts))}">${esc(fmt(r.ts))}</span><span>·</span><span>${plural(g.runs.length,'run','runs')}${g.runs.filter(isUnread).length>1?` · ${g.runs.filter(isUnread).length} unread`:''}</span></div>
+          <div class="summary">${esc(sum)}</div>
+        </div></div>${CHEV}</button></div>`}).join('');
+  document.getElementById('page').innerHTML=`
+    <div class="eyebrow">Mission Control</div>
+    <h1 class="headline">${esc(gs.length?'Reports by type':'No reports yet')}</h1>
+    <div class="since">${esc(head)}</div>
+    <section class="section"><div class="section-head"><h2 class="section-title">Reports</h2><span class="aside">${gs.length?plural(gs.length,'report type','report types'):''}</span></div>
+      <div class="box">${body}</div></section>
+    <div class="kbd-hint"><span><kbd>j</kbd>/<kbd>k</kbd> move</span><span><kbd>Enter</kbd> open latest</span><span><kbd>e</kbd> archive</span></div>`;
+}
+
+/* ───────── viewer ───────── */
+const FOCUSABLE='button:not([disabled]),[href],textarea,[tabindex]:not([tabindex="-1"])';
+function statusPill(r){return r.status==='failed'?'<span class="pill bad"><i></i>Failed</span>':r.status==='running'?'<span class="pill neutral"><i></i>Running</span>':''}
+function runItem(g,r,cur){
+  const u=isUnread(r);
+  return `<li><button class="run${u?' unread':''}" data-run="${r.id}" aria-current="${cur?'true':'false'}" aria-label="${esc(fmtLong(r.ts))}${r===g.runs[0]?', latest':''}${u?', unread':''}${r.status==='failed'?', failed':''}">
+    ${r.status==='failed'?'<span class="dot6" role="img" aria-label="Failed"></span>':u?'<span class="dot7" role="img" aria-label="Unread"></span>':'<span></span>'}
+    <span class="when">${esc(fmtRun(r.ts))}</span><span class="lt">${r.status==='failed'?'failed':r.status==='running'?'running':r===g.runs[0]?'latest':''}</span></button></li>`;
+}
+function renderViewer(){
+  const g=byId(S.open);const sc=document.getElementById('scrim');
+  if(!g){sc.hidden=true;sc.innerHTML='';document.body.style.overflow='';return}
+  const idx=g.runs.findIndex(r=>r.id===S.run),r=g.runs[idx];
+  const newer=g.runs[idx-1],older=g.runs[idx+1],n=g.runs.length;
+  const prevScroll=sc.querySelector('.dlg-body')?.scrollTop||0,same=sc.dataset.run===r.id;
+  let body;
+  if(S.mode==='loading'){body='<p class="hint" role="status">Loading the full report…</p><div class="skel" style="width:40%;height:14px"></div><div class="skel" style="width:96%"></div><div class="skel" style="width:90%"></div><div class="skel" style="width:93%"></div><div class="skel" style="width:60%"></div><div class="skel" style="width:35%;height:14px;margin-top:22px"></div><div class="skel" style="width:92%"></div><div class="skel" style="width:88%"></div>'}
+  else if(r.status==='failed'){body=`<div class="notice bad" role="alert"><div><span class="pill bad"><i></i>Failed</span> <b>This run did not produce a report.</b></div><div><code>${esc(r.error||'')}</code></div><div class="hint">The scheduled job ran at ${esc(fmtLong(r.ts))}. Older runs are still available${n>1?' in the run list':''}.</div></div>`}
+  else if(S.mode==='preview'){body=`<div class="md">${md(r.preview)}</div><div class="hint" style="margin-top:10px">Only the preview is available here. Open the thread for the full report.</div>`}
+  else body=`<div class="md" id="md">${md(r.text)}</div>`;
+  const rail=`<aside class="rail" aria-label="Runs of ${esc(g.name)}"><div class="rail-head"><span class="eyebrow" style="margin:0">Runs</span><span class="hint">${n}</span></div><ul class="rail-list" id="runlist">${g.runs.map(x=>runItem(g,x,x===r)).join('')}</ul></aside>`;
+  const pop=`<div class="pop" id="pop" role="group" aria-label="Runs of ${esc(g.name)}" ${S.pop?'':'hidden'}><div class="pop-head"><span class="eyebrow" style="margin:0">Runs · ${n}</span><button class="btn ghost" id="popclose" type="button">Close</button></div><ul style="list-style:none;margin:0;padding:0;display:grid;gap:1px" id="poplist">${g.runs.map(x=>runItem(g,x,x===r)).join('')}</ul></div>`;
+  const can=r.status!=='failed'&&r.status!=='running'&&S.mode!=='loading';
+  sc.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-m">
+    <header class="dlg-head">
+      <div class="dlg-title"><h2 id="dlg-t">${esc(g.name)}</h2>
+        <div class="meta" id="dlg-m"><span>${esc(g.bot)}</span><span>·</span><span>${esc(fmtLong(r.ts))}</span><span>·</span><span>${ago(r.ts)}</span>${statusPill(r)}${n===1?'<span class="tag">Only run</span>':''}</div></div>
+      <div class="stepper" role="group" aria-label="Runs">
+        <button class="icon" id="older" type="button" aria-label="Older run" title="Older run ( [ )" ${older?'':'disabled'}>‹</button>
+        <span class="pos" aria-live="polite">${idx+1} of ${n}</span>
+        <button class="icon" id="newer" type="button" aria-label="Newer run" title="Newer run ( ] )" ${newer?'':'disabled'}>›</button>
+        ${n>1?`<button class="btn ghost runs-btn" id="runs" type="button" aria-expanded="${S.pop}" aria-controls="pop">Runs ▾</button>`:''}
+      </div>
+      <button class="icon" id="close" type="button" aria-label="Close report" title="Close (Esc)">✕</button>
+    </header>
+    <div class="dlg-body" id="dlgbody" tabindex="0" aria-label="Report text">${body}</div>
+    <footer class="dlg-foot">
+      ${S.reply&&can?`<textarea class="field" id="reply" aria-label="Continue with ${esc(g.bot)}" placeholder="Reply to ${esc(g.bot)}…"></textarea>`:''}
+      <div class="actions">
+        ${can?`<button class="btn" id="replybtn" type="button" aria-expanded="${S.reply}">Continue with ${esc(g.bot)}</button>`:''}
+        <button class="btn ghost" type="button">Open thread →</button>
+        <span class="sp"></span>
+        <button class="btn ghost" type="button" id="markunread">Mark unread</button>
+        <button class="btn ghost" type="button">Archive</button>
+      </div>
+      <div class="hint"><span class="kbhint"><kbd>Esc</kbd> close · <kbd>[</kbd> older · <kbd>]</kbd> newer</span>${r.status==='running'?' · This run is still going. You can reply once it finishes.':''}</div>
+    </footer>
+    ${n>1?rail:''}${n>1?pop:''}
+  </div>`;
+  sc.hidden=false;sc.dataset.run=r.id;document.body.style.overflow='hidden';
+  const b=document.getElementById('dlgbody');b.scrollTop=same?prevScroll:0;
+}
+function openViewer(g,r,opt={}){
+  const wasOpen=S.open!==null;
+  if(!wasOpen){S.returnFocus=document.activeElement;S.returnId=g.id}
+  S.open=g.id;S.run=r.id;S.pop=false;S.reply=false;
+  read.add(r.id);
+  if(S.mode==='normal'||S.mode==='loading'){}
+  if(S.mode==='loading'){clearTimeout(S.loadingTimer)}
+  renderList();renderViewer();
+  if(!opt.fromHash){const h=hashFor(g,g.runs[0]===r?null:r);if(!wasOpen)history.pushState(null,'',h);else history.replaceState(null,'',h)}
+  const t=document.getElementById('close');if(!wasOpen)setTimeout(()=>(document.getElementById('dlgbody')||t).focus(),0);
+}
+function closeViewer(fromHash){
+  if(S.open===null)return;
+  S.open=null;S.run=null;S.pop=false;renderViewer();renderList();
+  if(!fromHash&&parseHash().report)history.pushState(null,'',location.pathname+location.search+'#/mission-control');
+  /* The list is re-rendered, so restore focus by report id (the row that opened the viewer), not by node. */
+  const id=S.returnId;S.returnFocus=null;S.returnId=null;const el=id&&document.querySelector('.group-head[data-open="'+id+'"]');
+  (el||document.querySelector('.group-head'))?.focus()
+}
+function step(d){const g=byId(S.open);if(!g)return;const i=g.runs.findIndex(r=>r.id===S.run)+d;if(g.runs[i]){openViewer(g,g.runs[i]);focusAfter()}}
+function focusAfter(){const b=document.getElementById('dlgbody');b&&b.focus({preventScroll:true})}
+
+/* ───────── events ───────── */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-open]');
+  if(!t){if(S.pop){S.pop=false;renderViewer()}if(e.target.id==='scrim')closeViewer();return}
+  if(t.dataset.open){const g=byId(t.dataset.open);openViewer(g,g.runs.find(isUnread)&&false?g.runs[0]:g.runs[0]);return}
+  if(t.dataset.run){const g=byId(S.open);const keep=S.pop;openViewer(g,g.runs.find(r=>r.id===t.dataset.run));S.pop=false;renderViewer();const sel=document.querySelector('.rail .run[aria-current=true]')||document.getElementById('runs');sel&&sel.focus({preventScroll:true});return}
+  if(t.id==='close'){closeViewer();return}
+  if(t.id==='older'){step(1);return}
+  if(t.id==='newer'){step(-1);return}
+  if(t.id==='popclose'){S.pop=false;renderViewer();document.getElementById('runs')?.focus();return}
+  if(t.id==='runs'){S.pop=!S.pop;renderViewer();if(S.pop){const c=document.querySelector('#pop .run[aria-current=true]');c&&c.focus()}else document.getElementById('runs').focus();return}
+  if(t.id==='replybtn'){S.reply=!S.reply;renderViewer();const ta=document.getElementById('reply');ta?ta.focus():document.getElementById('replybtn').focus();return}
+  if(t.id==='markunread'){const g=byId(S.open),r=g.runs.find(x=>x.id===S.run);read.delete(r.id);r.unread=true;renderList();renderViewer();document.getElementById('markunread').focus()}
+});
+document.addEventListener('click',e=>{if(e.target.id==='scrim')closeViewer()});
+const typing=el=>el&&(el.tagName==='TEXTAREA'||el.tagName==='INPUT'||el.isContentEditable);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Tab')S.kb=true;
+  if(S.open!==null){
+    if(e.key==='Escape'){e.preventDefault();if(S.pop){S.pop=false;renderViewer();document.getElementById('runs')?.focus()}else closeViewer();return}
+    if(e.key==='Tab'){ /* focus trap */
+      const d=document.querySelector('.dlg');const f=[...d.querySelectorAll(FOCUSABLE)].filter(x=>x.offsetParent!==null||x===document.activeElement);
+      if(!f.length)return;const first=f[0],last=f[f.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+      else if(!d.contains(document.activeElement)){e.preventDefault();first.focus()}
+      return}
+    if(typing(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='['){e.preventDefault();step(1)}
+    else if(e.key===']'){e.preventDefault();step(-1)}
+    else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&e.target.closest&&e.target.closest('.rail-list,#poplist')){
+      e.preventDefault();const items=[...e.target.closest('ul').querySelectorAll('.run')];const i=items.indexOf(document.activeElement);const nx=items[i+(e.key==='ArrowDown'?1:-1)];nx&&nx.focus()}
+    return}
+  if(typing(e.target)||e.ctrlKey||e.metaKey||e.altKey)return;
+  const heads=[...document.querySelectorAll('.group-head')];if(!heads.length)return;
+  const cur=heads.indexOf(document.activeElement);
+  if(e.key==='j'||e.key==='k'){e.preventDefault();S.kb=true;const i=Math.max(0,Math.min(heads.length-1,(cur<0?-1:cur)+(e.key==='j'?1:-1)));S.focusIdx=i;heads.forEach((h,j)=>h.classList.toggle('kb',j===i));heads[i].focus()}
+});
+document.addEventListener('focusin',e=>{const h=e.target.closest&&e.target.closest('.group-head');if(h)S.focusIdx=+h.dataset.idx});
+window.addEventListener('popstate',syncFromHash);window.addEventListener('hashchange',syncFromHash);
+
+/* ───────── tweaks (prototype only) ───────── */
+function renderTweaks(){
+  const tw=document.getElementById('tw');const open=tw.dataset.open==='1';
+  const seg=(key,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button type="button" data-tw="${key}" data-v="${v}" aria-pressed="${S[key]===v}">${l}</button>`).join('')}</div>`;
+  tw.innerHTML=`<div class="tw-panel" ${open?'':'hidden'}>
+    <div><div class="lbl">Variant</div>${seg('variant',[['a','A · Modal + stepper'],['b','B · Modal + run rail'],['c','C · Right drawer']])}</div>
+    <div><div class="lbl">State</div>${seg('mode',[['normal','Normal'],['loading','Loading viewer'],['loading-list','Loading list'],['empty','Empty'],['preview','Preview only']])}</div>
+    <div class="hint">Prototype controls. Not part of the design.</div></div><button type="button" id="twb" aria-expanded="${open}">Tweaks</button>`;
+}
+document.getElementById('tw').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const tw=document.getElementById('tw');
+  if(b.id==='twb'){tw.dataset.open=tw.dataset.open==='1'?'0':'1';renderTweaks();return}
+  if(b.dataset.tw){S[b.dataset.tw]=b.dataset.v;if(b.dataset.tw==='variant')document.body.className='v-'+S.variant;
+    if(b.dataset.tw==='mode'&&S.open&&b.dataset.v==='empty')closeViewer();
+    renderTweaks();renderList();renderViewer();e.stopPropagation()}
+});
+document.getElementById('tw').addEventListener('keydown',e=>e.stopPropagation());
+
+document.body.className='v-'+S.variant;
+renderTweaks();renderList();
+if(parseHash().report)syncFromHash();
+window.__proto={S,openViewer,byId,DATA};
+</script>
+</body>
+</html>

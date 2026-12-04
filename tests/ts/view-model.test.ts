@@ -188,11 +188,11 @@ test('mockup fix 3: report reply box starts empty with placeholder only', () => 
   assert.equal(noteGating(box.value).showSend, false)
   // Both reply boxes start from replyBoxInitialState(), and Send is gated on typed text.
   // (The decision/review notes are page-level drafts, shared with the `a` shortcut, starting from the same value.)
-  assert.match(uiSource('reports.tsx'), /useState\(replyBoxInitialState\(\)\.value\)/)
+  assert.match(uiSource('report-viewer.tsx'), /useState\(replyBoxInitialState\(\)\.value\)/)
   assert.match(uiSource('needs-you.tsx'), /ctl\.draft\(vm\.key\)/)
   assert.match(uiSource('page.tsx'), /drafts\.get\(key\) \?\? replyBoxInitialState\(\)\.value/)
   // The report box shows Send once text is typed; Needs-you send buttons are always shown and gated (sendButtons).
-  assert.match(uiSource('reports.tsx'), /gate\.showSend/)
+  assert.match(uiSource('report-viewer.tsx'), /gate\.showSend/)
   assert.match(uiSource('needs-you.tsx'), /sendButtons\(text, /)
   assert.match(uiSource('needs-you.tsx'), /disabled=\{send\.resume\.disabled/)
 })

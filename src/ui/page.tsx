@@ -22,6 +22,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PLUGIN_ID } from '../core/ids.ts'
 import type { GatewaySnapshot, StateSource, SummarySource } from '../core/page-model.ts'
 import { buildPage } from '../core/page-model.ts'
+import type { ReportGroupVM } from '../core/report-groups.ts'
+import { resolveViewer } from '../core/report-groups.ts'
+import { parseReportHash } from '../core/report-route.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import { snoozeUntil } from '../core/snooze.ts'
 import type { TotalsPart } from '../core/totals.ts'
@@ -44,6 +47,8 @@ import { holdDecision, holdReview, NeedsYouSection } from './needs-you.tsx'
 import type { HeldAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
 import { PageCtx } from './page-ctl.tsx'
 import { PageStyle } from './page-style.tsx'
+import { currentHash, historyBack, listenUrl, pushViewerUrl, replaceViewerUrl } from './report-nav.ts'
+import { ReportViewer } from './report-viewer.tsx'
 import { ReportsSection } from './reports.tsx'
 import { color, s } from './styles.ts'
 
@@ -509,13 +514,107 @@ export function MissionControlPage() {
     () => [
       ...model.needsYou.map(i => i.key),
       ...model.bots.map(b => `bot:${b.bot}`),
-      ...model.reports.map(r => r.key),
-      ...(showArchived ? model.archived.map(r => r.key) : [])
+      ...model.reportGroups.map(g => g.key),
+      ...(showArchived ? model.archivedGroups.map(g => g.key) : [])
     ],
     [model, showArchived]
   )
 
   needsYouKeys.current = new Set(model.needsYou.map(i => i.key))
+
+  // ── Report viewer (reports-feed "Reports open in a viewer") ──
+  // `viewer` names the type (job_id) and run (session id, null = latest) being read; the URL mirrors it as
+  // `#/mission-control?report=<job_id>&run=<session_id>` (deep link). The group and run are resolved from the live
+  // model on every render, so an archive or a poll that removes them closes or moves the viewer.
+  const [viewer, setViewer] = useState<{ jobId: string; runId: string | null } | null>(null)
+  const pushedUrl = useRef(false)
+  const returnTo = useRef<string | null>(null)
+  const closedByKey = useRef(false)
+  const groupByKey = useMemo(() => {
+    const m = new Map<string, ReportGroupVM>()
+    for (const g of [...model.reportGroups, ...model.archivedGroups]) m.set(g.key, g)
+    return m
+  }, [model.reportGroups, model.archivedGroups])
+  const target = useMemo(
+    () =>
+      viewer === null ? null : resolveViewer(model.reportGroups, model.archivedGroups, viewer.jobId, viewer.runId),
+    [viewer, model.reportGroups, model.archivedGroups]
+  )
+
+  const applyUrl = useCallback(() => {
+    const r = parseReportHash(currentHash())
+    if (r === null) pushedUrl.current = false
+    setViewer(r === null ? null : { jobId: r.report, runId: r.run })
+  }, [])
+  // The deep link on load, and Back / Forward / a hand-edited hash afterwards.
+  useEffect(() => {
+    applyUrl()
+    return listenUrl((t, type, fn) => ctx.addEventListener(t, type, fn), applyUrl)
+  }, [ctx, applyUrl])
+
+  const openReport = useCallback((g: ReportGroupVM) => {
+    returnTo.current = g.key
+    // An archived type has no live group, so its run is named; a live type opens its latest run.
+    const runId = g.archived ? g.latest.item.session_id : null
+    setViewer({ jobId: g.jobId, runId })
+    pushedUrl.current = true
+    pushViewerUrl(g.jobId, runId)
+  }, [])
+  const closeReport = useCallback((viaKeyboard: boolean) => {
+    closedByKey.current = viaKeyboard
+    if (pushedUrl.current) {
+      // Back pops the entry the open pushed; the URL listener then clears the viewer.
+      pushedUrl.current = false
+      historyBack()
+    } else {
+      replaceViewerUrl(null, null)
+    }
+    setViewer(null)
+  }, [])
+  const selectRun = useCallback(
+    (sessionId: string) => {
+      if (viewer === null) return
+      setViewer({ jobId: viewer.jobId, runId: sessionId })
+      const group = target?.group
+      replaceViewerUrl(
+        viewer.jobId,
+        group !== undefined && group.latest.item.session_id === sessionId ? null : sessionId
+      )
+    },
+    [viewer, target]
+  )
+
+  // A deep link that names no report (or a type that has since lost every run) leaves the list: the URL is cleaned
+  // once the first load is complete, so a slow load does not discard the link.
+  const viewerGone = viewer !== null && target === null && !model.loading
+  useEffect(() => {
+    if (!viewerGone) return
+    pushedUrl.current = false
+    replaceViewerUrl(null, null)
+    setViewer(null)
+  }, [viewerGone])
+
+  // Focus goes back to the row that opened the viewer (by id, so it survives the list re-rendering), else the
+  // first row. A keyboard close shows the row's keyboard focus treatment.
+  const viewerOpen = target !== null
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (viewerOpen) {
+      wasOpen.current = true
+      return
+    }
+    if (!wasOpen.current) return
+    wasOpen.current = false
+    const id = returnTo.current ?? order.find(k => k.startsWith('reportgroup:')) ?? null
+    returnTo.current = null
+    if (closedByKey.current) setKeyboard(true)
+    closedByKey.current = false
+    const el = id === null ? undefined : rowEls.current.get(id)
+    if (el !== undefined) {
+      setFocusedId(id)
+      el.focus({ preventScroll: true })
+    } else rootRef.current?.focus({ preventScroll: true })
+  }, [viewerOpen, order])
 
   const failedSessions = useMemo(() => {
     const m = new Map<string, string>()
@@ -530,10 +629,14 @@ export function MissionControlPage() {
     focusedId,
     keyboard,
     isExpanded: id => expanded.has(id),
+    // A report type opens its viewer; every other row expands in place.
     activate: id => {
       setFocusedId(id)
-      toggle(id)
+      const g = groupByKey.get(id)
+      if (g !== undefined) openReport(g)
+      else toggle(id)
     },
+    openReport,
     openReply: id => {
       setFocusedId(id)
       expandOnly(id, true)
@@ -595,7 +698,7 @@ export function MissionControlPage() {
         if (!onRow || focusedId === null) return
         e.preventDefault()
         setKeyboard(true)
-        toggle(focusedId)
+        ctl.activate(focusedId)
         return
       }
       case 'a': {
@@ -620,12 +723,15 @@ export function MissionControlPage() {
         return
       }
       case 'e': {
-        const report = [...model.reports, ...model.archived].find(r => r.key === focusedId)
-        if (report === undefined) return
+        // On a report type, `e` acts on its latest run (archive it, or unarchive it under Show archived).
+        const group = groupByKey.get(focusedId ?? '')
+        if (group === undefined) return
+        const report = group.latest
         e.preventDefault()
-        if (report.archived) void stateOp({ op: 'unarchive', key: report.key })
+        if (group.archived) void stateOp({ op: 'unarchive', key: report.key })
         else {
-          focusRow(order[idx + 1] ?? order[idx - 1])
+          // The row stays while the type has other runs; otherwise focus moves to its neighbor.
+          if (group.runs.length === 1) focusRow(order[idx + 1] ?? order[idx - 1])
           void archiveReport(report.item.route ?? report.item.profile, report.item.session_id, report.key)
         }
         return
@@ -649,9 +755,11 @@ export function MissionControlPage() {
 
   return (
     <PageCtx.Provider value={ctl}>
-      <div style={s.scroller}>
+      {/* While the viewer is open the page behind it is locked: no scroll, and inert (no Tab, no clicks). */}
+      <div style={viewerOpen ? { ...s.scroller, overflowY: 'hidden' } : s.scroller}>
         <main
           aria-label={t('page.title')}
+          inert={viewerOpen}
           onPointerDown={() => setKeyboard(false)}
           ref={rootRef}
           style={s.page(narrow)}
@@ -740,12 +848,18 @@ export function MissionControlPage() {
             <InFlightSection compact={model.needsYouEmpty} gap={model.inFlightGap} rows={model.bots} />
           </Section>
 
-          <Section icon="mail" narrow={narrow} title={t('sections.reports')}>
+          <Section
+            aside={model.reportGroups.length > 0 ? t('reports.typeCount', model.reportGroups.length) : undefined}
+            icon="mail"
+            narrow={narrow}
+            title={t('sections.reports')}
+          >
             <ReportsSection
-              archived={model.archived}
+              archivedGroups={model.archivedGroups}
               gaps={model.reportsGaps}
+              groups={model.reportGroups}
+              loading={model.loading}
               onToggleArchived={() => setShowArchived(v => !v)}
-              reports={model.reports}
               showArchived={showArchived}
             />
           </Section>
@@ -768,6 +882,9 @@ export function MissionControlPage() {
             </span>
           </footer>
         </main>
+        {target === null ? null : (
+          <ReportViewer group={target.group} onClose={closeReport} onSelect={selectRun} run={target.run} />
+        )}
       </div>
     </PageCtx.Provider>
   )

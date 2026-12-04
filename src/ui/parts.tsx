@@ -67,16 +67,20 @@ export function Row(props: {
   trail?: ReactNode
   chevron?: 'always' | 'expanded'
   chevronTone?: 'default' | 'strong'
+  /** The row opens a dialog instead of expanding (report types): `aria-haspopup`, no `aria-expanded`, no body. */
+  popup?: boolean
 }) {
   const ctl = usePage()
-  const expanded = ctl.isExpanded(props.id)
+  const expanded = props.popup === true ? false : ctl.isExpanded(props.id)
   const tr = rowTreatment({ focused: ctl.focusedId === props.id, keyboard: ctl.keyboard, expanded })
   const showChevron = (props.chevron ?? 'always') === 'always' || expanded
   return (
     <div data-mc-row="" style={{ ...s.row, ...tr.style }}>
       {/* biome-ignore lint/a11y/useSemanticElements: the row head holds its own links ("3 waiting on you"), and a <button> cannot contain buttons. */}
       <div
-        aria-expanded={expanded}
+        {...(props.popup === true
+          ? { 'aria-haspopup': 'dialog' as const, 'data-mc-popup': '' }
+          : { 'aria-expanded': expanded })}
         onClick={() => ctl.activate(props.id)}
         onFocus={() => ctl.setFocused(props.id)}
         onKeyDown={e => {
@@ -193,6 +197,8 @@ export function ReplyBox(props: {
   onChange: (v: string) => void
   placeholder: string
   label?: string
+  /** The accessible name when no visible `label` is shown. */
+  ariaLabel?: string
   disabled?: boolean
   autoFocus?: boolean
 }) {
@@ -200,7 +206,7 @@ export function ReplyBox(props: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {props.label === undefined ? null : <span style={s.fieldLabel}>{props.label}</span>}
       <Textarea
-        aria-label={props.label ?? props.placeholder}
+        aria-label={props.label ?? props.ariaLabel ?? props.placeholder}
         autoFocus={props.autoFocus}
         data-mc-field=""
         disabled={props.disabled}

@@ -151,7 +151,10 @@ function blocks(tokens: Token[], key: string, tight = false): ReactNode[] {
         const tb = t as Tokens.Table
         out.push(
           // The wrapper scrolls sideways, so a wide table never widens the page.
-          <div data-mc-md-table="" key={k}>
+          // It is a focusable region, so a keyboard user can scroll it (reports-modal accessibility).
+          // biome-ignore lint/a11y/useSemanticElements: a scrollable region around a <table>; <section> is not a Tab stop.
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a keyboard user must be able to scroll a wide table.
+          <div aria-label="Table, scrolls sideways" data-mc-md-table="" key={k} role="region" tabIndex={0}>
             <table>
               <thead>
                 <tr>{tb.header.map((c, j) => tableCell(c, `${k}.h${j}`, true))}</tr>

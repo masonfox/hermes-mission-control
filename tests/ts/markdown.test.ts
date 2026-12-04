@@ -135,7 +135,11 @@ test('task lists render disabled checkboxes', () => {
 
 test('tables render inside a scroll wrapper with alignment', () => {
   const out = md('| Name | Qty |\n|:-----|----:|\n| `a` | 1 |\n| b | 2 |')
-  assert.match(out, /^<div data-mc-md-table=""><table><thead><tr><th>Name<\/th><th>Qty<\/th><\/tr><\/thead>/)
+  // A focusable region (reports-modal): a keyboard user can scroll a wide table.
+  assert.match(
+    out,
+    /^<div aria-label="Table, scrolls sideways" data-mc-md-table="" role="region" tabIndex="0"><table><thead><tr><th>Name<\/th><th>Qty<\/th><\/tr><\/thead>/
+  )
   assert.match(out, /<td><code>a<\/code><\/td><td>1<\/td>/)
   assert.match(out, /<tbody><tr>.*<\/tr><tr>.*<\/tr><\/tbody><\/table><\/div>$/)
 })

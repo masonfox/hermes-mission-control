@@ -56,6 +56,18 @@ export function formatClock(epochSec: number, now: number, tz?: string): string 
   return `${d.month ?? ''} ${d.day ?? ''} ${time}`
 }
 
+/** A run in the viewer's rail: always weekday + date + time, so two runs on one day never look alike ("Fri Dec 4, 7:01 AM"). */
+export function formatRunDate(epochSec: number, tz?: string): string {
+  const d = parts(epochSec, tz, { weekday: 'short', month: 'short', day: 'numeric' })
+  return `${d.weekday ?? ''} ${d.month ?? ''} ${d.day ?? ''}, ${formatTime(epochSec, tz)}`
+}
+
+/** The viewer header's exact time ("Fri, Dec 4 · 7:01 AM"). */
+export function formatLongDate(epochSec: number, tz?: string): string {
+  const d = parts(epochSec, tz, { weekday: 'short', month: 'short', day: 'numeric' })
+  return `${d.weekday ?? ''}, ${d.month ?? ''} ${d.day ?? ''} · ${formatTime(epochSec, tz)}`
+}
+
 /** The phone job fields' clock (LAST / NEXT): formatClock with a day prefix on every tier, so all times share one
  * "<day> <time>" shape: "Today 7:01 AM", "Fri 7:00 AM", "Dec 23 5:57 AM". The weekday and date tiers are exactly
  * formatClock's; only the same-day tier gains "Today" (from the bundle). */

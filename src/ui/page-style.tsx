@@ -15,6 +15,11 @@ export const BOX_ATTR = 'data-mc-box'
 export const ROW_ATTR = 'data-mc-row'
 export const PHONE_ACTIONS_ATTR = 'data-mc-phone-actions'
 export const MD_ATTR = 'data-mc-md'
+export const POPUP_ATTR = 'data-mc-popup'
+export const RAIL_ATTR = 'data-mc-rail'
+export const VPHONE_ATTR = 'data-mc-vphone'
+
+import { ICON_ATTR, RUN_ATTR, VBODY_ATTR, VIEWER_ATTR } from './viewer-style.ts'
 
 const PA = `[${PHONE_ACTIONS_ATTR}][${PHONE_ACTIONS_ATTR}]`
 
@@ -49,7 +54,23 @@ export const PAGE_CSS = [
   `${M} [data-mc-md-table]{overflow-x:auto;max-width:100%}`,
   `${M} table{border-collapse:collapse;font-size:12px}`,
   `${M} th,${M} td{border:1px solid var(--ui-stroke-tertiary);padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:normal}`,
-  `${M} th{background:var(--ui-bg-quaternary);color:var(--ui-text-primary);font-weight:600}`
+  `${M} th{background:var(--ui-bg-quaternary);color:var(--ui-text-primary);font-weight:600}`,
+  // Report viewer (reports-modal): hover and focus-visible states, the table frame, and the phone footer's 44 px targets.
+  `[${POPUP_ATTR}]:hover{background:var(--ui-row-hover-background)}`,
+  `[${ICON_ATTR}]:hover:not(:disabled){background:var(--ui-row-hover-background)}`,
+  `[${ICON_ATTR}]:disabled{opacity:.35;cursor:default}`,
+  `[${ICON_ATTR}]:focus-visible,[${RUN_ATTR}]:focus-visible,[${VIEWER_ATTR}] button:focus-visible{outline:1px solid var(--ui-accent);outline-offset:0}`,
+  `[${RUN_ATTR}]:hover{background:var(--ui-row-hover-background)}`,
+  `[${RUN_ATTR}][aria-current=true]{background:var(--ui-row-active-background)}`,
+  `[${VBODY_ATTR}]:focus-visible{box-shadow:inset 0 0 0 1px var(--ui-stroke-secondary)}`,
+  `[${VBODY_ATTR}],[${RAIL_ATTR}]{scrollbar-width:thin;scrollbar-color:var(--ui-stroke-secondary) transparent}`,
+  `[${VBODY_ATTR}] ${M}{font-size:14px;line-height:1.55}`,
+  `[${VBODY_ATTR}] ${M} [data-mc-md-table]{border:1px solid var(--ui-stroke-secondary);border-radius:6px}`,
+  `[${VBODY_ATTR}] ${M} table,[${VBODY_ATTR}] ${M} th,[${VBODY_ATTR}] ${M} td{font-size:12.5px}`,
+  `[${VBODY_ATTR}] ${M} th:first-child,[${VBODY_ATTR}] ${M} td:first-child{border-left:0}`,
+  `[${VBODY_ATTR}] ${M} th:last-child,[${VBODY_ATTR}] ${M} td:last-child{border-right:0}`,
+  `[${VBODY_ATTR}] ${M} tr:first-child th{border-top:0}[${VBODY_ATTR}] ${M} tr:last-child td{border-bottom:0}`,
+  `[${VPHONE_ATTR}][${VPHONE_ATTR}] button{min-height:44px;min-width:44px;justify-content:center;white-space:nowrap}`
 ].join('\n')
 
 /** Rendered once by the page. */

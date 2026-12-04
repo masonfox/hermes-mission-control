@@ -43,10 +43,11 @@ test('archiving marks the report read first; a failed read archives nothing and 
 })
 
 test('both archive entry points (the Archive button and the e shortcut) use the shared read-first action', () => {
-  const reports = readFileSync('src/ui/reports.tsx', 'utf8')
+  const reports = readFileSync('src/ui/report-viewer.tsx', 'utf8') // the viewer's Archive button (reports-modal)
   const page = readFileSync('src/ui/page.tsx', 'utf8')
   assert.match(reports, /ctl\.archiveReport\(/)
   assert.doesNotMatch(reports, /op: 'archive'/)
+  assert.doesNotMatch(readFileSync('src/ui/reports.tsx', 'utf8'), /op: 'archive'/)
   assert.match(page, /archiveReadFirst\(/)
   assert.equal(page.match(/op: 'archive'/g)?.length, 1) // only inside archiveReport
   assert.match(page, /void archiveReport\(report\.item\.route \?\? report\.item\.profile/)
