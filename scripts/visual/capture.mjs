@@ -44,20 +44,30 @@ const FRAMES = [
 const MIN_TAP = 44
 
 /**
- * Measures the phone tap targets (task 6.4) with Playwright boundingBox: ⋯ and the main action ("Arm it") of the
- * blocked dead-man's-switch decision, plus every other control in a phone action row. Returns the failures.
+ * Measures the phone tap targets (task 6.4) with Playwright boundingBox. Each expected control of the mobile fixture
+ * must be present once in its row, visible and at least 44 x 44 px: ⋯ and the main action ("Arm it") of the blocked
+ * dead-man's-switch decision, Allow and Deny on the approval, Accept on the review and Open thread on the failed job.
+ * Every other visible control in a phone action row is size-checked too. Returns the failures.
  */
 async function measureTapTargets(page) {
   const failures = []
-  const row = page.locator('[data-mc-row]').filter({ hasText: 't_9f2c1a77' }).first()
+  const row = text => page.locator('[data-mc-row]').filter({ hasText: text }).first()
+  const actions = text => row(text).locator('[data-mc-phone-actions]')
+  const decision = actions('t_9f2c1a77')
+  const approval = actions('Rotate backup keys')
   const named = [
-    ['⋯ (More actions)', row.getByRole('button', { name: 'More actions', exact: true })],
-    ['main action (Arm it)', row.getByRole('button', { name: 'Arm it', exact: true })]
+    ['⋯ (More actions)', decision.getByRole('button', { name: 'More actions', exact: true })],
+    ['main action (Arm it)', decision.getByRole('button', { name: 'Arm it', exact: true })],
+    ['approval Allow', approval.getByRole('button', { name: 'Allow', exact: true })],
+    ['approval Deny', approval.getByRole('button', { name: 'Deny', exact: true })],
+    ['review Accept (t_4e7b2d90)', actions('t_4e7b2d90').getByRole('button', { name: 'Accept', exact: true })],
+    ['failed Open thread', actions('BookOrbit Book Dock Triage').getByRole('button', { name: /^Open thread/ })]
   ]
   for (const [label, loc] of named) {
-    const box = (await loc.count()) === 1 ? await loc.boundingBox() : null
+    const found = (await loc.count()) === 1
+    const box = found && (await loc.isVisible()) ? await loc.boundingBox() : null
     if (box === null) {
-      failures.push(`${label}: not found`)
+      failures.push(`${label}: ${found ? 'hidden' : 'not found'}`)
       continue
     }
     const size = `${Math.round(box.width)} x ${Math.round(box.height)} px`
