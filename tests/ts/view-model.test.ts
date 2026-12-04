@@ -14,6 +14,7 @@ import type { Summary } from '../../src/core/types.ts'
 import {
   decisionButtons,
   decisionHeldText,
+  decisionText,
   hasApproveWithNote,
   navLabel,
   noteGating,
@@ -371,4 +372,32 @@ test('rowMeta: "<bot> · waiting <d> · <ask> · Rec: <label>." with the lowerca
   for (const i of m2.needsYou) if (i.bot !== null) assert.equal(i.botName, i.bot)
   for (const b of m2.bots) assert.equal(b.name, b.bot)
   for (const r of m2.reports) assert.equal(r.botName, r.bot)
+})
+
+test('collapsed NEEDS YOU rows carry no description line (only failed keeps its status line)', () => {
+  const m = fixturePage()
+  assert.ok(m.needsYou.length > 0)
+  for (const i of m.needsYou) {
+    if (i.item.kind === 'failed') continue
+    assert.equal(i.line, null, i.key)
+  }
+})
+
+test('expanded decision text shows the description exactly once', () => {
+  const free = parseAskBlock('Preview done, awaiting approval per group. Three groups left.')
+  assert.deepEqual(decisionText(free), {
+    question: null,
+    detail: 'Preview done, awaiting approval per group. Three groups left.'
+  })
+  assert.deepEqual(decisionText(parseAskBlock('Run brew.')), { question: null, detail: 'Run brew.' })
+  assert.deepEqual(decisionText(parseAskBlock(null)), { question: null, detail: null })
+  const yn = parseAskBlock('ASK: Run the trace on the next ingest?\nRECOMMEND: yes\n\nThe last ingest dropped 3 rows.')
+  assert.deepEqual(decisionText(yn), {
+    question: 'Run the trace on the next ingest?',
+    detail: 'The last ingest dropped 3 rows.'
+  })
+  assert.deepEqual(decisionText(parseAskBlock('ASK: What should the cutoff be?')), {
+    question: 'What should the cutoff be?',
+    detail: null
+  })
 })

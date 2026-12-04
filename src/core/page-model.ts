@@ -84,7 +84,7 @@ export interface ItemVM {
   title: { title: string; id: string | null }
   wait: string
   stale: boolean
-  /** One-line summary shown collapsed (question, command, failure line). */
+  /** One-line status shown collapsed: only the failed kind has one; descriptions live in the expansion. */
   line: string | null
   /** The recommended option or review action, shown as "Rec: …" on the collapsed row; null when none. */
   rec: string | null
@@ -181,14 +181,15 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
       return {
         ...base,
         title: cardName(item.card.title, item.card.id),
-        line: item.ask.question === '' ? null : item.ask.question,
+        // No collapsed description: the expanded panel shows it, once (see decisionText).
+        line: null,
         search: [item.card.title, item.card.id, item.ask.question]
       }
     case 'review':
       return {
         ...base,
         title: cardName(item.card.title, item.card.id),
-        line: item.summary === '' ? null : (item.summary.split('\n')[0] ?? null),
+        line: null,
         search: [item.card.title, item.card.id, item.summary]
       }
     case 'approval': {
@@ -196,7 +197,7 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
       return {
         ...base,
         title: { title: title === '' ? t('needsYou.approvalAsks', botName) : title, id: null },
-        line: item.approval.command === '' ? item.approval.description : item.approval.command,
+        line: null,
         search: [title, item.approval.command, item.approval.description, item.sessionId]
       }
     }
@@ -204,7 +205,7 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
       return {
         ...base,
         title: { title: item.sessionTitle ?? t('needsYou.clarifyWaiting', botName, null), id: null },
-        line: item.question ?? t('needsYou.clarifyWaiting', botName, item.sessionTitle),
+        line: null,
         search: [item.sessionTitle, item.question, item.sessionId]
       }
     case 'failed':
