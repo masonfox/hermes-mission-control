@@ -434,8 +434,9 @@ export function buildPage(input: PageInput): PageModel {
             p.kind === 'card' ? cardNameText(p.card) : p.text
           ),
           ...row.active.map(a => cardNameText(a.card)),
-          // The phone shows only the gap in place of job cards when job state is missing, so its names are hidden.
-          ...(input.narrow === true && row.jobsGap !== null ? [] : row.jobs.map(j => j.name))
+          // The phone shows only the gap in place of job cards when job state is missing, so its names are hidden;
+          // the quiet-failure notes it still shows are searched instead.
+          ...(input.narrow === true && row.jobsGap !== null ? row.notes : row.jobs.map(j => j.name))
         ],
         query
       )

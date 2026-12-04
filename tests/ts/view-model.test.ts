@@ -457,6 +457,37 @@ test('bot-row search leaves out job names on the phone when the job state is unr
   assert.equal(has(page('unreadable', undefined)), true)
 })
 
+test('phone bot-row search matches the visible quiet-failure note when the job state is unreadable', () => {
+  const summary = guardSummary(readJson('tests/fixtures/summary.sample.json')).value as Summary
+  const jobs = [
+    // First failure on a 4 h interval: a quiet note on the ops row.
+    job({ id: 'j_quiet', name: 'zz quiet scout', last_status: 'error', failure_streak: 1 }),
+    job({ id: 'j_plain', name: 'zz plain scout' })
+  ]
+  const page = (query: string) =>
+    buildPage({
+      now: NOW,
+      tz: 'America/Chicago',
+      summary: {
+        ok: true,
+        summary: { ...summary, cron: [{ ...cronProfile('ops', jobs), state: 'unreadable' }] },
+        at: NOW
+      },
+      state: { ok: true, response: guardStateResponse(readJson('tests/fixtures/state.sample.json')).value },
+      gateway: { at: NOW, profiles: [] },
+      lastVisitAt: null,
+      filter: { bot: null, query },
+      narrow: true
+    })
+  const ops = (m: PageModel) => m.bots.find(b => b.bot === 'ops')
+  const row = ops(page('zz quiet scout'))
+  assert.ok(row)
+  assert.notEqual(row.jobsGap, null)
+  assert.ok(row.notes.some(n => n.includes('zz quiet scout')))
+  // A job name with no note stays hidden behind the gap, so it does not match.
+  assert.equal(ops(page('zz plain scout')), undefined)
+})
+
 // ── Phone job cards (improve-mobile-layout task 2.4): status pill text and tone, LAST and NEXT ──
 
 const at = (mo: number, d: number, h: number, mi = 0) => Date.UTC(2026, mo - 1, d, h, mi) / 1000
