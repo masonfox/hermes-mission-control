@@ -266,7 +266,18 @@ async function pageWithApproval(respond: () => Promise<unknown>, opts: ApprovalO
 
 test('page: Allow removes the approval at the click and keeps it out until a post-answer gateway read', async () => {
   const answer = deferred<unknown>()
-  const p = await pageWithApproval(() => answer.promise)
+  const held: ReturnType<typeof deferred<void>>[] = []
+  let hold = false
+  let answered = false
+  const p = await pageWithApproval(() => answer.promise, {
+    answered: () => answered,
+    gate: () => {
+      if (!hold) return undefined
+      const d = deferred<void>()
+      held.push(d)
+      return d.promise
+    }
+  })
   assert.ok(p.allow(), 'no approval row')
   click(p.allow())
   assert.equal(p.allow(), undefined, 'still listed after the click')
@@ -274,9 +285,24 @@ test('page: Allow removes the approval at the click and keeps it out until a pos
   void p.run.queryClient.invalidateQueries({ queryKey: KEYS.gateway })
   await p.run.flush()
   assert.equal(p.allow(), undefined, 'a pre-answer poll resurrected the approval')
+  // Another poll starts before the answer settles and is still out when it does.
+  hold = true
+  void p.run.queryClient.invalidateQueries({ queryKey: KEYS.gateway })
+  await p.run.flush()
+  assert.equal(held.length, 1)
+  answered = true
   answer.resolve({ ok: true })
   await p.run.flush()
   assert.ok(p.run.calls.some(c => c.name === 'approval.respond'))
+  assert.equal(held.length, 2, 'no post-answer gateway read')
+  assert.equal(p.allow(), undefined, 'the approval came back when the answer settled')
+  // The stale poll lands first (it still lists the approval), then the post-answer read.
+  held[0]?.resolve()
+  await p.run.flush()
+  assert.equal(p.allow(), undefined, 'the stale poll resurrected the approval')
+  held[1]?.resolve()
+  await p.run.flush()
+  assert.equal(p.allow(), undefined, 'the post-answer read still lists the approval')
 })
 
 test('page: a failed Allow puts the approval back and says so', async () => {
