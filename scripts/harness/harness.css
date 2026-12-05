@@ -243,3 +243,49 @@ body {
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* ?titlebar=1: stand-in for the host's fixed titlebar tool clusters (see HostTitlebar in main.js). */
+.host-titlebar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 0;
+  z-index: 70;
+  pointer-events: none;
+  --titlebar-height: 44px;
+}
+
+.host-cluster {
+  position: fixed;
+  top: 10px; /* (44 - 24) / 2, TITLEBAR_CONTROLS_TOP for the touch band */
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  color: var(--ui-text-tertiary);
+}
+
+.host-tool {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.host-badge {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #e8833a;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}

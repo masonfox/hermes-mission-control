@@ -21,7 +21,7 @@ export const SIDEBAR_NAV_AREA = 'sidebar.nav'
 
 const params = new URLSearchParams(location.search)
 // ?w=phone is the 400 px pane of design frame 5; ?w=mobile is a 390 px phone (iPhone width). Both are narrow.
-const WIDTHS = { phone: 400, mobile: 390 }
+const WIDTHS = { phone: 400, mobile: 390, m360: 360, m430: 430 }
 const PANE_WIDTH = WIDTHS[params.get('w')] ?? 1100
 const NARROW = PANE_WIDTH !== 1100
 const SCENARIO = params.get('scenario') ?? 'busy'

@@ -148,7 +148,7 @@ export const CLOCK = {
 }
 
 /** Harness pane width per ?w= mode: desktop 1100, phone (design frame 5) 400, mobile (iPhone) 390. */
-export const PANE_WIDTHS = { desktop: 1100, phone: 400, mobile: 390 }
+export const PANE_WIDTHS = { desktop: 1100, phone: 400, mobile: 390, m360: 360, m430: 430 }
 
 /**
  * Opens one harness view and waits until it has settled (<html data-harness-ready>).

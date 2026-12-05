@@ -8,7 +8,7 @@ import { i18n, onToast, ROUTES_AREA, rest, SIDEBAR_NAV_AREA } from './sdk-stub.j
 const params = new URLSearchParams(location.search)
 document.documentElement.dataset.theme = params.get('theme') ?? 'dark'
 // ?w=phone: the 400 px pane of design frame 5; ?w=mobile: a 390 px phone. Anything else: the 1100 px desktop pane.
-const paneWidth = { phone: 400, mobile: 390 }[params.get('w')] ?? 1100
+const paneWidth = { phone: 400, mobile: 390, m360: 360, m430: 430 }[params.get('w')] ?? 1100
 
 // ── Fake PluginContext ──
 const contributions = new Map()
@@ -94,6 +94,26 @@ function Toasts() {
   )
 }
 
+// ?titlebar=1: a stand-in for the Hermes host's fixed titlebar tool clusters on a touch phone. In the app they are
+// `fixed z-70` (above the plugin's z-50 viewer scrim), 24 px controls with ~14 px icons, a left cluster (sidebar
+// toggle with the unread badge) and a right cluster (settings, layout, swap, panel toggle), inside a 44 px band
+// (apps/desktop/src/app/shell/titlebar.ts: touch titlebar 44 px, tool cluster class `fixed z-70 ...`). The pane is a
+// transformed box, so `fixed` is relative to it. The plugin cannot restyle these; it must keep clear of the band.
+function HostTitlebar() {
+  const btn = (label, extra) =>
+    h('span', { key: label, className: 'host-tool', 'aria-hidden': 'true', style: extra }, label)
+  return h(
+    'div',
+    { className: 'host-titlebar', 'aria-hidden': 'true' },
+    h(
+      'div',
+      { className: 'host-cluster', style: { left: 14 } },
+      h('span', { className: 'host-tool' }, '▥', h('span', { className: 'host-badge' }, '3'))
+    ),
+    h('div', { className: 'host-cluster', style: { right: 12 } }, ...['⚙', '▤', '⇄', '◫'].map(g => btn(g)))
+  )
+}
+
 function App() {
   const route = byArea(ROUTES_AREA)[0]
   return h(
@@ -103,7 +123,8 @@ function App() {
     h(
       'div',
       { className: 'pane', style: { width: paneWidth } },
-      route ? route.render() : h('p', null, 'No ROUTES_AREA contribution registered.')
+      route ? route.render() : h('p', null, 'No ROUTES_AREA contribution registered.'),
+      params.get('titlebar') === '1' ? h(HostTitlebar) : null
     ),
     h(Toasts)
   )

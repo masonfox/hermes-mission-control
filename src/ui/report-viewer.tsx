@@ -4,7 +4,7 @@
 // open), so Tab cannot leave it; a trap on Tab keeps that true for hosts that ignore `inert`. Keys: Esc closes (the
 // phone's Runs sheet first), [ older, ] newer, Up/Down move along the rail.
 import { Button, Kbd, useQuery } from '@hermes/plugin-sdk'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { routeConnection } from '../core/gateway-types.ts'
 import type { ReportVM } from '../core/page-model.ts'
@@ -58,6 +58,31 @@ function trapTab(e: KeyboardEvent, root: HTMLElement): void {
     e.preventDefault()
     first.focus()
   }
+}
+
+type IconName = 'prev' | 'next' | 'close' | 'caret'
+
+const ICON_PATHS: Record<IconName, string> = {
+  prev: 'M12.5 5.5 6 12l6.5 6.5',
+  next: 'M9.5 5.5 16 12l-6.5 6.5',
+  close: 'M6 6l12 12M18 6 6 18',
+  caret: 'M6.5 9.5 12 15l5.5-5.5'
+}
+
+/** A 24 px stroke icon for the phone viewer: the text glyphs (‹ › ✕ ▾) draw hairline strokes about 5 px wide there. */
+function PhoneIcon(props: { name: IconName; size?: number }) {
+  const size = props.size ?? 24
+  return (
+    <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
+      <path
+        d={ICON_PATHS[props.name]}
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2.25}
+      />
+    </svg>
+  )
 }
 
 export function ReportViewer(props: {
@@ -222,7 +247,15 @@ export function ReportViewer(props: {
     />
   )
 
-  const iconBtn = (id: string, label: string, tip: string, glyph: string, onClick: () => void, disabled = false) => (
+  const iconBtn = (
+    id: string,
+    label: string,
+    tip: string,
+    glyph: string,
+    icon: IconName,
+    onClick: () => void,
+    disabled = false
+  ) => (
     <button
       {...{ [ICON_ATTR]: '' }}
       aria-label={label}
@@ -233,7 +266,7 @@ export function ReportViewer(props: {
       title={tip}
       type="button"
     >
-      <span aria-hidden="true">{glyph}</span>
+      {narrow ? <PhoneIcon name={icon} /> : <span aria-hidden="true">{glyph}</span>}
     </button>
   )
 
@@ -262,10 +295,10 @@ export function ReportViewer(props: {
       >
         <div style={v.head(narrow)}>
           <div style={v.titleBlock(narrow)}>
-            <h2 id={TITLE_ID} style={v.title}>
+            <h2 id={TITLE_ID} style={v.title(narrow)}>
               {group.title}
             </h2>
-            <div id={META_ID} style={v.meta}>
+            <div id={META_ID} style={v.meta(narrow)}>
               <span>{run.botName}</span>
               <span>·</span>
               <span>{run.deliveredLong}</span>
@@ -281,6 +314,7 @@ export function ReportViewer(props: {
               ctl.t('reports.olderRun'),
               ctl.t('reports.olderTip'),
               '‹',
+              'prev',
               () => step(older),
               older === undefined
             )}
@@ -292,6 +326,7 @@ export function ReportViewer(props: {
               ctl.t('reports.newerRun'),
               ctl.t('reports.newerTip'),
               '›',
+              'next',
               () => step(newer),
               newer === undefined
             )}
@@ -301,16 +336,17 @@ export function ReportViewer(props: {
                 aria-expanded={sheetOpen}
                 onClick={() => setSheetOpen(o => !o)}
                 ref={runsBtnRef}
-                style={{ ...v.icon(true), width: 'auto', padding: '0 10px', fontSize: 12 }}
+                style={{ ...v.icon(true), width: 'auto', padding: '0 12px', gap: 2, fontSize: 14, fontWeight: 500 }}
                 type="button"
                 {...{ [ICON_ATTR]: '' }}
               >
-                {ctl.t('reports.runsButton')} ▾
+                {ctl.t('reports.runsButton')}
+                <PhoneIcon name="caret" size={20} />
               </button>
             ) : null}
           </div>
           <span style={v.close(narrow)}>
-            {iconBtn('mc-close', ctl.t('reports.closeReport'), ctl.t('reports.closeTip'), '✕', () =>
+            {iconBtn('mc-close', ctl.t('reports.closeReport'), ctl.t('reports.closeTip'), '✕', 'close', () =>
               props.onClose(false)
             )}
           </span>
@@ -514,6 +550,10 @@ function ViewerFooter(props: {
   }
 
   const phone = narrow ? { [VPHONE_ATTR]: '' } : {}
+  // Phone: 14 px labels in the secondary ink (the kit's ghost default is a tertiary-weight 12 px, too faint to read
+  // against the sheet), on the 44 px targets the VPHONE rule already gives them.
+  const link: CSSProperties | undefined = narrow ? { fontSize: 14, fontWeight: 500 } : undefined
+  const quiet: CSSProperties | undefined = narrow ? { ...link, color: color.secondary } : undefined
   return (
     <footer style={v.foot(narrow)}>
       {replyOpen && canReply ? (
@@ -531,7 +571,7 @@ function ViewerFooter(props: {
           disabled={!canReply}
           onClick={() => setReplyOpen(o => !o)}
           size="sm"
-          style={narrow ? { gridColumn: '1 / -1' } : undefined}
+          style={narrow ? { gridColumn: '1 / -1', fontSize: 14, fontWeight: 500 } : undefined}
           variant="default"
         >
           {ctl.t('reports.continueWith', run.bot)}
@@ -541,18 +581,23 @@ function ViewerFooter(props: {
             {ctl.t('actions.send')}
           </Button>
         ) : null}
-        <OpenThread profile={profile} sessionId={sessionId} />
+        <OpenThread profile={profile} sessionId={sessionId} style={link} />
         {narrow ? null : <span style={v.spacer} />}
         {run.archived ? (
-          <Button onClick={() => void ctl.stateOp({ op: 'unarchive', key: run.key })} size="sm" variant="ghost">
+          <Button
+            onClick={() => void ctl.stateOp({ op: 'unarchive', key: run.key })}
+            size="sm"
+            style={quiet}
+            variant="ghost"
+          >
             {ctl.t('actions.unarchive')}
           </Button>
         ) : (
           <>
-            <Button onClick={() => void markUnread()} size="sm" variant="ghost">
+            <Button onClick={() => void markUnread()} size="sm" style={quiet} variant="ghost">
               {ctl.t('actions.markUnread')}
             </Button>
-            <Button onClick={() => void archive()} size="sm" variant="ghost">
+            <Button onClick={() => void archive()} size="sm" style={quiet} variant="ghost">
               {ctl.t('actions.archive')}
             </Button>
           </>
