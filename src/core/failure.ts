@@ -50,6 +50,14 @@ export function classifyFailure(
   return 'quiet'
 }
 
+/** A Needs-you wait turns amber after 24 hours (the age tint). The word "stale" and the list order still use 48 h. */
+export const AGE_TINT_AFTER_SECONDS = 24 * HOUR
+
+/** True when an item has waited longer than 24 h: its wait is drawn amber (never red; red means failure only). */
+export function isAged(since: number, now: number): boolean {
+  return now - since > AGE_TINT_AFTER_SECONDS
+}
+
 export function isStale(since: number, now: number): boolean {
   return now - since > STALE_AFTER_SECONDS
 }

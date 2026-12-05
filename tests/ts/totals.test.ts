@@ -206,13 +206,13 @@ test('waiting-by-bot counts every visible item of the bot', () => {
   )
 })
 
-test('cron line: "3 jobs · last checked 11:55 AM · next 3:55 PM"', () => {
+test('cron line: "3 jobs · last checked 11:55 AM · next in 3h 55m" (relative; the clock is the tooltip)', () => {
   const jobs = [
     job({ id: 'a', last_run_at: utc(2026, 12, 3, 17, 55), next_run_at: utc(2026, 12, 3, 21, 55) }),
     job({ id: 'b', last_run_at: utc(2026, 12, 3, 13), next_run_at: utc(2026, 12, 4, 13) }),
     job({ id: 'c', last_run_at: null, next_run_at: utc(2026, 12, 3, 19), paused: true })
   ]
-  assert.equal(cronLine(cronProfile('ops', jobs), NOW, TZ), '3 jobs · last checked 11:55 AM · next 3:55 PM')
+  assert.equal(cronLine(cronProfile('ops', jobs), NOW, TZ), '3 jobs · last checked 11:55 AM · next in 3h 55m')
   assert.equal(cronLine(cronProfile('ops', [job({ last_run_at: null, next_run_at: null })]), NOW, TZ), '1 job')
 })
 

@@ -33,6 +33,7 @@ export const KBDHINT_ATTR = 'data-mc-kbdhint'
 import {
   ICON_ATTR,
   RUN_ATTR,
+  SHEET_ACTIONS_ATTR,
   VACTIONS_ATTR,
   VBODY_ATTR,
   VCLOSE_ATTR,
@@ -44,6 +45,8 @@ import {
 } from './viewer-style.ts'
 
 const PA = `[${PHONE_ACTIONS_ATTR}][${PHONE_ACTIONS_ATTR}]`
+
+const SA = `[${SHEET_ACTIONS_ATTR}]`
 
 const M = `[${MD_ATTR}]`
 
@@ -93,6 +96,10 @@ export const PAGE_CSS = [
   `[${VBODY_ATTR}] ${M} th:last-child,[${VBODY_ATTR}] ${M} td:last-child{border-right:0}`,
   `[${VBODY_ATTR}] ${M} tr:first-child th{border-top:0}[${VBODY_ATTR}] ${M} tr:last-child td{border-bottom:0}`,
   `[${VPHONE_ATTR}][${VPHONE_ATTR}] button{min-height:44px;min-width:44px;justify-content:center;white-space:nowrap}`,
+  // Phone sheet's pinned action area (needs-you-queue "Phone sheet actions are pinned, full-width and touch-sized"):\n  // 44 px targets, 15 px labels, and a disabled look that stays legible (readable secondary text on a visible\n  // outline, not the kit's faded fill).
+  `${SA} button{min-height:44px;box-sizing:border-box;justify-content:center;font-size:15px}`,
+  `${SA} button:disabled{opacity:1 !important;background:transparent !important;color:var(--ui-text-secondary) !important;border:1px solid var(--ui-stroke-secondary) !important}`,
+  `[${VNARROW_ATTR}] textarea{font-size:16px}`,
   // Phone only. 44 px tap targets for the expanded card's actions, the header links and the toolbar; 16 px text in every
   // field, because iOS Safari zooms the page when it focuses a field under 16 px.
   `[${NARROW_ATTR}] [${XPANEL_ATTR}] button{min-height:44px;min-width:44px;justify-content:center}`,
@@ -122,6 +129,14 @@ export const PAGE_CSS = [
   `[${VNARROW_ATTR}] [${VACTIONS_ATTR}]{display:grid !important;grid-template-columns:none !important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}`,
   `[${VNARROW_ATTR}] [${VACTIONS_ATTR}]>button:first-child{grid-column:auto !important}`,
   `[${VNARROW_ATTR}] [${VHINT_ATTR}]{display:none}`,
+  // The Needs-you sheet in landscape: one scrolling column (the header stays on top); the pinned actions and the
+  // footer flow after the body instead of taking half of a ~390 px screen.
+  `[${VNARROW_ATTR}] [role=dialog]:has(${SA}){display:block !important;overflow-y:auto !important;overscroll-behavior:contain}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(${SA}) [${VHEAD_ATTR}]{position:sticky;top:0;z-index:2;background:var(--ui-bg-chrome)}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(${SA}) [${VBODY_ATTR}]{overflow:visible !important;padding-bottom:16px !important}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(${SA}) ${SA}{max-height:none !important;overflow:visible !important}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(${SA}) footer{position:static !important;box-shadow:none !important}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(${SA}) textarea[${FIELD_ATTR}]{max-height:96px !important}`,
   `[${VNARROW_ATTR}] [role=dialog]:has(footer textarea){display:block !important;overflow-y:auto !important;overscroll-behavior:contain}`,
   `[${VNARROW_ATTR}] [role=dialog]:has(footer textarea) [${VHEAD_ATTR}]{position:sticky;top:0;z-index:2;background:var(--ui-bg-chrome)}`,
   `[${VNARROW_ATTR}] [role=dialog]:has(footer textarea) [${VBODY_ATTR}]{overflow:visible !important;padding-bottom:14px !important}`,

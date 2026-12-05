@@ -1,0 +1,10 @@
+# Design
+
+- **Sheet state** lives in the page: `{kind, key, index}` of the row it opened on. The shown row is resolved against the live list every render (`core/sheet.ts`), so a row that leaves (acted on, snoozed, resolved elsewhere) hands the sheet to its neighbour and an empty list closes it.
+- **Reuse, not re-implementation**: `ItemPanel` in `needs-you.tsx` is the one switch over DecisionPanel / ReviewPanel / ApprovalPanel / ClarifyPanel / FailedPanel, used by the desktop expansion and the sheet. Actions go through the page's `send`, which also advances the sheet. Drafts are keyed per item, so they survive stepping.
+- **Advance after send**: `send` (page.tsx) calls `advanceAfterSend`, which picks the next row not itself sending. The sent row stays listed until the board re-reads, so it is skipped explicitly. Approvals respond directly (not through `send`); their row leaves on the gateway refresh and the resolve rule hands over.
+- **Back / Esc**: open pushes one history entry; Back closes. Closing from the UI calls `history.back()`; a counter ignores the popstate that call causes so a quick re-open is not closed.
+- **Age tint**: `isAged` (> 24 h) tints the wait. "stale" and the list order stay on the existing 48 h rule. Row waits and the header use `color.stale` only.
+- **Urgency** (`core/bot-order.ts`): 0 waiting on you, 1 running, 2 ready / scheduled / a quiet failure note, 3 idle. Stable within a group (the fixed bot order). Quiet idle = urgency 3, readable gateway, no jobs, no notes.
+- **Running data (4c)**: the board's active card carries `since` (the task's started_at for a running card; the latest event or creation time when no start was recorded) and `latest` (text). Elapsed = now - since for running cards; a `since` of 0 omits it. There is no last-activity timestamp, so the line shows the `latest` text without an age.
+- **Relative next runs**: `formatRelativeNext` reads "in 1h 6m" (two units; minutes drop out from 24 h). A run not ahead of now keeps the clock text. The clock is the `title` of the job line / NEXT field / cron line.

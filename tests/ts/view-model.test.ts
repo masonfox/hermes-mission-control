@@ -541,14 +541,14 @@ test('phone job cards: status, tone, LAST and NEXT for every job state; the desk
   assert.deepEqual(row('j_ok'), {
     status: { text: 'ok', tone: 'ok' },
     last: 'Today 7:01 AM',
-    next: 'Fri 7:00 AM',
-    line: 'ok job · ok · last checked 7:01 AM · next Fri 7:00 AM'
+    next: 'in 19h',
+    line: 'ok job · ok · last checked 7:01 AM · next in 19h'
   })
   assert.deepEqual(row('j_never'), {
     status: { text: 'not run yet', tone: 'neutral' },
     last: 'Never',
-    next: 'Dec 23 5:57 AM',
-    line: 'new job · not run yet · next Dec 23 5:57 AM'
+    next: 'in 19d 17h',
+    line: 'new job · not run yet · next in 19d 17h'
   })
   assert.deepEqual(row('j_paused'), {
     status: { text: 'paused', tone: 'neutral' },
@@ -565,8 +565,8 @@ test('phone job cards: status, tone, LAST and NEXT for every job state; the desk
   assert.deepEqual(row('j_fail'), {
     status: { text: 'failed', tone: 'bad' },
     last: 'Today 11:00 AM',
-    next: 'Today 3:00 PM',
-    line: 'failing job · failed · last checked 11:00 AM · next 3:00 PM'
+    next: 'in 3h',
+    line: 'failing job · failed · last checked 11:00 AM · next in 3h'
   })
   assert.deepEqual(row('j_dlv'), {
     status: { text: 'delivery failed', tone: 'bad' },

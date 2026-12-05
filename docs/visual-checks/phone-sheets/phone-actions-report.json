@@ -1,0 +1,1156 @@
+[
+  {
+    "name": "a01-decision-blocked-empty-390",
+    "w": "mobile",
+    "title": "Arm the dead-man",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": false,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 356,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 357,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Arm it",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 48
+      },
+      {
+        "label": "Wait a night",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 48
+      },
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a02-decision-blocked-filled-390",
+    "w": "mobile",
+    "title": "Arm the dead-man",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": false,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 333,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 357,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Arm it",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 48
+      },
+      {
+        "label": "Wait a night",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 48
+      },
+      {
+        "label": "Send & resume",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a03-decision-4-options-390",
+    "w": "mobile",
+    "title": "Pick the Honcho backup strategy",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 495,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 357,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Keep the nightly full dump on volume3 an",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 53
+      },
+      {
+        "label": "Switch to incremental WAL archiving to v",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 69
+      },
+      {
+        "label": "Snapshot the whole honcho-db volume with",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 53
+      },
+      {
+        "label": "Stop backing up Honcho and rely on the D",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 53
+      },
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a04-approval-390",
+    "w": "mobile",
+    "title": "Rotate backup keys",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": false,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 145,
+    "textarea": null,
+    "buttons": [
+      {
+        "label": "Allow",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Deny",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a05-review-390",
+    "w": "mobile",
+    "title": "Re-check the hand-picked",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": false,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 205,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 357,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Accept",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 48
+      },
+      {
+        "label": "Request changes",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a06-failed-390",
+    "w": "mobile",
+    "title": "BookOrbit Book Dock Triage",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": false,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 73,
+    "textarea": null,
+    "buttons": [
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a07-long-body-390",
+    "w": "mobile",
+    "title": "Decide how to land",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 224,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 357,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a08-long-body-scrolled-390",
+    "w": "mobile",
+    "title": "Decide how to land",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 224,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 357,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "a09-long-body-reply-grown-390",
+    "w": "mobile",
+    "title": "Decide how to land",
+    "dialog": {
+      "w": 389,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 201,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 357,
+      "h": 204
+    },
+    "buttons": [
+      {
+        "label": "Send & resume",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 201,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 201,
+        "right": 16,
+        "w": 173,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 357,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 297,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 320,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "b01-long-body-360",
+    "w": "m360",
+    "title": "Decide how to land",
+    "dialog": {
+      "w": 359,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 224,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 327,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 186,
+        "w": 158,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 186,
+        "right": 16,
+        "w": 158,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 186,
+        "w": 158,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 186,
+        "right": 16,
+        "w": 158,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 327,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 267,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 290,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "b02-4-options-360",
+    "w": "m360",
+    "title": "Pick the Honcho backup strategy",
+    "dialog": {
+      "w": 359,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 495,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 327,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Keep the nightly full dump on volume3 an",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 327,
+        "h": 69
+      },
+      {
+        "label": "Switch to incremental WAL archiving to v",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 327,
+        "h": 69
+      },
+      {
+        "label": "Snapshot the whole honcho-db volume with",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 327,
+        "h": 53
+      },
+      {
+        "label": "Stop backing up Honcho and rely on the D",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 327,
+        "h": 53
+      },
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 186,
+        "w": 158,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 186,
+        "right": 16,
+        "w": 158,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 186,
+        "w": 158,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 186,
+        "right": 16,
+        "w": 158,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 327,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 267,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 290,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "b03-long-body-430",
+    "w": "m430",
+    "title": "Decide how to land",
+    "dialog": {
+      "w": 429,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 224,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 397,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 221,
+        "w": 193,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 221,
+        "right": 16,
+        "w": 193,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 221,
+        "w": 193,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 221,
+        "right": 16,
+        "w": 193,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 397,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 337,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 360,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "b04-4-options-430",
+    "w": "m430",
+    "title": "Pick the Honcho backup strategy",
+    "dialog": {
+      "w": 429,
+      "h": 818
+    },
+    "bodyScrolls": true,
+    "bodyClamped": false,
+    "pinnedBottom": 53,
+    "pinnedHeight": 495,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 397,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Keep the nightly full dump on volume3 an",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 397,
+        "h": 53
+      },
+      {
+        "label": "Switch to incremental WAL archiving to v",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 397,
+        "h": 53
+      },
+      {
+        "label": "Snapshot the whole honcho-db volume with",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 397,
+        "h": 53
+      },
+      {
+        "label": "Stop backing up Honcho and rely on the D",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 397,
+        "h": 53
+      },
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 221,
+        "w": 193,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 221,
+        "right": 16,
+        "w": 193,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 221,
+        "w": 193,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 221,
+        "right": 16,
+        "w": 193,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 397,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 337,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 360,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  },
+  {
+    "name": "c01-long-body-landscape",
+    "dialog": {
+      "w": 843,
+      "h": 308
+    },
+    "bodyScrolls": false,
+    "bodyClamped": false,
+    "pinnedBottom": -532,
+    "pinnedHeight": 224,
+    "textarea": {
+      "x": 16,
+      "right": 16,
+      "w": 811,
+      "h": 64
+    },
+    "buttons": [
+      {
+        "label": "Send & resume",
+        "disabled": true,
+        "x": 16,
+        "right": 428,
+        "w": 400,
+        "h": 48
+      },
+      {
+        "label": "Send note",
+        "disabled": true,
+        "x": 428,
+        "right": 16,
+        "w": 400,
+        "h": 48
+      },
+      {
+        "label": "Snooze",
+        "disabled": false,
+        "x": 16,
+        "right": 428,
+        "w": 400,
+        "h": 44
+      },
+      {
+        "label": "Open thread →",
+        "disabled": false,
+        "x": 428,
+        "right": 16,
+        "w": 400,
+        "h": 44
+      },
+      {
+        "label": "Resume without reply",
+        "disabled": false,
+        "x": 16,
+        "right": 16,
+        "w": 811,
+        "h": 44
+      },
+      {
+        "label": "Previous",
+        "disabled": false,
+        "x": 16,
+        "right": 751,
+        "w": 76,
+        "h": 44
+      },
+      {
+        "label": "Next",
+        "disabled": false,
+        "x": 774,
+        "right": 16,
+        "w": 53,
+        "h": 44
+      }
+    ]
+  }
+]

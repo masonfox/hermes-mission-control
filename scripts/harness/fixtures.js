@@ -797,6 +797,121 @@ function mobileScenario(now) {
   }
 }
 
+/** sheets: the phone-sheets and In-flight clarity checks (phone-sheets change). The mobile scenario with one more
+ * decision (an age under 24 h beside ages over it), a running ops card with a start time and a latest line, a bot with
+ * a single job whose next run is ahead (relative text), a failing librarian job, and one healthy idle bot with no
+ * jobs (the quiet line). The bot rows then differ in urgency, so the order shows. */
+function sheetsScenario(now) {
+  const data = mobileScenario(now)
+  const k = data.summary.kanban
+  // Nothing waits on ops or default, so the bot rows differ in urgency: dev and librarian (waiting on you), ops
+  // (running), default (scheduled), then the quiet idle line.
+  data.sessions.default = []
+  k.cards = [
+    ...k.cards.map(c => (c.assignee === 'ops' ? { ...c, assignee: 'dev' } : c)),
+    card({
+      id: 't_b2c3d4e5',
+      title: 'Which NAS volume for Honcho backups?',
+      assignee: 'dev',
+      event_id: 6130,
+      since: now - 9 * H,
+      session_id: '20261203_020000_ops9',
+      reason:
+        'ASK: Which volume should hold the Honcho backups?\nOPTIONS: v1=volume1 | v3=volume3\nRECOMMEND: v1\nWHY: volume3 already hosts the Honcho stack, so a volume3 failure would take the backups with it.'
+    })
+  ]
+  k.bots = {
+    default: bot({ scheduled: 1, done: 50 }),
+    ops: bot({ running: 1, scheduled: 2, done: 60, blocked_person: 2, waiting_cards_time: 2 }, [
+      {
+        id: 't_8e41c2a0',
+        title: 'Migrate Honcho DB backup to NAS snapshot',
+        status: 'running',
+        latest: 'Copied 3 of 5 snapshots',
+        since: now - 18 * 60
+      }
+    ]),
+    dev: bot({ done: 10, blocked_person: 2, waiting_cards_time: 2 }),
+    librarian: bot({ done: 20, review: 1 }),
+    'gruvbox-shots': bot({ done: 4 })
+  }
+  k.totals = { ...ZERO, running: 1, scheduled: 3, review: 1, blocked_person: 2, waiting_cards_time: 4, done: 144 }
+  data.summary.cron = [
+    ...data.summary.cron.map(c =>
+      c.profile === 'default' ? { ...c, jobs: c.jobs.map(j => ({ ...j, next_run_at: now + 66 * 60 })) } : c
+    ),
+    { profile: 'gruvbox-shots', state: 'no_jobs', error: null, jobs: [] }
+  ]
+  data.summary.profiles = [...data.summary.profiles, 'gruvbox-shots']
+  data.sessions['gruvbox-shots'] = []
+  data.inbox['gruvbox-shots'] = []
+  return data
+}
+
+/** pills: the Needs-you type pill colors (phone-sheets change). The sheets scenario plus a default session waiting on a
+ * pending approval and an ops session waiting with no approval (a clarify item), so all five kinds are on screen:
+ * Decision, Approval, Clarify, Review, Failed. */
+function pillsScenario(now) {
+  const data = sheetsScenario(now)
+  const waiting = (id, title, mins) => ({
+    id,
+    title,
+    source: 'desktop',
+    status: 'waiting',
+    last_active: now - mins * 60,
+    started_at: now - (mins + 15) * 60
+  })
+  data.sessions.default = [waiting('20261203_093000_def9', 'Rotate backup keys', 40)]
+  data.sessions.ops = [waiting('20261203_100000_ops4', 'Plan the NAS volume move', 25)]
+  data.approvals = {
+    '20261203_093000_def9': [
+      {
+        request_id: 'req_8a1c',
+        command: 'rsync -a --delete /srv/keys/ nas:/backup/keys/',
+        description: 'Copy the rotated backup keys to the NAS',
+        choices: ['once', 'session', 'deny'],
+        allow_permanent: false
+      }
+    ],
+    '20261203_100000_ops4': []
+  }
+  return data
+}
+
+/** actions: the phone-sheet action redesign (phone-sheets change, "Phone sheet actions are pinned, full-width and
+ * touch-sized"). The pills scenario (Decision, Approval, Clarify, Review, Failed) plus a blocked Decision with four long
+ * options and a recommendation, and a blocked Decision with no recommendation and a very long body (WHY, detail with
+ * paths and an error code). */
+function actionsScenario(now) {
+  const data = pillsScenario(now)
+  const PARA =
+    'The nightly Honcho backup writes a full pg_dump of the honcho-db container, then copies it to /volume3/backups/honcho/2026-12-03.dump and prunes anything older than fourteen days. Last night the copy stopped at 61 percent with exit code ENOSPC because the share ran out of room, and the prune step never ran. '
+  data.summary.kanban.cards = [
+    ...data.summary.kanban.cards,
+    card({
+      id: 't_c1d2e3f4',
+      title: 'Pick the Honcho backup strategy',
+      assignee: 'ops',
+      event_id: 8001,
+      since: now - 3 * H,
+      session_id: '20261203_074500_ops5',
+      reason:
+        'ASK: How should the Honcho backups run from now on?\nOPTIONS: (A) Keep the nightly full dump on volume3 and add a weekly prune that keeps only the four newest dumps. (B) Switch to incremental WAL archiving to volume1, with a monthly full base backup and a restore drill every quarter. (C) Snapshot the whole honcho-db volume with Synology Snapshot Replication every six hours. (D) Stop backing up Honcho and rely on the Dockge stack definition alone\nRECOMMEND: B\nWHY: WAL archiving gives point-in-time recovery and keeps each night small, so the share stops filling up.'
+    }),
+    card({
+      id: 't_d4e5f6a7',
+      title: 'Decide how to land the long-running ingest migration without losing the in-flight imports',
+      assignee: 'dev',
+      event_id: 8002,
+      since: now - 7 * H,
+      session_id: '20261203_064500_dev7',
+      reason: `ASK: Which landing order do you want for the ingest migration?\nWHY: ${PARA.repeat(3)}\n\n${PARA.repeat(4)}Error E_NOSPC at /volume3/backups/honcho/2026-12-03.dump and a second failure at /volume1/staging/ingest/queue.lock.`
+    })
+  ]
+  data.summary.kanban.totals = { ...data.summary.kanban.totals, blocked_person: 6 }
+  return data
+}
+
 /** long-rec: the overflow regression (t_fb7fb908). Two blocked decisions whose recommendation and option text are far
  * past the ask-block guidance (rec <= ~120 chars, labels <= ~40): a lettered ask (the PR #6 shape) and a key=label ask
  * with 60-char labels, an unbroken 90-character token and a 240-char rationale. Both start in the mobile layout. */
@@ -841,6 +956,9 @@ export function scenario(name, now, extras = {}) {
   }
   if (name === 'frame1' || name === 'frame3') return frameScenario(name, now)
   if (name === 'mobile') return mobileScenario(now)
+  if (name === 'sheets') return sheetsScenario(now)
+  if (name === 'pills') return pillsScenario(now)
+  if (name === 'actions') return actionsScenario(now)
   const lastVisit = todayAt(now, 7, 2) < now - 600 ? todayAt(now, 7, 2) : now - 3 * H
   const healthy = name === 'healthy'
   const degraded = name === 'degraded'

@@ -1,6 +1,7 @@
 // Needs you (needs-you-queue): dense collapsed rows (type tag | bold title + dim id + meta line | right-aligned main
 // action and ⋯), one expanded item at a time in two columns (question, context and reply left; the shaded
-// "<bot> recommends" panel right). Labels, variants, gating, status messages and row actions come from
+// "<bot> recommends" panel right). On a phone a row carries no actions at all (title, id, meta, chevron): it opens
+// the sheet, which holds every action. Labels, variants, gating, status messages and row actions come from
 // core/view-model.ts; every card write is sent at once through the page.
 import {
   Button,
@@ -14,7 +15,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import type { ApprovalItem, ClarifyItem, DecisionItem, FailedItem, ReviewItem } from '../core/classify.ts'
 import type { ItemVM, SnoozedVM } from '../core/page-model.ts'
-import type { DecisionButton, ResumeKind } from '../core/view-model.ts'
+import type { ButtonTone, DecisionButton, ResumeKind } from '../core/view-model.ts'
 import {
   answerNote,
   decisionButtons,
@@ -37,7 +38,8 @@ import type { PageCtl } from './page-ctl.tsx'
 import { usePage } from './page-ctl.tsx'
 import { XPANEL_ATTR } from './page-style.tsx'
 import { CardTitle, ChipText, Clamp, MenuRow, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
-import { color, s } from './styles.ts'
+import { PhoneIcon, PhoneSheet } from './sheet.tsx'
+import { color, pillStyle, ps, s } from './styles.ts'
 
 export function NeedsYouSection(props: {
   items: ItemVM[]
@@ -93,8 +95,11 @@ export function SnoozedSection(props: { items: SnoozedVM[]; count: number; open:
                 <div style={s.small}>
                   {vm.title.id === null ? vm.title.title : `${vm.title.title} · ${vm.title.id}`}
                 </div>
-                <div style={{ ...s.small, ...s.dim }}>
-                  {`${vm.tag} · ${vm.botName} · ${ctl.t('needsYou.snoozedResurface', vm.untilText)}`}
+                <div style={{ ...s.small, ...s.dim, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                  <span data-mc-pill={vm.item.kind} style={pillStyle(vm.item.kind)}>
+                    {vm.tag}
+                  </span>
+                  <span>{`${vm.botName} · ${ctl.t('needsYou.snoozedResurface', vm.untilText)}`}</span>
                 </div>
               </div>
               <Button onClick={() => void ctl.stateOp({ op: 'unsnooze', key: vm.key })} size="sm" variant="ghost">
@@ -238,9 +243,9 @@ function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
   )
 }
 
-/** The right-aligned main action of a collapsed row, plus ⋯ on blocked cards. `phone`: laid out as the full-width
- * phone action row (PhoneActions) instead of the desktop row trail. */
-function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean; phone?: boolean }) {
+/** The right-aligned main action of a collapsed row, plus ⋯ on blocked cards. Desktop only: a phone row has no
+ * inline actions (they live in the sheet). */
+function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean }) {
   const ctl = usePage()
   const { actions } = useMC()
   const { vm } = props
@@ -250,9 +255,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   const main = rowMainAction(item, ctl.t)
   const menu = item.kind === 'decision' && isBlockedCard(item) ? <MoreMenu item={item} vm={vm} /> : null
   // Expanded, the panel holds the main action; the row keeps only ⋯.
-  // Phone, expanded: no action row at all. A row holding only ⋯ was an empty band; the ⋯ now sits with the panel's own
-  // actions (DecisionPanel).
-  if (props.expanded) return props.phone === true ? null : menu
+  if (props.expanded) return menu
   let control: ReactNode = null
   if (main.kind === 'decide' && item.kind === 'decision') {
     const b = main.button
@@ -263,7 +266,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
         size="sm"
         variant={b.variant}
       >
-        {props.phone === true ? b.fullLabel : b.label}
+        {b.label}
       </Button>
     )
   } else if (main.kind === 'review' && item.kind === 'review') {
@@ -318,44 +321,11 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
       )
     }
   }
-  if (props.phone === true) {
-    return (
-      <PhoneActions count={control === null ? 0 : main.kind === 'approval' ? 2 : 1} menu={menu}>
-        {control}
-      </PhoneActions>
-    )
-  }
   return (
     <>
       {control}
       {menu}
     </>
-  )
-}
-
-/**
- * The phone action row (design D2, D3): a full-width grid. The main action fills the row (Allow and Deny share it
- * equally) and ⋯ takes a 44 px column at the right edge; with no main action (an expanded row) the first column is
- * left empty so ⋯ stays right. `data-mc-phone-actions` gives every control a 44 x 44 px minimum through the page's
- * scoped style. Clicks inside never toggle the row.
- */
-function PhoneActions(props: { count: number; menu: ReactNode; children?: ReactNode }) {
-  if (props.count === 0 && props.menu === null) return null
-  const columns = [
-    ...(props.count === 0 ? ['minmax(0, 1fr)'] : Array.from({ length: props.count }, () => 'minmax(0, 1fr)')),
-    ...(props.menu === null ? [] : ['44px'])
-  ]
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: stops clicks on the row's own buttons from toggling it.
-    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard activation of the inner buttons never reaches the row.
-    <div
-      data-mc-phone-actions=""
-      onClick={e => e.stopPropagation()}
-      style={{ ...s.phoneActions, gridTemplateColumns: columns.join(' ') }}
-    >
-      {props.count === 0 ? <span /> : props.children}
-      {props.menu}
-    </div>
   )
 }
 
@@ -389,8 +359,8 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
   // Phone: the whole recommendation (not the 40-character clamp), and none at all once expanded, because the
   // recommends panel below then shows it (as the filled button) instead of a third copy.
   const meta = rowMeta(ctl.narrow ? { ...vm, rec: props.expanded ? null : vm.recFull } : vm, ctl.t)
-  const tag = <span style={s.tag}>{vm.tag}</span>
-  const wait = <span style={vm.stale ? { color: color.stale } : undefined}>{meta.wait}</span>
+  const tag = <span style={pillStyle(vm.item.kind)}>{vm.tag}</span>
+  const wait = <span style={vm.aged ? { color: color.stale } : undefined}>{meta.wait}</span>
   const notes = (
     <>
       <PendingBar itemKey={vm.key} />
@@ -400,17 +370,17 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
   if (ctl.narrow) {
     // Phone card (design D2): a header with the tag and bot on the left and the wait on the right (the one strong
     // element; amber when stale), the full-width title with no inline id and no split hyphenated words, a meta row
-    // starting with the card id, then the full-width action row. Expanded, the id returns inline after the title and
+    // starting with the card id. No action row: the sheet holds every action. Expanded, the id returns inline after the title and
     // leaves the meta row.
     const id = props.expanded ? null : vm.title.id
     return (
       <div style={s.phoneCard}>
         <div style={s.phoneCardHead}>
           <span style={s.phoneCardWho}>
-            <span style={s.phoneTag}>{vm.tag}</span>
+            <span style={pillStyle(vm.item.kind, true)}>{vm.tag}</span>
             <span style={s.phoneBot}>{meta.bot}</span>
           </span>
-          <span style={vm.stale ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
+          <span style={vm.aged ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
         </div>
         <div style={s.phoneTitle}>
           <CardTitle
@@ -429,7 +399,6 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
           </div>
         )}
         {notes}
-        <RowActions expanded={props.expanded} failedSession={props.failedSession} phone vm={vm} />
       </div>
     )
   }
@@ -458,21 +427,171 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
 function ItemRow(props: { vm: ItemVM; failedSession: string | null }) {
   const ctl = usePage()
   const { vm } = props
-  const item = vm.item
   const expanded = ctl.isExpanded(vm.key)
+  // Phone: the row opens the item's sheet (popup) instead of expanding in place; desktop is unchanged.
+  if (ctl.narrow) {
+    return (
+      <Row
+        chevron="always"
+        head={<ItemHead expanded={false} failedSession={props.failedSession} vm={vm} />}
+        id={vm.key}
+        popup
+      />
+    )
+  }
   return (
     <Row
       chevron="expanded"
       head={<ItemHead expanded={expanded} failedSession={props.failedSession} vm={vm} />}
       id={vm.key}
-      {...(ctl.narrow ? {} : { trail: <RowActions expanded={expanded} failedSession={props.failedSession} vm={vm} /> })}
+      trail={<RowActions expanded={expanded} failedSession={props.failedSession} vm={vm} />}
     >
-      {item.kind === 'decision' ? <DecisionPanel item={item} vm={vm} /> : null}
-      {item.kind === 'review' ? <ReviewPanel item={item} vm={vm} /> : null}
-      {item.kind === 'approval' ? <ApprovalPanel item={item} vm={vm} /> : null}
-      {item.kind === 'clarify' ? <ClarifyPanel item={item} vm={vm} /> : null}
-      {item.kind === 'failed' ? <FailedPanel item={item} sessionId={props.failedSession} vm={vm} /> : null}
+      <ItemPanel failedSession={props.failedSession} vm={vm} />
     </Row>
+  )
+}
+
+/** The per-type panel of an item: the one body shared by the desktop in-place expansion and the phone sheet. */
+function ItemPanel(props: { vm: ItemVM; failedSession: string | null; part?: Part }) {
+  const { vm } = props
+  const item = vm.item
+  const part = props.part ?? 'all'
+  return (
+    <>
+      {item.kind === 'decision' ? <DecisionPanel item={item} part={part} vm={vm} /> : null}
+      {item.kind === 'review' ? <ReviewPanel item={item} part={part} vm={vm} /> : null}
+      {item.kind === 'approval' ? <ApprovalPanel item={item} part={part} vm={vm} /> : null}
+      {item.kind === 'clarify' ? <ClarifyPanel item={item} part={part} vm={vm} /> : null}
+      {item.kind === 'failed' ? <FailedPanel item={item} part={part} sessionId={props.failedSession} vm={vm} /> : null}
+    </>
+  )
+}
+
+/** Which half of a panel to render. Desktop renders `all` (the in-place expansion). The phone sheet renders `body`
+ * (text and reply box, in the scrolling area) and `actions` (the pinned area): the same panel computes both from
+ * the same state and sends, so no action code is duplicated. */
+type Part = 'all' | 'body' | 'actions'
+
+/** A full-width stacked button of the pinned area: 48 px at least, the label whole, filled when it is the primary
+ * action and outlined otherwise; the recommended option carries a small marker. */
+function PhoneChoice(props: {
+  label: string
+  title?: string
+  variant: ButtonTone
+  recommended?: boolean
+  disabled: boolean
+  onClick: () => void
+}) {
+  const ctl = usePage()
+  const filled = props.variant === 'default'
+  return (
+    <div style={ps.choice}>
+      {/* The marker is a badge on the button's top edge, outside the button, so the button's own text stays the label. */}
+      {props.recommended === true ? <span style={ps.marker}>{ctl.t('sheet.recommended')}</span> : null}
+      <Button
+        disabled={props.disabled}
+        onClick={props.onClick}
+        size="sm"
+        style={{ ...ps.primaryBtn, ...ps.optionBtn, ...(filled ? {} : ps.outline) }}
+        title={props.title}
+        variant={props.variant}
+      >
+        {props.label}
+      </Button>
+    </div>
+  )
+}
+
+/** The pinned area's last group: Snooze and Open thread as two equal outlined 44 px buttons, then any extra row. */
+function PhoneSecondary(props: {
+  itemKey: string
+  thread: { profile: string | null; sessionId: string | null; fallbackPath?: string }
+  extra?: ReactNode
+}) {
+  const { thread } = props
+  return (
+    <div style={ps.group}>
+      <div style={ps.pair}>
+        <SnoozeMenu itemKey={props.itemKey} phone />
+        <OpenThread
+          phone
+          profile={thread.profile}
+          sessionId={thread.sessionId}
+          {...(thread.fallbackPath === undefined ? {} : { fallbackPath: thread.fallbackPath })}
+        />
+      </div>
+      {props.extra}
+    </div>
+  )
+}
+
+/** The blocked decision's "Resume without reply": a visible tertiary 44 px button (the desktop row keeps its ⋯ menu). */
+function ResumeWithoutReply(props: { vm: ItemVM; item: DecisionItem }) {
+  const ctl = usePage()
+  const entries = rowMenu(props.item, ctl.t)
+  if (entries.length === 0) return null
+  return (
+    <>
+      {entries.map(e => (
+        <Button
+          disabled={isSending(ctl, props.vm.key)}
+          key={e.id}
+          onClick={() => sendResume(ctl, props.vm, props.item, 'resume-only')}
+          size="sm"
+          style={{ ...ps.secondaryBtn, border: '1px solid transparent', color: color.secondary }}
+          variant="ghost"
+        >
+          <PhoneIcon name="resume" size={18} />
+          <span>{e.label}</span>
+        </Button>
+      ))}
+    </>
+  )
+}
+
+/**
+ * The phone sheet of a Needs-you item: header (tag, bot, wait, title) and the same panels the desktop expansion
+ * shows (question, context, recommends panel, reply box, actions with their gating and status messages, Snooze).
+ * Nothing is re-implemented: every action goes through the page's `send` like the in-place panel.
+ */
+export function NeedsYouSheet(props: {
+  items: ItemVM[]
+  shown: { key: string; index: number }
+  failedSessions: ReadonlyMap<string, string>
+  onStep: (delta: -1 | 1) => void
+  onClose: (viaKeyboard: boolean) => void
+}) {
+  const ctl = usePage()
+  const vm = props.items[props.shown.index]
+  if (vm === undefined) return null
+  const bot = vm.botName
+  return (
+    <PhoneSheet
+      contentKey={vm.key}
+      head={
+        <div style={s.phoneCard}>
+          <div style={s.phoneCardHead}>
+            <span style={s.phoneCardWho}>
+              <span style={pillStyle(vm.item.kind, true)}>{vm.tag}</span>
+              <span style={s.phoneBot}>{bot}</span>
+            </span>
+            <span style={vm.aged ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{vm.wait}</span>
+          </div>
+          <div style={s.phoneTitle}>
+            <CardTitle id={vm.title.id} keepHyphens title={vm.title.title} weight={600} />
+          </div>
+          <PendingBar itemKey={vm.key} />
+          <FailureBar eventId={vm.item.kind === 'decision' ? vm.item.card.event_id : null} itemKey={vm.key} />
+        </div>
+      }
+      label={ctl.t('sheet.needsYouLabel', bot)}
+      onClose={props.onClose}
+      actions={<ItemPanel failedSession={props.failedSessions.get(vm.key) ?? null} part="actions" vm={vm} />}
+      onStep={props.onStep}
+      position={{ index: props.shown.index, total: props.items.length }}
+    >
+      <ItemPanel failedSession={props.failedSessions.get(vm.key) ?? null} part="body" vm={vm} />
+    </PhoneSheet>
   )
 }
 
@@ -500,11 +619,20 @@ function TwoColumn(props: { left: ReactNode; right: ReactNode | null }) {
 
 /** WHY / detail / error text: clamped to two lines with More, paths and error codes as copyable chips. */
 function Body(props: { label?: string; text: string }) {
-  return (
-    <Clamp>
+  const ctl = usePage()
+  const content = (
+    <>
       {props.label === undefined ? null : <span style={{ color: color.tertiary }}>{props.label}: </span>}
       <ChipText text={props.text} />
-    </Clamp>
+    </>
+  )
+  // The phone sheet has the room: the whole body, no two-line clamp (the list rows keep theirs).
+  return ctl.narrow ? (
+    <div data-mc-body-full="" style={s.fullBody}>
+      {content}
+    </div>
+  ) : (
+    <Clamp>{content}</Clamp>
   )
 }
 
@@ -528,7 +656,7 @@ function RecommendsPanel(props: {
   )
 }
 
-function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
+function DecisionPanel(props: { item: DecisionItem; vm: ItemVM; part: Part }) {
   const ctl = usePage()
   const { item, vm } = props
   const ask = item.ask
@@ -542,6 +670,124 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   const send = sendButtons(text, buttons.length > 0, ctl.t)
   const recommended = buttons.find(b => b.recommended) ?? null
   const body = decisionText(ask)
+
+  if (props.part !== 'all') {
+    const approveWithNote = () => {
+      const yes = buttons.find(b => b.decision === 'yes')
+      if (yes === undefined) return
+      ctl.send(
+        vm.key,
+        {
+          kind: 'answer',
+          cardId: item.card.id,
+          draft: text,
+          body: { event_id: item.card.event_id, decision: 'yes', ...(gate.note === null ? {} : { note: gate.note }) }
+        },
+        ctl.t('actions.approveWithNote'),
+        decisionStatusText(ctl.t('actions.approveWithNote'), bot, item.card.open_parents, ctl.t)
+      )
+      setText('')
+    }
+    if (props.part === 'body') {
+      return (
+        <>
+          <div style={ps.text}>
+            {buttons.length > 0 && (ask.recommendationNote != null || ask.recommendationUnclear) ? (
+              <div data-mc-rec="" style={s.recPanel(true)}>
+                <div style={s.recHead}>
+                  {ask.recommendationUnclear
+                    ? ctl.t('needsYou.recommendationUnclear')
+                    : ctl.t('needsYou.recommends', bot)}
+                </div>
+                {ask.recommendationNote == null ? null : (
+                  <div style={{ ...s.small, ...s.fullBody }}>
+                    <ChipText text={ask.recommendationNote} />
+                  </div>
+                )}
+              </div>
+            ) : null}
+            {body.question === null ? null : <div style={s.question}>{body.question}</div>}
+            {ask.lettered && ask.kind === 'either-or' ? (
+              <ol aria-label={ctl.t('needsYou.optionsHeading')} style={s.optionList}>
+                {ask.options.map(o => (
+                  <li key={o.key} style={s.optionItem}>
+                    <span style={s.optionKey}>({o.key.toUpperCase()})</span>
+                    <span>{o.text ?? o.label}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {ask.why === null ? null : <Body label={ctl.t('needsYou.why')} text={ask.why} />}
+            {body.detail === null ? null : <Body text={body.detail} />}
+            {item.card.reason === null ? <div style={s.dim}>{ctl.t('needsYou.noReason')}</div> : null}
+          </div>
+          <ReplyBox
+            autoFocus={ctl.replyFocus === vm.key}
+            disabled={held}
+            grow
+            label={ctl.t('needsYou.replyLabel')}
+            onChange={setText}
+            placeholder={ctl.t('needsYou.replyPlaceholder', bot)}
+            value={text}
+          />
+        </>
+      )
+    }
+    return (
+      <>
+        {buttons.length > 0 ? (
+          <div style={ps.group}>
+            {buttons.map(b => (
+              <PhoneChoice
+                disabled={held}
+                key={b.id}
+                label={b.optionText ?? b.fullLabel}
+                onClick={() => sendDecision(ctl, vm, item, b, gate.note)}
+                recommended={b.recommended}
+                title={b.optionText ?? b.fullLabel}
+                variant={b.variant}
+              />
+            ))}
+            {hasApproveWithNote(ask) ? (
+              <>
+                <PhoneChoice
+                  disabled={!gate.approveWithNote || held}
+                  label={ctl.t('actions.approveWithNote')}
+                  onClick={approveWithNote}
+                  variant="outline"
+                />
+                {gate.helper === null ? null : <span style={ps.caption}>{gate.helper}</span>}
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {blocked ? (
+          <div style={ps.group}>
+            <div style={ps.pair}>
+              <PhoneChoice
+                disabled={send.resume.disabled || held}
+                label={send.resume.label}
+                onClick={() => sendResume(ctl, vm, item, 'resume')}
+                variant={send.resume.variant}
+              />
+              <PhoneChoice
+                disabled={send.note.disabled || held}
+                label={send.note.label}
+                onClick={() => sendResume(ctl, vm, item, 'note')}
+                variant={send.note.variant}
+              />
+            </div>
+            {send.helper === null ? null : <span style={ps.caption}>{send.helper}</span>}
+          </div>
+        ) : null}
+        <PhoneSecondary
+          extra={blocked ? <ResumeWithoutReply item={item} vm={vm} /> : null}
+          itemKey={vm.key}
+          thread={{ profile: item.bot, sessionId: item.card.session_id }}
+        />
+      </>
+    )
+  }
 
   const left = (
     <>
@@ -598,7 +844,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
 
   // Fallback item (no recommendation, no decision buttons): one column.
   if (buttons.length === 0) {
-    return <TwoColumn left={<>{left}</>} right={null} />
+    return <TwoColumn left={left} right={null} />
   }
 
   const right = (
@@ -659,7 +905,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   return <TwoColumn left={left} right={right} />
 }
 
-function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
+function ReviewPanel(props: { item: ReviewItem; vm: ItemVM; part: Part }) {
   const ctl = usePage()
   const { item, vm } = props
   const text = ctl.draft(vm.key)
@@ -667,6 +913,45 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
   const held = isSending(ctl, vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
   const buttons = reviewButtons(item.recommendation, ctl.t)
+  if (props.part === 'body') {
+    return (
+      <>
+        {item.summary === '' ? null : (
+          <div style={ps.text}>
+            <Body text={item.summary} />
+          </div>
+        )}
+        <ReplyBox
+          autoFocus={ctl.replyFocus === vm.key}
+          disabled={held}
+          grow
+          label={ctl.t('needsYou.replyLabel')}
+          onChange={setText}
+          placeholder={ctl.t('needsYou.replyPlaceholder', bot)}
+          value={text}
+        />
+      </>
+    )
+  }
+  if (props.part === 'actions') {
+    return (
+      <>
+        <div style={ps.group}>
+          {buttons.map(b => (
+            <PhoneChoice
+              disabled={held}
+              key={b.id}
+              label={b.label}
+              onClick={() => sendReview(ctl, vm, item, b.id, b.label)}
+              recommended={b.recommended}
+              variant={b.variant}
+            />
+          ))}
+        </div>
+        <PhoneSecondary itemKey={vm.key} thread={{ profile: item.bot, sessionId: item.card.session_id }} />
+      </>
+    )
+  }
   const left = (
     <>
       {item.summary === '' ? null : <Body text={item.summary} />}
@@ -709,7 +994,7 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
   return <TwoColumn left={left} right={right} />
 }
 
-function ApprovalPanel(props: { item: ApprovalItem; vm: ItemVM }) {
+function ApprovalPanel(props: { item: ApprovalItem; vm: ItemVM; part: Part }) {
   const ctl = usePage()
   const { actions } = useMC()
   const { item } = props
@@ -725,6 +1010,35 @@ function ApprovalPanel(props: { item: ApprovalItem; vm: ItemVM }) {
     } finally {
       setBusy(false)
     }
+  }
+  if (props.part === 'body') {
+    return (
+      <div style={ps.text}>
+        {item.approval.description === '' ? null : <div style={s.text}>{item.approval.description}</div>}
+        {item.approval.command === '' ? null : <pre style={s.code}>{item.approval.command}</pre>}
+      </div>
+    )
+  }
+  if (props.part === 'actions') {
+    return (
+      <>
+        <div style={ps.pair}>
+          <PhoneChoice
+            disabled={busy}
+            label={ctl.t('actions.allow')}
+            onClick={() => void respond('once')}
+            variant="default"
+          />
+          <PhoneChoice
+            disabled={busy}
+            label={ctl.t('actions.deny')}
+            onClick={() => void respond('deny')}
+            variant="outline"
+          />
+        </div>
+        <PhoneSecondary itemKey={props.vm.key} thread={{ profile: item.profile, sessionId: item.sessionId }} />
+      </>
+    )
   }
   return (
     <TwoColumn
@@ -749,8 +1063,18 @@ function ApprovalPanel(props: { item: ApprovalItem; vm: ItemVM }) {
   )
 }
 
-function ClarifyPanel(props: { item: ClarifyItem; vm: ItemVM }) {
+function ClarifyPanel(props: { item: ClarifyItem; vm: ItemVM; part: Part }) {
   const { item } = props
+  if (props.part === 'body') {
+    return item.question === null || item.question === '' ? null : (
+      <div style={ps.text}>
+        <div style={s.text}>{item.question}</div>
+      </div>
+    )
+  }
+  if (props.part === 'actions') {
+    return <PhoneSecondary itemKey={props.vm.key} thread={{ profile: item.profile, sessionId: item.sessionId }} />
+  }
   return (
     <TwoColumn
       left={
@@ -767,10 +1091,25 @@ function ClarifyPanel(props: { item: ClarifyItem; vm: ItemVM }) {
   )
 }
 
-function FailedPanel(props: { item: FailedItem; vm: ItemVM; sessionId: string | null }) {
+function FailedPanel(props: { item: FailedItem; vm: ItemVM; sessionId: string | null; part: Part }) {
   const ctl = usePage()
   const { item } = props
   const error = item.job.last_delivery_error ?? item.job.last_error
+  if (props.part === 'body') {
+    return error === null || error === '' ? null : (
+      <div style={ps.text}>
+        <Body label={ctl.t('needsYou.lastError')} text={error} />
+      </div>
+    )
+  }
+  if (props.part === 'actions') {
+    return (
+      <PhoneSecondary
+        itemKey={props.vm.key}
+        thread={{ profile: item.profile, sessionId: props.sessionId, fallbackPath: '/cron' }}
+      />
+    )
+  }
   return (
     <TwoColumn
       left={

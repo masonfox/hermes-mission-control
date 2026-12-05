@@ -2,7 +2,7 @@
 // status, one "Scheduled jobs · <n>" heading, two-line job cards with LAST and NEXT; desktop unchanged.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatDayClock } from '../../src/core/time.ts'
+import { formatDayClock, formatRelativeNext } from '../../src/core/time.ts'
 import type { HostNode } from './fakes/react.ts'
 import { click, mountPage } from './page-harness.ts'
 
@@ -78,10 +78,12 @@ test('phone: one "Scheduled jobs · <n>" heading, then every job with both LAST 
     ['ops', 2]
   ] as const) {
     click(botHead(p, bot))
-    const texts = p.within(botRow(p, bot)).map(x => p.text(x))
+    const sheet = p.sheet()
+    assert.ok(sheet, `${bot}: the row opens a sheet`)
+    const texts = p.within(sheet).map(x => p.text(x))
     assert.ok(texts.includes(`Scheduled jobs · ${n}`), `${bot} heading`)
     assert.equal(texts.includes('Scheduled jobs'), false, `${bot}: the separate heading is gone`)
-    const cards = p.within(botRow(p, bot)).filter(x => x.props['data-mc-job'] !== undefined)
+    const cards = p.within(sheet).filter(x => x.props['data-mc-job'] !== undefined)
     assert.equal(cards.length, n, bot)
     for (const c of cards) {
       const t = p.within(c).map(x => p.text(x))
@@ -91,7 +93,8 @@ test('phone: one "Scheduled jobs · <n>" heading, then every job with both LAST 
     }
   }
   // ops: the failing job is a bad (red) pill; the paused one is neutral with NEXT "Paused".
-  const ops = p.within(botRow(p, 'ops')).filter(x => x.props['data-mc-job'] !== undefined)
+  click(botHead(p, 'ops'))
+  const ops = p.within(p.sheet()).filter(x => x.props['data-mc-job'] !== undefined)
   const byName = (name: string) => ops.find(c => p.text(c).startsWith(name)) as HostNode
   const tone = (c: HostNode) => p.within(c).find(x => x.props['data-tone'] !== undefined)?.props['data-tone']
   assert.equal(tone(byName('infra scout')), 'bad')
@@ -101,12 +104,17 @@ test('phone: one "Scheduled jobs · <n>" heading, then every job with both LAST 
 
 test('phone: each job card pairs LAST and NEXT with the right values, and its pill text, tone and dot match its state', async () => {
   const p = await mountPage({ narrow: true })
-  click(botHead(p, 'default'))
-  click(botHead(p, 'ops'))
-  // The page renders with the real clock and the host time zone (tests/fixtures/summary.sample.json).
+  // The page renders with the real clock and the host time zone (tests/fixtures/summary.sample.json). The fixture's
+  // next runs are in the past against the real clock, so most NEXT fields fall back to the day-prefixed clock.
   const now = Math.floor(Date.now() / 1000)
   const at = (sec: number) => formatDayClock(sec, now)
-  const cards = p.within(inFlight(p)).filter(x => x.props['data-mc-job'] !== undefined)
+  // NEXT is relative when the run is ahead of the clock, else the clock (past fixtures).
+  const nxt = (sec: number) => formatRelativeNext(sec, now) ?? at(sec)
+  const cards: HostNode[] = []
+  for (const bot of ['default', 'ops']) {
+    click(botHead(p, bot))
+    cards.push(...p.within(p.sheet()).filter(x => x.props['data-mc-job'] !== undefined))
+  }
   const card = (name: string) => {
     const c = cards.find(x => p.text(x).startsWith(name))
     assert.ok(c, name)
@@ -134,28 +142,28 @@ test('phone: each job card pairs LAST and NEXT with the right values, and its pi
   const grey = [6, 6, 'var(--ui-text-quaternary)']
   assert.deepEqual(card('morning brief'), {
     last: at(1796212803),
-    next: at(1796299200),
+    next: nxt(1796299200),
     pill: 'ok',
     tone: 'ok',
     dot: green
   })
   assert.deepEqual(card('hourly digest'), {
     last: at(1796180400),
-    next: at(1796212800),
+    next: nxt(1796212800),
     pill: 'ok',
     tone: 'ok',
     dot: green
   })
   assert.deepEqual(card('weekly review'), {
     last: at(1796047200),
-    next: at(1796652000),
+    next: nxt(1796652000),
     pill: 'delivery failed',
     tone: 'bad',
     dot: red
   })
   assert.deepEqual(card('infra scout'), {
     last: at(1796187600),
-    next: at(1796202000),
+    next: nxt(1796202000),
     pill: 'failed',
     tone: 'bad',
     dot: red
@@ -174,7 +182,7 @@ test('phone: each job card pairs LAST and NEXT with the right values, and its pi
 test('phone: a bot with no jobs shows its gap text instead of a heading', async () => {
   const p = await mountPage({ narrow: true })
   click(botHead(p, 'dev'))
-  const texts = p.within(inFlight(p)).map(x => p.text(x))
+  const texts = p.within(p.sheet()).map(x => p.text(x))
   assert.ok(texts.includes('no scheduled jobs'))
   assert.equal(
     texts.some(t => t.startsWith('Scheduled jobs')),
@@ -193,7 +201,7 @@ test('phone: an unreadable cron profile that still carries jobs shows "job state
     }
   })
   click(botHead(p, 'ops'))
-  const row = botRow(p, 'ops')
+  const row = p.sheet() as HostNode
   const texts = p.within(row).map(x => p.text(x))
   assert.ok(texts.includes('job state unavailable'))
   assert.equal(

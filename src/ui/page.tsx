@@ -25,6 +25,8 @@ import { buildPage } from '../core/page-model.ts'
 import type { ReportGroupVM } from '../core/report-groups.ts'
 import { resolveViewer } from '../core/report-groups.ts'
 import { parseReportHash } from '../core/report-route.ts'
+import type { SheetAt, SheetKind } from '../core/sheet.ts'
+import { advanceAfterSend, resolveSheet, stepSheet } from '../core/sheet.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import { snoozeUntil } from '../core/snooze.ts'
 import type { TotalsPart } from '../core/totals.ts'
@@ -41,8 +43,8 @@ import { errorStep, isCliFailure, isConflict, isMissingRoute } from '../data/hos
 import { KEYS, POLL } from '../data/keys.ts'
 import { archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
-import { InFlightSection } from './in-flight.tsx'
-import { NeedsYouSection, SnoozedSection, sendDecision, sendReview } from './needs-you.tsx'
+import { BotSheet, InFlightSection } from './in-flight.tsx'
+import { NeedsYouSection, NeedsYouSheet, SnoozedSection, sendDecision, sendReview } from './needs-you.tsx'
 import type { CardAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
 import { PageCtx } from './page-ctl.tsx'
 import { EYEBROW_ATTR, KBDHINT_ATTR, NARROW_ATTR, PageStyle, TOOLBAR_ATTR } from './page-style.tsx'
@@ -207,6 +209,55 @@ export function MissionControlPage() {
   const refresh = useCallback((what: 'summary' | 'state' | 'gateway') => {
     void queryClient.invalidateQueries({ queryKey: KEYS[what] })
   }, [])
+
+  // ── Phone sheets (mission-control-page "Phone sheets"): a Needs-you item or a bot open in a full-height sheet ──
+  // `sheet` names the row it opened on; the row actually shown is resolved against the live lists on every render,
+  // so a row that leaves (acted on, snoozed, resolved elsewhere) hands the sheet to its neighbour, or closes it.
+  const [sheet, setSheet] = useState<SheetAt | null>(null)
+  const sheetRef = useRef<SheetAt | null>(null)
+  sheetRef.current = sheet
+  const sheetKeys = useRef<Record<SheetKind, readonly string[]>>({ 'needs-you': [], bot: [] })
+  const sheetPushed = useRef(false)
+  // History.back() calls this page issued itself whose popstate has not fired yet: those never close a newer sheet.
+  const sheetBacks = useRef(0)
+  const sheetReturnTo = useRef<string | null>(null)
+  const sheetClosedByKey = useRef(false)
+  const openSheet = useCallback((kind: SheetKind, key: string) => {
+    const index = sheetKeys.current[kind].indexOf(key)
+    if (index < 0) return
+    sheetReturnTo.current = key
+    setSheet({ kind, key, index })
+    // One history entry per open, so the device's Back closes the sheet (the viewer's pattern).
+    if (typeof history !== 'undefined' && !sheetPushed.current) {
+      history.pushState(history.state, '', typeof location === 'undefined' ? undefined : location.href)
+      sheetPushed.current = true
+    }
+  }, [])
+  const closeSheet = useCallback((viaKeyboard: boolean) => {
+    sheetClosedByKey.current = viaKeyboard
+    setSheet(null)
+    if (sheetPushed.current && typeof history !== 'undefined') {
+      sheetPushed.current = false
+      sheetBacks.current += 1
+      history.back()
+    }
+  }, [])
+  const moveSheet = useCallback((kind: SheetKind, key: string) => {
+    setSheet({ kind, key, index: Math.max(0, sheetKeys.current[kind].indexOf(key)) })
+  }, [])
+  // Back (popstate) closes the sheet the open pushed.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    return ctx.addEventListener(window, 'popstate', () => {
+      if (sheetBacks.current > 0) {
+        sheetBacks.current -= 1
+        return
+      }
+      if (!sheetPushed.current) return
+      sheetPushed.current = false
+      setSheet(null)
+    })
+  }, [ctx])
 
   // ── Card writes (sent at once on click, exactly once per item and event) ──
   const tRef = useRef(t)
@@ -455,8 +506,16 @@ export function MissionControlPage() {
       labels.current.set(itemKey, label)
       setStatusFor(itemKey, message ?? '')
       sendCardWrite(action, itemKey)
+      // From a Needs-you sheet, an action moves the sheet on: the next item still waiting, or closed when none is left.
+      const at = sheetRef.current
+      if (at !== null && at.kind === 'needs-you' && at.key === itemKey) {
+        const keys = sheetKeys.current['needs-you']
+        const next = advanceAfterSend(keys, itemKey, k => mc.inflight.has(k))
+        if (next === null) closeSheet(false)
+        else moveSheet('needs-you', next)
+      }
     },
-    [mc, sendCardWrite, setStatusFor]
+    [mc, sendCardWrite, setStatusFor, closeSheet, moveSheet]
   )
 
   // Retry sends at once, like the first send. It carries no draft: the text is already on the card, so a 409
@@ -530,7 +589,7 @@ export function MissionControlPage() {
   const order = useMemo(
     () => [
       ...model.needsYou.map(i => i.key),
-      ...model.bots.map(b => `bot:${b.bot}`),
+      ...model.bots.filter(b => !b.quietIdle).map(b => `bot:${b.bot}`),
       ...model.reportGroups.map(g => g.key),
       ...(showArchived ? model.archivedGroups.map(g => g.key) : [])
     ],
@@ -538,6 +597,40 @@ export function MissionControlPage() {
   )
 
   needsYouKeys.current = new Set(model.needsYou.map(i => i.key))
+
+  // The sheet shows only on a phone and resolves against the live lists (see `sheet`).
+  const botRows = useMemo(() => model.bots.filter(b => !b.quietIdle), [model.bots])
+  sheetKeys.current = {
+    'needs-you': model.needsYou.map(i => i.key),
+    bot: botRows.map(b => `bot:${b.bot}`)
+  }
+  const shown = narrow ? resolveSheet(sheetKeys.current[sheet?.kind ?? 'needs-you'], sheet) : null
+  const sheetOpen = shown !== null && sheet !== null
+  // A sheet that has nothing left to show (queue emptied, or the window widened) is closed for good, history included.
+  const sheetGone = sheet !== null && shown === null && !model.loading
+  useEffect(() => {
+    if (!sheetGone) return
+    closeSheet(false)
+  }, [sheetGone, closeSheet])
+  // Focus goes back to the row that opened the sheet (by id, surviving re-renders).
+  const wasSheetOpen = useRef(false)
+  useEffect(() => {
+    if (sheetOpen) {
+      wasSheetOpen.current = true
+      return
+    }
+    if (!wasSheetOpen.current) return
+    wasSheetOpen.current = false
+    const id = sheetReturnTo.current
+    sheetReturnTo.current = null
+    if (sheetClosedByKey.current) setKeyboard(true)
+    sheetClosedByKey.current = false
+    const el = id === null ? undefined : rowEls.current.get(id)
+    if (el !== undefined) {
+      setFocusedId(id)
+      el.focus({ preventScroll: true })
+    } else rootRef.current?.focus({ preventScroll: true })
+  }, [sheetOpen])
 
   // ── Report viewer (reports-feed "Reports open in a viewer") ──
   // `viewer` names the type (job_id) and run (session id, null = latest) being read; the URL mirrors it as
@@ -651,6 +744,8 @@ export function MissionControlPage() {
       setFocusedId(id)
       const g = groupByKey.get(id)
       if (g !== undefined) openReport(g)
+      else if (narrow && needsYouKeys.current.has(id)) openSheet('needs-you', id)
+      else if (narrow && id.startsWith('bot:')) openSheet('bot', id)
       else toggle(id)
     },
     openReport,
@@ -772,10 +867,10 @@ export function MissionControlPage() {
   return (
     <PageCtx.Provider value={ctl}>
       {/* While the viewer is open the page behind it is locked: no scroll, and inert (no Tab, no clicks). */}
-      <div style={viewerOpen ? { ...s.scroller, overflowY: 'hidden' } : s.scroller}>
+      <div style={viewerOpen || sheetOpen ? { ...s.scroller, overflowY: 'hidden' } : s.scroller}>
         <main
           aria-label={t('page.title')}
-          inert={viewerOpen}
+          inert={viewerOpen || sheetOpen}
           onPointerDown={() => setKeyboard(false)}
           ref={rootRef}
           style={s.page(narrow)}
@@ -837,6 +932,13 @@ export function MissionControlPage() {
           </div>
 
           <Section
+            aside={
+              model.oldestWait === null ? undefined : (
+                <span style={model.oldestAged ? { color: color.stale } : undefined}>
+                  {t('needsYou.oldest', model.oldestWait)}
+                </span>
+              )
+            }
             icon="inbox"
             narrow={narrow}
             sectionRef={el => {
@@ -910,6 +1012,28 @@ export function MissionControlPage() {
             </footer>
           )}
         </main>
+        {shown === null || sheet === null ? null : sheet.kind === 'needs-you' ? (
+          <NeedsYouSheet
+            failedSessions={failedSessions}
+            items={model.needsYou}
+            onClose={closeSheet}
+            onStep={d => {
+              const k = stepSheet(sheetKeys.current['needs-you'], shown.index, d)
+              if (k !== null) moveSheet('needs-you', k)
+            }}
+            shown={shown}
+          />
+        ) : (
+          <BotSheet
+            onClose={closeSheet}
+            onStep={d => {
+              const k = stepSheet(sheetKeys.current.bot, shown.index, d)
+              if (k !== null) moveSheet('bot', k)
+            }}
+            rows={botRows}
+            shown={shown}
+          />
+        )}
         {target === null ? null : (
           <ReportViewer group={target.group} onClose={closeReport} onSelect={selectRun} run={target.run} />
         )}

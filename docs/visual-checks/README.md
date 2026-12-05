@@ -93,3 +93,8 @@ The rules live in `src/ui/page-style.tsx`. They use theme variables only: `--ui-
 ## Report markdown (render-report-markdown)
 
 `node scripts/visual/markdown.mjs` (set `PLAYWRIGHT_CHROMIUM_PATH` if there is no Playwright Chromium) opens the harness scenario `markdown` (frame3 plus two reports: the real 2026-12-04 Daily Executive Briefing and a sample with every construct, a wide table, a long code line and hostile input), at desktop and 390 px, dark. It asserts the structure, that hostile input is inert and that nothing scrolls sideways except the wide table and the code block inside their own boxes, and writes `markdown/{briefing,sample}-{desktop,mobile}.png`. Pass `--base 378e2df` to `desktop-diff.mjs`: the default base `efbbdb0` is no longer on main. The live-fallback shots differ by 1 px even when the base bundle is compared with itself (pre-existing).
+
+## Phone sheet actions (add-phone-sheets, follow-up 7)
+
+`npm run build && node scripts/visual/phone-actions.mjs` (set `PLAYWRIGHT_CHROMIUM_PATH` if there is no Playwright Chromium) opens the harness scenario `actions` and writes `phone-sheets/a01`-`c02` plus `phone-actions-report.json`: a blocked Decision with the reply empty and filled, a Decision with four long options, Approval, Review, Failed and a very long body (top, scrolled, reply grown) at 390 px; the long body and four options at 360 and 430 px; the long body in landscape (844 x 390, top and scrolled). The script fails if any button of the pinned area or footer is under 44 px or the pinned area is missing. These are harness captures (fake host), not a device.
+

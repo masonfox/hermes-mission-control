@@ -3,7 +3,7 @@
   "label": "Mission Control",
   "description": "Backend for the Mission Control page: read-only kanban and cron summary, plus the allow-listed card actions and the small shared state file.",
   "icon": "Radar",
-  "version": "0.3.7",
+  "version": "0.4.0",
   "tab": {
     "path": "/hermes-mission-control",
     "hidden": true
