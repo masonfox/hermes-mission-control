@@ -369,9 +369,9 @@ test('phone: the id moves from the title to the start of the meta row; hyphenate
   const tag = row.find(n => n.type === 'span' && p.text(n) === 'Decision')
   const tagStyle = tag?.props.style as { flexShrink?: number; fontWeight?: number; color?: string } | undefined
   assert.equal(tagStyle?.flexShrink, 0)
-  // The tag is quieter than the wait: tertiary text at regular weight.
+  // The tag is quieter than the wait: regular weight, in its kind's color (Decision = accent, see pill-colors).
   assert.equal(tagStyle?.fontWeight, 400)
-  assert.equal(tagStyle?.color, 'var(--ui-text-tertiary)')
+  assert.match(tagStyle?.color ?? '', /var\(--ui-accent\)/)
 })
 
 test('phone: a tap opens the sheet (the row does not expand); the sheet title carries the id inline, the row keeps it in the meta row', async () => {

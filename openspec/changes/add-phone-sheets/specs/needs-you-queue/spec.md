@@ -46,3 +46,22 @@ Each Needs-you row's wait SHALL turn amber (the stale color) once it exceeds 24 
 #### Scenario: Recent item
 - **WHEN** the oldest item has waited 4 hours
 - **THEN** the header reads "oldest 4h" in the normal color
+
+### Requirement: Type pills are color-coded by kind
+The Needs-you type tag (list rows on desktop and phone, the phone sheet header, and Snoozed rows) SHALL be a tinted pill whose color is set by the item's kind from one kind-to-token map. It SHALL use host theme variables only (no hex or named colors): a 12% tint of the token as background, a 1px border at 35%, label text in the token mixed toward the primary text color so it meets 4.5:1 on the tint in light and dark themes, and the same size and 4px radius as before. The label text SHALL always be shown (color is never the only signal). Red SHALL mark Failed only and amber (the stale token) SHALL NOT be used on any pill.
+
+| Kind | Token | Meaning |
+|---|---|---|
+| Failed | `--ui-red` | a job broke |
+| Approval | `--ui-accent` mixed 55% with `--ui-red` (violet; no host hue left) | permission, go or no-go |
+| Decision | `--ui-accent` | pick an option |
+| Review | `--ui-green` | accept finished work |
+| Clarify | none: neutral secondary text on the stroke border | a question, lowest stakes |
+
+#### Scenario: Five kinds, five styles
+- **WHEN** Needs you holds a decision, an approval, a clarify, a review and a failed job
+- **THEN** each pill has a different style, Failed is the only red one, and none is amber
+
+#### Scenario: Same color everywhere
+- **WHEN** a Decision item appears in a list row (desktop or phone), the phone sheet header and the Snoozed section
+- **THEN** its pill carries the same kind color and the label "Decision" in each

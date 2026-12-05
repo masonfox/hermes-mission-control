@@ -848,6 +848,36 @@ function sheetsScenario(now) {
   return data
 }
 
+/** pills: the Needs-you type pill colors (phone-sheets change). The sheets scenario plus a default session waiting on a
+ * pending approval and an ops session waiting with no approval (a clarify item), so all five kinds are on screen:
+ * Decision, Approval, Clarify, Review, Failed. */
+function pillsScenario(now) {
+  const data = sheetsScenario(now)
+  const waiting = (id, title, mins) => ({
+    id,
+    title,
+    source: 'desktop',
+    status: 'waiting',
+    last_active: now - mins * 60,
+    started_at: now - (mins + 15) * 60
+  })
+  data.sessions.default = [waiting('20261203_093000_def9', 'Rotate backup keys', 40)]
+  data.sessions.ops = [waiting('20261203_100000_ops4', 'Plan the NAS volume move', 25)]
+  data.approvals = {
+    '20261203_093000_def9': [
+      {
+        request_id: 'req_8a1c',
+        command: 'rsync -a --delete /srv/keys/ nas:/backup/keys/',
+        description: 'Copy the rotated backup keys to the NAS',
+        choices: ['once', 'session', 'deny'],
+        allow_permanent: false
+      }
+    ],
+    '20261203_100000_ops4': []
+  }
+  return data
+}
+
 /** long-rec: the overflow regression (t_fb7fb908). Two blocked decisions whose recommendation and option text are far
  * past the ask-block guidance (rec <= ~120 chars, labels <= ~40): a lettered ask (the PR #6 shape) and a key=label ask
  * with 60-char labels, an unbroken 90-character token and a 240-char rationale. Both start in the mobile layout. */
@@ -893,6 +923,7 @@ export function scenario(name, now, extras = {}) {
   if (name === 'frame1' || name === 'frame3') return frameScenario(name, now)
   if (name === 'mobile') return mobileScenario(now)
   if (name === 'sheets') return sheetsScenario(now)
+  if (name === 'pills') return pillsScenario(now)
   const lastVisit = todayAt(now, 7, 2) < now - 600 ? todayAt(now, 7, 2) : now - 3 * H
   const healthy = name === 'healthy'
   const degraded = name === 'degraded'

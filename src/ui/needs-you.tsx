@@ -39,7 +39,7 @@ import { usePage } from './page-ctl.tsx'
 import { XPANEL_ATTR } from './page-style.tsx'
 import { CardTitle, ChipText, Clamp, MenuRow, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
 import { PhoneSheet } from './sheet.tsx'
-import { color, s } from './styles.ts'
+import { color, pillStyle, s } from './styles.ts'
 
 export function NeedsYouSection(props: {
   items: ItemVM[]
@@ -95,8 +95,11 @@ export function SnoozedSection(props: { items: SnoozedVM[]; count: number; open:
                 <div style={s.small}>
                   {vm.title.id === null ? vm.title.title : `${vm.title.title} · ${vm.title.id}`}
                 </div>
-                <div style={{ ...s.small, ...s.dim }}>
-                  {`${vm.tag} · ${vm.botName} · ${ctl.t('needsYou.snoozedResurface', vm.untilText)}`}
+                <div style={{ ...s.small, ...s.dim, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                  <span data-mc-pill={vm.item.kind} style={pillStyle(vm.item.kind)}>
+                    {vm.tag}
+                  </span>
+                  <span>{`${vm.botName} · ${ctl.t('needsYou.snoozedResurface', vm.untilText)}`}</span>
                 </div>
               </div>
               <Button onClick={() => void ctl.stateOp({ op: 'unsnooze', key: vm.key })} size="sm" variant="ghost">
@@ -356,7 +359,7 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
   // Phone: the whole recommendation (not the 40-character clamp), and none at all once expanded, because the
   // recommends panel below then shows it (as the filled button) instead of a third copy.
   const meta = rowMeta(ctl.narrow ? { ...vm, rec: props.expanded ? null : vm.recFull } : vm, ctl.t)
-  const tag = <span style={s.tag}>{vm.tag}</span>
+  const tag = <span style={pillStyle(vm.item.kind)}>{vm.tag}</span>
   const wait = <span style={vm.aged ? { color: color.stale } : undefined}>{meta.wait}</span>
   const notes = (
     <>
@@ -374,7 +377,7 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
       <div style={s.phoneCard}>
         <div style={s.phoneCardHead}>
           <span style={s.phoneCardWho}>
-            <span style={s.phoneTag}>{vm.tag}</span>
+            <span style={pillStyle(vm.item.kind, true)}>{vm.tag}</span>
             <span style={s.phoneBot}>{meta.bot}</span>
           </span>
           <span style={vm.aged ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
@@ -486,7 +489,7 @@ export function NeedsYouSheet(props: {
         <div style={s.phoneCard}>
           <div style={s.phoneCardHead}>
             <span style={s.phoneCardWho}>
-              <span style={s.phoneTag}>{vm.tag}</span>
+              <span style={pillStyle(vm.item.kind, true)}>{vm.tag}</span>
               <span style={s.phoneBot}>{bot}</span>
             </span>
             <span style={vm.aged ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{vm.wait}</span>

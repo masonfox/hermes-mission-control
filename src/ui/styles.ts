@@ -1,6 +1,7 @@
 // Inline style objects. Theme variables only (light, dark and custom skins); amber (--ui-yellow) means stale only,
 // accent means "waiting on you", red means failure.
 import type { CSSProperties } from 'react'
+import type { NeedsYouItem } from '../core/classify.ts'
 import type { JobStatusVM } from '../core/page-model.ts'
 
 /** A phone job's state (JobStatusVM tone): the pill tint and its leading dot. */
@@ -24,6 +25,47 @@ export const color = {
   panel: 'var(--ui-bg-quaternary)',
   hover: 'var(--ui-row-hover-background)'
 } as const
+
+/** Needs-you type pills (needs-you-queue "Type pills are color-coded by kind"): one host-theme token per kind, the
+ * single source of truth for list rows (desktop and phone), the phone sheet header and Snoozed rows. Red stays
+ * failure-only and amber (--ui-yellow) stays stale-only, so neither is used for anything but Failed / the age tint.
+ * Approval has no host hue of its own: it is a mix of the accent and red tokens (a violet that tracks the skin),
+ * kept out of the reserved colors. Clarify has no hue (the neutral tertiary-on-stroke box it always had). */
+export type PillKind = NeedsYouItem['kind']
+export const PILL_TOKEN: Record<PillKind, string | null> = {
+  failed: 'var(--ui-red)',
+  approval: 'color-mix(in srgb, var(--ui-accent) 55%, var(--ui-red))',
+  decision: 'var(--ui-accent)',
+  review: 'var(--ui-green)',
+  clarify: null
+}
+
+/** The pill's text is the token mixed toward the primary text color so it clears 4.5:1 on its own tint in light and
+ * dark themes (the raw hue alone does not, e.g. green on white). */
+const PILL_TEXT_MIX = 68
+
+/** The type pill for a kind: a 12% tint of the token, a 1px border at 35%, label text always shown. `phone` is the
+ * phone header's variant (regular weight, never shrunk by a long bot name). */
+export function pillStyle(kind: PillKind, phone = false): CSSProperties {
+  const token = PILL_TOKEN[kind]
+  const base: CSSProperties = {
+    fontSize: 11,
+    fontWeight: phone ? 400 : 600,
+    borderRadius: 4,
+    padding: '0 5px',
+    lineHeight: '16px',
+    ...(phone ? { flexShrink: 0 } : {})
+  }
+  if (token === null) {
+    return { ...base, color: color.secondary, border: `1px solid ${color.stroke}` }
+  }
+  return {
+    ...base,
+    color: `color-mix(in srgb, ${token} ${PILL_TEXT_MIX}%, var(--ui-text-primary))`,
+    background: `color-mix(in srgb, ${token} 12%, transparent)`,
+    border: `1px solid color-mix(in srgb, ${token} 35%, transparent)`
+  }
+}
 
 export const s = {
   page: (narrow: boolean): CSSProperties => ({
@@ -349,18 +391,6 @@ export const s = {
     color: color.tertiary
   } as CSSProperties,
   phoneCardWho: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 } as CSSProperties,
-  /** The phone header's type tag (design D2): the desktop tag box in tertiary text at regular weight, so the wait
-   * stays the one strong element; never shrunk by a long bot name. */
-  phoneTag: {
-    fontSize: 11,
-    fontWeight: 400,
-    color: color.tertiary,
-    border: `1px solid ${color.stroke}`,
-    borderRadius: 4,
-    padding: '0 5px',
-    lineHeight: '16px',
-    flexShrink: 0
-  } as CSSProperties,
   /** The phone header's bot name: may shrink and break anywhere, so a long unbroken name never pushes the wait out. */
   phoneBot: { minWidth: 0, overflowWrap: 'anywhere' } as CSSProperties,
   /** The wait: the one strong element of the header (stale overrides the color with amber). */

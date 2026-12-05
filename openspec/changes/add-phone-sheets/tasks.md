@@ -17,3 +17,9 @@
 ## 5. Follow-up: quiet phone rows
 - [x] 5.1 Remove the main action and ⋯ from phone Needs-you rows (`PhoneActions` removed); parity checked, every action is in the sheet.
 - [x] 5.2 Tests (`needs-you-page`, `mobile-polish`), `capture.mjs` row checks, re-captured `01-list-age-urgency.png` (harness capture at 390 px, not a device).
+
+## 6. Follow-up: color-coded type pills
+- [x] 6.1 `PILL_TOKEN` map and `pillStyle(kind, phone)` in `ui/styles.ts`; used by list rows, the phone sheet header and Snoozed rows (the Snoozed row now renders a real pill).
+- [x] 6.2 `tests/ts/pill-colors.test.ts`; `needs-you-page` phone tag test updated (Decision is accent, no longer tertiary).
+- [x] 6.3 Harness scenario `pills` (all five kinds) and `scripts/visual/pill-colors.mjs` (screenshots plus measured contrast, fails under 4.5:1); captures `06`-`08` under `docs/visual-checks/phone-sheets/` (harness captures, not a device).
+
