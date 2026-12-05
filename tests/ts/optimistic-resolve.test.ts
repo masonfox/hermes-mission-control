@@ -143,6 +143,12 @@ test('page: a summary poll that started before the write settled never brings th
   assert.ok(menu !== undefined)
   ;(menu.props.onSelect as () => void)()
   assert.equal(p.row(FALLBACK), undefined)
+  const count = (label: unknown) => Number(/:(\d+)$/.exec(String(label))?.[1])
+  assert.ok(Number.isFinite(count(badge)), `no count in the badge before the click: ${String(badge)}`)
+  await p.run.flush()
+  const during = count(p.run.navLabel())
+  assert.ok(Number.isFinite(during), `no count in the badge while the write is out: ${String(p.run.navLabel())}`)
+  assert.equal(during, count(badge) - 1, 'the badge still counts the item while the write is out')
   // A poll starts and lands while the write is out, with the pre-write board (the card still blocked).
   void p.run.queryClient.invalidateQueries({ queryKey: KEYS.summary })
   await p.run.flush()
@@ -163,8 +169,9 @@ test('page: a summary poll that started before the write settled never brings th
   held[1]?.resolve()
   await p.run.flush()
   assert.equal(p.row(FALLBACK), undefined, 'the post-write board still lists the item')
-  const count = (label: unknown) => Number(/:(d+)$/.exec(String(label))?.[1])
-  assert.equal(count(p.run.navLabel()), count(badge) - 1, 'the badge still counts the resolved item')
+  const after = count(p.run.navLabel())
+  assert.ok(Number.isFinite(after), `no count in the badge after the write: ${String(p.run.navLabel())}`)
+  assert.equal(after, count(badge) - 1, 'the badge still counts the resolved item')
 })
 
 test('page: Send note leaves the item listed with its sending state', async () => {
