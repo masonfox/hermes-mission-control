@@ -53,7 +53,7 @@ test('j/k move focus without expanding; Enter expands only the focused item', as
   assert.equal(p.nodes().filter(n => n.props['aria-expanded'] === true).length, 0)
 })
 
-test('the collapsed decision row offers the recommended option, held 10 s, without expanding', async () => {
+test('the collapsed decision row offers the recommended option, sent at once, without expanding', async () => {
   const p = await mountPage()
   const rowButtons = p.within(p.row('t_3b3fb006')).filter(n => n.type === 'Button')
   const rec = rowButtons.find(n => p.text(n) === 'Keep both, link as related')
@@ -61,7 +61,7 @@ test('the collapsed decision row offers the recommended option, held 10 s, witho
   click(rec)
   assert.equal(expanded(p, 't_3b3fb006'), false)
   assert.ok(p.nodes().some(n => p.text(n) === 'Keep both, link as related · librarian will resume'))
-  await p.run.advance(10_000)
+  await p.run.flush()
   assert.deepEqual(
     p.cardWrites().map(c => c.name),
     ['POST /cards/t_3b3fb006/answer']
@@ -118,13 +118,13 @@ test('only the stale wait text is amber; meta lines use the lowercase bot name',
   assert.doesNotMatch(rowText, /Librarian/)
 })
 
-test('expanded decision: question left, "<bot> recommends" panel right, stacked buttons and the undo note', async () => {
+test('expanded decision: question left, "<bot> recommends" panel right, stacked buttons and no undo note', async () => {
   const p = await mountPage()
   p.expand('t_3b3fb006')
   const all = p.nodes().map(n => p.text(n))
   assert.ok(all.includes('Merge or keep both editions?'))
   assert.ok(all.includes('librarian recommends'))
-  assert.ok(all.includes('You can undo for 10 seconds.'))
+  assert.ok(!all.some(t => /undo/i.test(t)), 'undo text is gone')
   assert.ok(p.button('Keep both, link as related'))
   assert.ok(p.button('Merge editions'))
 })
@@ -134,7 +134,7 @@ test('expanded fallback item: one column with reply, Send & resume, Send note, S
   p.expand('t_7a9e0b11')
   const all = p.nodes().map(n => p.text(n))
   assert.ok(!all.some(t => /recommends$/.test(t)), 'fallback has a recommends panel')
-  assert.ok(all.includes('You can undo for 10 seconds.'), 'fallback lacks the undo note')
+  assert.ok(!all.some(t => /undo/i.test(t)), 'fallback still shows an undo note')
   for (const label of ['Send & resume', 'Send note', 'Open thread →']) assert.ok(p.button(label), label)
   assert.ok(p.nodes().some(n => n.type === 'Button' && /^Snooze/.test(p.text(n))))
 })
@@ -153,7 +153,7 @@ test('live lettered ask: options listed with full text, short-label buttons, rat
     'rationale'
   )
   click(a)
-  await p.run.advance(10_000)
+  await p.run.flush()
   const w = p.cardWrites()
   assert.equal(w.length, 1)
   const body = w[0]?.params as { decision: string; label: string; note: string }
@@ -292,7 +292,7 @@ test('the a shortcut on the live lettered card sends the same body as the option
   const main = p.nodes().find(n => n.type === 'main') as HostNode
   main.dom.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' }))
   assert.ok(p.nodes().some(n => p.text(n) === 'Upload the EPUB as a new Dock file,… · librarian will resume'))
-  await p.run.advance(10_000)
+  await p.run.flush()
   const w = p.cardWrites()
   assert.equal(w.length, 1)
   assert.equal(w[0]?.name, 'POST /cards/t_4853ea09/answer')
@@ -425,10 +425,10 @@ test('phone: each collapsed row puts its actions in a data-mc-phone-actions row;
   assert.equal(stopped, 1)
   click(buttons[0])
   assert.equal(expanded(p, 't_9f2c1a77'), false)
-  // The main action is held 10 s (shown as pending), then sends the recommended answer.
+  // The main action sends the recommended answer on the click, with its resulting status shown while it is out.
+  assert.equal(p.cardWrites().length, 1)
   assert.ok(p.nodes().some(n => p.text(n) === 'Arm it · ops will resume'))
-  assert.equal(p.cardWrites().length, 0)
-  await p.run.advance(10_000)
+  await p.run.flush()
   const w = p.cardWrites()
   assert.deepEqual(
     w.map(c => c.name),

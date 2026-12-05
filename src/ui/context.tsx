@@ -2,7 +2,7 @@
 // i18n), the data source and the write actions. Components never reach for globals.
 import type { PluginContext } from '@hermes/plugin-sdk'
 import { createContext, useContext } from 'react'
-import type { Inflight } from '../core/undo.ts'
+import type { Inflight } from '../core/inflight.ts'
 import type { Actions } from '../data/actions.ts'
 import type { Reconcile } from '../data/reconcile.ts'
 import type { DataSource } from '../data/source.ts'

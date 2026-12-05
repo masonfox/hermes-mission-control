@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Item types and main actions
-Each item SHALL show its type tag, title in the card-naming form, bot, wait time, the question or ask, and the bot's recommendation when one exists. The main action SHALL be consistent: Decision uses option buttons or Approve (yes/no only), or Reply when the ask has no buttons; Approval uses Allow and Deny; Review uses Accept and Request changes; Failed uses Open thread. Actions SHALL be text labels, never bare icons. The main action SHALL also be offered on the collapsed row, right-aligned, and SHALL behave exactly as the same action in the expanded item (including the 10-second hold).
+Each item SHALL show its type tag, title in the card-naming form, bot, wait time, the question or ask, and the bot's recommendation when one exists. The main action SHALL be consistent: Decision uses option buttons or Approve (yes/no only), or Reply when the ask has no buttons; Approval uses Allow and Deny; Review uses Accept and Request changes; Failed uses Open thread. Actions SHALL be text labels, never bare icons. The main action SHALL also be offered on the collapsed row, right-aligned, and SHALL behave exactly as the same action in the expanded item (it is sent at once).
 
 #### Scenario: Review item
 - **WHEN** a Review item renders
@@ -15,7 +15,7 @@ Each item SHALL show its type tag, title in the card-naming form, bot, wait time
 
 #### Scenario: Collapsed decision with a recommendation
 - **WHEN** a collapsed Decision recommends "Keep both"
-- **THEN** the row shows a right-aligned "Keep both" button, and pressing it holds that decision for 10 seconds with Undo without expanding the row
+- **THEN** the row shows a right-aligned "Keep both" button, and pressing it sends that decision at once, without expanding the row
 
 #### Scenario: Collapsed fallback decision
 - **WHEN** a collapsed Decision has no decision buttons
@@ -48,20 +48,20 @@ The reply box SHALL start empty with only the placeholder "Reply to <bot>…". O
 - **WHEN** the card has decision buttons
 - **THEN** the recommended option stays the only filled action and both send actions are outlined
 
-### Requirement: Ten-second undo
-Every card write started from Needs you (a decision, a review action, Send & resume, Send note, and Resume without reply) SHALL be held for 10 seconds before it is sent, with an Undo control, and SHALL be sent exactly once. While held, the message SHALL state the action and its resulting status. The expanded panel SHALL state "You can undo for 10 seconds."
+### Requirement: Immediate send
+Every card write started from Needs you (a decision, a review action, Send & resume, Send note, and Resume without reply) SHALL be sent when the control is activated, with no hold and no Undo control, and SHALL be sent exactly once per item and block event. While the write is out, the row SHALL show an in-progress state with the action's resulting status, and its controls SHALL stay disabled. A Retry SHALL also send at once.
 
-#### Scenario: Undo
-- **WHEN** Mason approves and then clicks Undo within 10 seconds
-- **THEN** nothing is written to the card and the item returns to its prior state, with any typed text restored to the reply box
+#### Scenario: Sent on click
+- **WHEN** Mason clicks a decision, review, Send & resume, Send note or Resume without reply control
+- **THEN** the write is sent immediately, no Undo control is shown anywhere, and the row shows the in-progress state with the resulting status
 
-#### Scenario: Page closed during the window
-- **WHEN** Mason leaves the page during the 10 seconds
-- **THEN** the pending action is sent immediately (leaving the page flushes it) unless Mason pressed undo first, and is never duplicated
+#### Scenario: Double activation
+- **WHEN** the same control is activated again while its write is still out
+- **THEN** nothing more is sent
 
-#### Scenario: Held Send & resume
+#### Scenario: Status message for Send & resume
 - **WHEN** Mason presses "Send & resume" on a librarian card with no open parent
-- **THEN** the row shows "Sent · librarian will resume" with Undo for 10 seconds
+- **THEN** the row shows "Sent · librarian will resume" while the write is out
 
 ## ADDED Requirements
 
@@ -69,33 +69,33 @@ Every card write started from Needs you (a decision, a review action, Send & res
 "Send & resume" on a blocked card SHALL add the typed text as a comment authored by Mason and then unblock the card, so its bot picks it up again. The card goes to ready, or to todo when it still has an open parent, as the kanban decides. The comment SHALL be written before the unblock and never more than once.
 
 #### Scenario: Fallback card resumed
-- **WHEN** Mason types "Go with A, but keep the mobi until the EPUB is verified" on a blocked librarian card and presses "Send & resume", and the 10 seconds pass
+- **WHEN** Mason types "Go with A, but keep the mobi until the EPUB is verified" on a blocked librarian card and presses "Send & resume", 
 - **THEN** the card gets exactly that comment and is unblocked once, and the item leaves Needs you on the next refresh
 
 #### Scenario: Card with an open parent
 - **WHEN** the card still has an open parent card
-- **THEN** the held message reads "Sent · back to todo, waits on 1 card" and the card goes to todo after the unblock
+- **THEN** the status message reads "Sent · back to todo, waits on 1 card" and the card goes to todo after the unblock
 
 ### Requirement: Send note
-"Send note" on a blocked card SHALL add the typed text as a comment authored by Mason and SHALL NOT change the card's status. The held message SHALL read "Sent · stays blocked".
+"Send note" on a blocked card SHALL add the typed text as a comment authored by Mason and SHALL NOT change the card's status. The status message SHALL read "Sent · stays blocked".
 
 #### Scenario: Note only
-- **WHEN** Mason presses "Send note" and the 10 seconds pass
+- **WHEN** Mason presses "Send note"
 - **THEN** the card has the comment, is still blocked with the same block event, and stays in Needs you
 
 ### Requirement: Resume without reply
-Each blocked-card row SHALL have an overflow menu (⋯), labelled "More actions" for assistive technology, offering "Resume without reply". This SHALL unblock the card without adding a comment, held for 10 seconds with Undo. Items that are not blocked cards SHALL NOT show this entry. No complete, archive or delete action SHALL be offered.
+Each blocked-card row SHALL have an overflow menu (⋯), labelled "More actions" for assistive technology, offering "Resume without reply". This SHALL unblock the card without adding a comment, sent at once. Items that are not blocked cards SHALL NOT show this entry. No complete, archive or delete action SHALL be offered.
 
 #### Scenario: Resume from the menu
 - **WHEN** Mason opens ⋯ on a blocked card and chooses "Resume without reply"
-- **THEN** the row shows "Resumed · librarian will pick it up" with Undo, and after 10 seconds the card is unblocked with no new comment
+- **THEN** the row shows "Resumed · librarian will pick it up" and the card is unblocked with no new comment
 
 #### Scenario: Review item menu
 - **WHEN** Mason opens ⋯ on a Review item
 - **THEN** "Resume without reply" is not offered
 
 ### Requirement: Resume failure is safe
-A resume SHALL never unblock a card without its comment when text was given. If the comment fails, nothing SHALL be written and the text returns to the reply box. If the unblock fails after the comment, the card stays blocked with the comment. A retry SHALL only unblock, never repeat the comment. Once sent, a resume cannot be undone from the page.
+A resume SHALL never unblock a card without its comment when text was given. If the comment fails, nothing SHALL be written and the text returns to the reply box. If the unblock fails after the comment, the card stays blocked with the comment. A retry SHALL only unblock, never repeat the comment. A resume cannot be undone from the page.
 
 #### Scenario: Unblock fails after the comment
 - **WHEN** the comment is written but the unblock step fails
@@ -106,11 +106,11 @@ A resume SHALL never unblock a card without its comment when text was given. If 
 - **THEN** the page says "Could not send. Nothing was changed.", the card is unchanged, and the typed text is back in the reply box
 
 #### Scenario: Card changed meanwhile
-- **WHEN** the card is no longer blocked with the block event the page showed when the held action is sent
+- **WHEN** the card is no longer blocked with the block event the page showed when the action is sent
 - **THEN** nothing is written, the page says the card changed, and the queue refreshes
 
 #### Scenario: Actual status differs from the prediction
-- **WHEN** the held message predicted "will resume" but the backend reports the card went to todo
+- **WHEN** the status message predicted "will resume" but the backend reports the card went to todo
 - **THEN** the page states the actual status ("back to todo, waits on 1 card")
 
 ### Requirement: Collapsed dense rows

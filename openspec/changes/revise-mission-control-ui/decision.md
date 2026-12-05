@@ -1,3 +1,5 @@
+> **Superseded in part by `remove-undo-hold`:** the 10-second hold, Undo and flush-on-leave described here were removed; every card write is sent on click. The text below is the record as built at the time.
+
 # Decision record: revise-mission-control-ui (proposal review)
 
 Date: 2026-12-03. Branch `mc-ui-rev`, off `main` at ac2cf66 (PR #1 merged). This file covers the proposal phase only; no code was changed.

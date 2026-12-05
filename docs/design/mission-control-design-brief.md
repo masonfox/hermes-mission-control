@@ -42,7 +42,7 @@ Output from scheduled jobs across all bots (daily executive briefing, weekly rev
 A compact delta: "3 cards done, 1 new decision, 2 new reports." Could be a header strip instead of a section.
 
 ## 5. Key interactions
-- One-tap **approve the recommendation** on a decision item (with confirmation/undo).
+- One-tap **approve the recommendation** on a decision item (sent at once; no undo).
 - **Reply inline** without leaving the page (expand row → short text box), or open the full thread.
 - **Snooze** a needs-you item (later today / tomorrow / next week).
 - Filter by bot; search.

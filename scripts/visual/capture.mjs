@@ -5,7 +5,7 @@
 //   docs/visual-checks/mobile/{needs-you,in-flight}-after.png  the 390 px phone sections (scenario mobile, ops expanded
 //                                                     in In flight), from the working desktop/plugin.js
 //   and, on a fresh page after the mobile shots, a real click on the phone "Arm it" of t_9f2c1a77 (row stays collapsed,
-//   held text shows)
+//   status text shows)
 //   with --before, also docs/visual-checks/mobile/{needs-you,in-flight}-before.png from the base bundle
 //   (`git show <rev>:desktop/plugin.js`, rev from --base, default efbbdb0), served via MC_PLUGIN_BUNDLE
 // Uses the committed desktop/plugin.js. No network (only 127.0.0.1 is reachable) and no Hermes login.
@@ -201,13 +201,13 @@ async function captureMobile(browser, origin, suffix) {
   return errors
 }
 
-/** The blocked dead-man's-switch decision of the mobile fixture and the held text its main action shows. */
-const HELD_DECISION = 't_9f2c1a77'
-const HELD_TEXT = 'Arm it · ops will resume'
+/** The blocked dead-man's-switch decision of the mobile fixture and the status text its main action shows. */
+const SENT_DECISION = 't_9f2c1a77'
+const SENT_TEXT = 'Arm it · ops will resume'
 
 /**
  * Clicks the phone main action ("Arm it") of the blocked decision with a real browser click, on a fresh page so no
- * screenshot is affected: the click must not toggle the row (its head stays aria-expanded="false") and the held text
+ * screenshot is affected: the click must not toggle the row (its head stays aria-expanded="false") and the status text
  * must appear in the row. Returns the console errors seen plus the failures.
  */
 async function checkPhoneDecisionClick(browser, origin) {
@@ -218,21 +218,21 @@ async function checkPhoneDecisionClick(browser, origin) {
     clock: CLOCK.morning
   })
   try {
-    const row = page.locator('[data-mc-row]').filter({ hasText: HELD_DECISION }).first()
+    const row = page.locator('[data-mc-row]').filter({ hasText: SENT_DECISION }).first()
     const head = row.locator(':scope > [role="button"][aria-expanded]')
     if ((await head.count()) !== 1)
-      return [...errors, `${HELD_DECISION}: row head (role=button, aria-expanded) not found`]
+      return [...errors, `${SENT_DECISION}: row head (role=button, aria-expanded) not found`]
     const before = await head.getAttribute('aria-expanded')
-    if (before !== 'false') errors.push(`${HELD_DECISION}: row head starts aria-expanded="${before}", expected "false"`)
+    if (before !== 'false') errors.push(`${SENT_DECISION}: row head starts aria-expanded="${before}", expected "false"`)
     await row.locator('[data-mc-phone-actions]').getByRole('button', { name: 'Arm it', exact: true }).click()
     try {
-      await row.getByText(HELD_TEXT, { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+      await row.getByText(SENT_TEXT, { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
     } catch {
-      errors.push(`${HELD_DECISION}: held text "${HELD_TEXT}" did not appear after clicking Arm it`)
+      errors.push(`${SENT_DECISION}: status text "${SENT_TEXT}" did not appear after clicking Arm it`)
     }
     const after = await head.getAttribute('aria-expanded')
-    if (after !== 'false') errors.push(`${HELD_DECISION}: clicking Arm it toggled the row (aria-expanded="${after}")`)
-    if (errors.length === 0) console.log(`capture: phone Arm it click held "${HELD_TEXT}", row stayed collapsed`)
+    if (after !== 'false') errors.push(`${SENT_DECISION}: clicking Arm it toggled the row (aria-expanded="${after}")`)
+    if (errors.length === 0) console.log(`capture: phone Arm it click showed "${SENT_TEXT}", row stayed collapsed`)
   } finally {
     await close()
   }

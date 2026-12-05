@@ -1,4 +1,4 @@
-// Page-level controller shared by the rows: focus/expand state, the undo queue, snooze/state writes, Open thread
+// Page-level controller shared by the rows: focus/expand state, the card-write sender, snooze/state writes, Open thread
 // and toasts. Provided by <Page>; rows read it through usePage().
 import { createContext, useContext } from 'react'
 import type { ReportGroupVM } from '../core/report-groups.ts'
@@ -9,11 +9,11 @@ import type { AnswerBody, ResumeBody, ReviewBody, StateOp } from '../data/action
 import type { Route } from '../data/host.ts'
 
 /**
- * Every card write started from Needs you is held for 10 seconds (design D3): decisions, review actions, Send note
- * (`note`, comment only), Send & resume and Resume without reply (`resume`, comment once then unblock, or unblock
- * only). `draft` is the typed text the write consumed: Undo, or a write that changed nothing, puts it back.
+ * Every card write started from Needs you is sent at once: decisions, review actions, Send note (`note`, comment
+ * only), Send & resume and Resume without reply (`resume`, comment once then unblock, or unblock only). `draft` is
+ * the typed text the write consumed: a write that changed nothing puts it back.
  */
-export type HeldAction = (
+export type CardAction = (
   | { kind: 'answer'; cardId: string; body: AnswerBody }
   | { kind: 'review'; cardId: string; body: ReviewBody }
   | { kind: 'note'; cardId: string; body: { event_id: number | null; text: string } }
@@ -24,7 +24,7 @@ export type HeldAction = (
       body: ResumeBody
       /** Raw profile name, for the correction message. */
       bot: string
-      /** The open-parent count the held message predicted from. */
+      /** The open-parent count the status message predicted from. */
       openParents: number
     }
 ) & { draft?: string }
@@ -32,7 +32,7 @@ export type HeldAction = (
 /** A resume whose comment was written but whose unblock failed: the row offers "Retry resume" (same body). */
 export interface ResumeFailure {
   message: string
-  retry: HeldAction & { kind: 'resume' }
+  retry: CardAction & { kind: 'resume' }
 }
 
 export interface PageCtl {
@@ -56,8 +56,8 @@ export interface PageCtl {
   registerRow: (id: string, el: HTMLElement | null) => void
   snoozeOpen: string | null
   setSnoozeOpen: (key: string | null) => void
-  /** Item key -> the held message ("Keep both · sending in 10 seconds", "Sent · librarian will resume"). */
-  pending: ReadonlyMap<string, string>
+  /** Item key -> the resulting-status message of a write in flight ("Sent · librarian will resume"). */
+  status: ReadonlyMap<string, string>
   /** Item key -> a resume whose unblock failed after its comment was written. */
   failures: ReadonlyMap<string, ResumeFailure>
   retryResume: (itemKey: string) => void
@@ -66,10 +66,9 @@ export interface PageCtl {
   /** The typed note of an item's decision/review panel, shared with the `a` shortcut ('' when none). */
   draft: (itemKey: string) => string
   setDraft: (itemKey: string, text: string) => void
-  /** Holds a card write for 10 s. `label` names it while sending; `message` is the held text (defaults to
-   * "<label> · sending in 10 seconds"). */
-  hold: (itemKey: string, action: HeldAction, label: string, message?: string) => void
-  undo: (itemKey: string) => void
+  /** Sends a card write now (once per item and event). `label` names it while sending; `message` is the
+   * resulting-status text shown with it. */
+  send: (itemKey: string, action: CardAction, label: string, message?: string) => void
   snooze: (itemKey: string, choice: SnoozeChoice) => void
   stateOp: (op: StateOp) => Promise<boolean>
   /** Marks the report read in the native Inbox, then archives it; either failure is toasted. */

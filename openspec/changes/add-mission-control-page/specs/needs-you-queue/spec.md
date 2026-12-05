@@ -84,16 +84,12 @@ The reply box SHALL start empty with only the placeholder "Reply to <bot>…". "
 - **WHEN** Mason types "ok, but keep the audiobook edition separate"
 - **THEN** "Approve with note" and Send become enabled and the note is recorded with the decision
 
-### Requirement: Ten-second undo
-A decision or review action SHALL be held for 10 seconds before it is sent, with an undo control, and SHALL be sent exactly once. The expanded panel SHALL state "You can undo for 10 seconds after approving."
+### Requirement: Immediate send
+A decision or review action SHALL be sent when its control is activated, with no hold and no undo control, and SHALL be sent exactly once.
 
-#### Scenario: Undo
-- **WHEN** Mason approves and then clicks Undo within 10 seconds
-- **THEN** nothing is written to the card and the item returns to its prior state
-
-#### Scenario: Page closed during the window
-- **WHEN** Mason leaves the page during the 10 seconds
-- **THEN** the pending action is sent immediately (leaving the page flushes it) unless Mason pressed undo first, and is never duplicated
+#### Scenario: Sent on click
+- **WHEN** Mason approves
+- **THEN** the write is sent at once, with no undo control, and a second activation while it is out sends nothing
 
 ### Requirement: Snooze
 Mason SHALL be able to snooze a Needs-you item until later today, tomorrow, or next week. Snooze SHALL hide the item and remove it from the headline and badge counts until the time passes, and SHALL NOT change the card or session. The snooze SHALL be stored server-side in the plugin's own state file (see `mission-control-data-access`), so every device sees the same snoozes.
