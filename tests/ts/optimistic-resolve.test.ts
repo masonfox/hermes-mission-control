@@ -255,6 +255,8 @@ interface ApprovalOptions {
   answered?: () => boolean
   /** Render at phone width. */
   narrow?: boolean
+  /** Request ids the waiting session has pending (default: one, 'req'); read when an approval.pending read starts. */
+  pending?: () => string[]
   /** Edits the sample summary before it is served. */
   summary?: (s: { kanban: { cards: Record<string, unknown>[] }; cron: unknown[] }) => void
 }
@@ -274,11 +276,17 @@ async function pageWithApproval(respond: () => Promise<unknown>, opts: ApprovalO
         }
       if (method === 'approval.pending') {
         const gone = opts.answered?.() === true
+        const ids = opts.pending?.() ?? ['req']
         await opts.gate?.()
         return {
           approvals: gone
             ? []
-            : [{ request_id: 'req', command: 'rm -rf build', description: 'clean', choices: ['once'] }]
+            : ids.map(id => ({
+                request_id: id,
+                command: id === 'req' ? 'rm -rf build' : `rm -rf ${id}`,
+                description: 'clean',
+                choices: ['once']
+              }))
         }
       }
       return {}
@@ -430,4 +438,33 @@ test('phone: Allow in the sheet moves it to the next item; on the only item it c
   assert.equal(q.sheet(), undefined, 'the sheet stayed open on the only item')
   only.resolve({ ok: true })
   await q.run.flush()
+})
+
+test('phone: once a gateway refresh drops the approval the sheet opened on, Allow on the replacement still advances (wraps)', async () => {
+  const answer = deferred<unknown>()
+  let pending = ['req-a', 'req-b']
+  // Needs you lists t_3b3fb006, t_7a9e0b11, then the approvals req-a and req-b.
+  const p = await pageWithApproval(() => answer.promise, {
+    narrow: true,
+    pending: () => pending,
+    summary: s => {
+      s.kanban.cards = s.kanban.cards.filter(c => c.id === 't_3b3fb006' || c.id === FALLBACK)
+      s.cron = []
+    }
+  })
+  const shown = () => p.run.R.textOf(p.sheet() as HostNode)
+  click(p.head('Deploy'))
+  assert.ok(p.sheet(), 'no sheet for the approval')
+  assert.ok(shown().includes('rm -rf req-a'), shown())
+  // req-a is answered elsewhere: the sheet hands over to req-b, now at its position.
+  pending = ['req-b']
+  void p.run.queryClient.invalidateQueries({ queryKey: KEYS.gateway })
+  await p.run.flush()
+  assert.ok(shown().includes('rm -rf req-b') && !shown().includes('rm -rf req-a'), shown())
+  click(p.within(p.sheet()).find(n => n.type === 'Button' && p.run.R.textOf(n) === 'Allow'))
+  // The answered row leaves the list: the sheet wraps to the first row rather than staying on its neighbour.
+  assert.ok(p.sheet(), 'the sheet closed with other items still waiting')
+  assert.ok(shown().includes('t_3b3fb006') && !shown().includes(FALLBACK), shown())
+  answer.resolve({ ok: true })
+  await p.run.flush()
 })
