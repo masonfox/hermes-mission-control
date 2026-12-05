@@ -8,6 +8,18 @@ export const VIEWER_ATTR = 'data-mc-viewer'
 export const VBODY_ATTR = 'data-mc-vbody'
 export const RUN_ATTR = 'data-mc-run'
 export const ICON_ATTR = 'data-mc-icon'
+/** The phone footer's link buttons (Open thread, Mark unread, Archive); `quiet` ones take the secondary ink. */
+export const FLINK_ATTR = 'data-mc-flink'
+
+/**
+ * The phone viewer is a full-screen sheet over the host window. The host draws its titlebar tool clusters (sidebar
+ * toggle and badge on the left, settings / layout / swap / panel toggle on the right) as `fixed z-70` layers above
+ * this viewer's z-50 scrim, in a 44 px touch band, so the sheet starts below that band. `--titlebar-height` is the
+ * host's own band height where it is defined (0 inside a contributed window shell), hence the 44 px floor.
+ */
+export const PHONE_TOP_CLEARANCE = 'max(var(--titlebar-height, 0px), 44px)'
+/** Pulls a 44 px tap box out past the 14 px content margin so its 24 px icon's stroke sits near the margin (the ‹ tip is drawn 2 px left of centre; the ✕ reaches 6 px short of its box). */
+const GLYPH_PULL = -11
 
 /** The rail's width on desktop (design 3.2). */
 const RAIL_WIDTH = 216
@@ -20,8 +32,9 @@ export const v = {
     zIndex: 50,
     display: 'grid',
     placeItems: 'center',
-    padding: narrow ? 0 : 24,
-    background: 'var(--ui-shadow)'
+    boxSizing: 'border-box',
+    padding: narrow ? `${PHONE_TOP_CLEARANCE} 0 0` : 24,
+    background: narrow ? 'var(--ui-bg-chrome)' : 'var(--ui-shadow)'
   }),
   dialog: (narrow: boolean, hasRail: boolean): CSSProperties => ({
     position: 'relative',
@@ -48,7 +61,7 @@ export const v = {
           gridTemplateColumns: 'minmax(0, 1fr) auto',
           gap: '2px 6px',
           alignItems: 'start',
-          padding: '6px 6px 8px 14px',
+          padding: '2px 14px 6px',
           borderBottom: `1px solid ${color.stroke}`,
           minWidth: 0
         }
@@ -63,18 +76,25 @@ export const v = {
   titleBlock: (narrow: boolean): CSSProperties => ({
     flex: '1 1 auto',
     minWidth: 0,
-    ...(narrow ? { gridColumn: 1, gridRow: 1, paddingTop: 6 } : {})
+    ...(narrow ? { gridColumn: 1, gridRow: 1, paddingTop: 8 } : {})
   }),
-  title: { margin: 0, fontSize: 15, fontWeight: 600, lineHeight: 1.3, overflowWrap: 'anywhere' } as CSSProperties,
-  meta: {
+  title: (narrow: boolean): CSSProperties => ({
+    margin: 0,
+    fontSize: narrow ? 17 : 15,
+    fontWeight: 600,
+    lineHeight: 1.3,
+    overflowWrap: 'anywhere'
+  }),
+  meta: (narrow: boolean): CSSProperties => ({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: '2px 8px',
-    marginTop: 3,
-    fontSize: 12,
-    color: color.tertiary
-  } as CSSProperties,
+    gap: narrow ? '4px 8px' : '2px 8px',
+    marginTop: narrow ? 8 : 3,
+    fontSize: narrow ? 13 : 12,
+    lineHeight: narrow ? 1.4 : undefined,
+    color: narrow ? color.secondary : color.tertiary
+  }),
   stepper: (narrow: boolean): CSSProperties =>
     narrow
       ? {
@@ -84,12 +104,14 @@ export const v = {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 2,
-          paddingRight: 8
+          // The 44 px boxes reach 11 px past their glyphs: pull the row out so the ‹ and the Runs label sit on the
+          // 14 px content margin, like the title and the text below.
+          margin: `0 ${GLYPH_PULL}px 0 -14px`
         }
       : { display: 'flex', alignItems: 'center', gap: 2, flex: '0 0 auto' },
   pos: (narrow: boolean): CSSProperties => ({
-    fontSize: 12,
-    color: color.tertiary,
+    fontSize: narrow ? 13 : 12,
+    color: narrow ? color.secondary : color.tertiary,
     padding: '0 6px',
     whiteSpace: 'nowrap',
     textAlign: 'center',
@@ -104,7 +126,7 @@ export const v = {
     borderRadius: 6,
     border: '1px solid transparent',
     background: 'transparent',
-    color: color.secondary,
+    color: narrow ? color.primary : color.secondary,
     cursor: 'pointer',
     display: 'inline-flex',
     alignItems: 'center',
@@ -112,21 +134,25 @@ export const v = {
     fontSize: 15,
     lineHeight: 1
   }),
-  close: (narrow: boolean): CSSProperties => (narrow ? { gridColumn: 2, gridRow: 1 } : {}),
+  close: (narrow: boolean): CSSProperties => (narrow ? { gridColumn: 2, gridRow: 1, marginRight: -13 } : {}),
   body: (narrow: boolean): CSSProperties => ({
     overflowY: 'auto',
     overscrollBehavior: 'contain',
-    padding: narrow ? '12px 14px 20px' : '14px 18px 20px',
+    // Phone: room under the last line so it rests clear of the footer's fade, not under it.
+    padding: narrow ? '14px 14px 36px' : '14px 18px 20px',
     minWidth: 0,
     outline: 'none'
   }),
   foot: (narrow: boolean): CSSProperties => ({
     borderTop: `1px solid ${color.stroke}`,
-    padding: narrow ? '8px 10px calc(8px + env(safe-area-inset-bottom, 0px))' : '8px 14px',
+    padding: narrow ? '10px 14px calc(10px + env(safe-area-inset-bottom, 0px))' : '8px 14px',
     display: 'grid',
     gap: 8,
     background: 'var(--ui-bg-chrome)',
-    minWidth: 0
+    minWidth: 0,
+    // Phone: a fade of the sheet's own colour over the end of the scroll area, so text going under the footer
+    // dissolves instead of being cut at a hard line.
+    ...(narrow ? { position: 'relative', boxShadow: '0 -16px 14px -2px var(--ui-bg-chrome)' } : {})
   }),
   actions: (narrow: boolean): CSSProperties =>
     narrow

@@ -1,0 +1,1844 @@
+{
+ "needs-you-360": {
+  "vw": 570,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 394,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 453,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 224,
+    "h": 19,
+    "x": 240,
+    "y": 244
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 473,
+    "y": 241
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1105
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1164
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 325,
+    "h": 39,
+    "x": 227,
+    "y": 1194
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 325,
+    "h": 39,
+    "x": 227,
+    "y": 1234
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1244
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"t_9f2c1a77\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 9,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 9,
+   "overlaps": 0
+  }
+ },
+ "expanded-360": {
+  "vw": 570,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 394,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 453,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 224,
+    "h": 19,
+    "x": 240,
+    "y": 244
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 473,
+    "y": 241
+   },
+   {
+    "el": "button \"Arm it\"",
+    "w": 277,
+    "h": 24,
+    "x": 251,
+    "y": 554
+   },
+   {
+    "el": "button \"Wait a night\"",
+    "w": 277,
+    "h": 24,
+    "x": 251,
+    "y": 584
+   },
+   {
+    "el": "button \"Snooze ▾\"",
+    "w": 79,
+    "h": 25,
+    "x": 251,
+    "y": 613
+   },
+   {
+    "el": "button \"Send & resume\"",
+    "w": 108,
+    "h": 25,
+    "x": 239,
+    "y": 851
+   },
+   {
+    "el": "button \"Send note\"",
+    "w": 79,
+    "h": 25,
+    "x": 353,
+    "y": 851
+   },
+   {
+    "el": "button \"Open thread →\"",
+    "w": 88,
+    "h": 23,
+    "x": 361,
+    "y": 883
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1552
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1611
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 325,
+    "h": 39,
+    "x": 227,
+    "y": 1641
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 325,
+    "h": 39,
+    "x": 227,
+    "y": 1681
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1691
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"Decision\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"ops\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "span \"(t_9f2c1a77)\"",
+    "cr": 2.46,
+    "fs": 11
+   },
+   {
+    "el": "span \"Rec: Arm it.\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "i \"›\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "div \"OPS RECOMMENDS\"",
+    "cr": 4.44,
+    "fs": 11
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "div \"You can undo for 10 seconds.\"",
+    "cr": 4.44,
+    "fs": 11
+   },
+   {
+    "el": "span \"Why:\"",
+    "cr": 4.41,
+    "fs": 13
+   },
+   {
+    "el": "span \"REPLY\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"Type a reply to enable\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 15,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 17,
+   "overlaps": 0
+  }
+ },
+ "light-360": {
+  "vw": 570,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 394,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 453,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 224,
+    "h": 19,
+    "x": 240,
+    "y": 244
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 473,
+    "y": 241
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1105
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1164
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 325,
+    "h": 39,
+    "x": 227,
+    "y": 1194
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 325,
+    "h": 39,
+    "x": 227,
+    "y": 1234
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1244
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"MISSION CONTROL\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "button \"Board ↗\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "div \"Since you were here at 7:02 AM · 3 new d\"",
+    "cr": 4.09,
+    "fs": 13
+   },
+   {
+    "el": "span \"⌕\"",
+    "cr": 4.09,
+    "fs": 13
+   },
+   {
+    "el": "i \"▤\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"NEEDS YOU\"",
+    "cr": 4.36,
+    "fs": 11
+   },
+   {
+    "el": "span \"Decision\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"ops\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_9f2c1a77\"",
+    "cr": 2.28,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 12
+   },
+   {
+    "el": "span \"Rec: Arm it.\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 3.57,
+    "fs": 12
+   },
+   {
+    "el": "span \"Approval\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"default\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"Review\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"librarian\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"waiting 3d · stale\"",
+    "cr": 3.37,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.28,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 12
+   },
+   {
+    "el": "span \"Rec: Accept.\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 3.57,
+    "fs": 12
+   },
+   {
+    "el": "span \"Failed\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"librarian\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"BookOrbit Book Dock Triage has failed on\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Open thread →\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "i \"∿\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"IN FLIGHT\"",
+    "cr": 4.36,
+    "fs": 11
+   },
+   {
+    "el": "span \"2 waiting on you\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "i \"✉\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"REPORTS\"",
+    "cr": 4.36,
+    "fs": 11
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 9,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 37,
+   "overlaps": 0
+  }
+ },
+ "needs-you-390": {
+  "vw": 600,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 424,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 483,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 254,
+    "h": 19,
+    "x": 240,
+    "y": 244
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 503,
+    "y": 241
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1088
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1147
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 355,
+    "h": 39,
+    "x": 227,
+    "y": 1177
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 355,
+    "h": 39,
+    "x": 227,
+    "y": 1216
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1226
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"t_9f2c1a77\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 9,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 9,
+   "overlaps": 0
+  }
+ },
+ "expanded-390": {
+  "vw": 600,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 424,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 483,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 254,
+    "h": 19,
+    "x": 240,
+    "y": 244
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 503,
+    "y": 241
+   },
+   {
+    "el": "button \"Arm it\"",
+    "w": 307,
+    "h": 24,
+    "x": 251,
+    "y": 534
+   },
+   {
+    "el": "button \"Wait a night\"",
+    "w": 307,
+    "h": 24,
+    "x": 251,
+    "y": 564
+   },
+   {
+    "el": "button \"Snooze ▾\"",
+    "w": 79,
+    "h": 25,
+    "x": 251,
+    "y": 593
+   },
+   {
+    "el": "button \"Send & resume\"",
+    "w": 108,
+    "h": 25,
+    "x": 239,
+    "y": 831
+   },
+   {
+    "el": "button \"Send note\"",
+    "w": 79,
+    "h": 25,
+    "x": 353,
+    "y": 831
+   },
+   {
+    "el": "button \"Open thread →\"",
+    "w": 88,
+    "h": 23,
+    "x": 239,
+    "y": 862
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1515
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1573
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 355,
+    "h": 39,
+    "x": 227,
+    "y": 1603
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 355,
+    "h": 39,
+    "x": 227,
+    "y": 1643
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1653
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"Decision\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"ops\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "span \"(t_9f2c1a77)\"",
+    "cr": 2.46,
+    "fs": 11
+   },
+   {
+    "el": "span \"Rec: Arm it.\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "i \"›\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "div \"OPS RECOMMENDS\"",
+    "cr": 4.44,
+    "fs": 11
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "div \"You can undo for 10 seconds.\"",
+    "cr": 4.44,
+    "fs": 11
+   },
+   {
+    "el": "span \"Why:\"",
+    "cr": 4.41,
+    "fs": 13
+   },
+   {
+    "el": "span \"REPLY\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"Type a reply to enable\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 15,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 17,
+   "overlaps": 0
+  }
+ },
+ "light-390": {
+  "vw": 600,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 424,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 483,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 254,
+    "h": 19,
+    "x": 240,
+    "y": 244
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 503,
+    "y": 241
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1088
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 329,
+    "y": 1147
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 355,
+    "h": 39,
+    "x": 227,
+    "y": 1177
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 355,
+    "h": 39,
+    "x": 227,
+    "y": 1216
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1226
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"MISSION CONTROL\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "button \"Board ↗\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "div \"Since you were here at 7:02 AM · 3 new d\"",
+    "cr": 4.09,
+    "fs": 13
+   },
+   {
+    "el": "span \"⌕\"",
+    "cr": 4.09,
+    "fs": 13
+   },
+   {
+    "el": "i \"▤\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"NEEDS YOU\"",
+    "cr": 4.36,
+    "fs": 11
+   },
+   {
+    "el": "span \"Decision\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"ops\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_9f2c1a77\"",
+    "cr": 2.28,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 12
+   },
+   {
+    "el": "span \"Rec: Arm it.\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 3.57,
+    "fs": 12
+   },
+   {
+    "el": "span \"Approval\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"default\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"Review\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"librarian\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"waiting 3d · stale\"",
+    "cr": 3.37,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.28,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 12
+   },
+   {
+    "el": "span \"Rec: Accept.\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 3.57,
+    "fs": 12
+   },
+   {
+    "el": "span \"Failed\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"librarian\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"BookOrbit Book Dock Triage has failed on\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Open thread →\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "i \"∿\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"IN FLIGHT\"",
+    "cr": 4.36,
+    "fs": 11
+   },
+   {
+    "el": "span \"2 waiting on you\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "i \"✉\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"REPORTS\"",
+    "cr": 4.36,
+    "fs": 11
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 9,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 37,
+   "overlaps": 0
+  }
+ },
+ "needs-you-430": {
+  "vw": 640,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 464,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 523,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 294,
+    "h": 19,
+    "x": 240,
+    "y": 225
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 543,
+    "y": 222
+   },
+   {
+    "el": "div \"default 3 scheduled cards · 1 waiting on\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1020
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 452,
+    "y": 1030
+   },
+   {
+    "el": "div \"ops 2 scheduled cards · 1 waiting on you\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1060
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 451,
+    "y": 1070
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1100
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1140
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1150
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"t_9f2c1a77\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 11,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 9,
+   "overlaps": 0
+  }
+ },
+ "expanded-430": {
+  "vw": 640,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 464,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 523,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 294,
+    "h": 19,
+    "x": 240,
+    "y": 225
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 543,
+    "y": 222
+   },
+   {
+    "el": "button \"Arm it\"",
+    "w": 347,
+    "h": 24,
+    "x": 251,
+    "y": 515
+   },
+   {
+    "el": "button \"Wait a night\"",
+    "w": 347,
+    "h": 24,
+    "x": 251,
+    "y": 545
+   },
+   {
+    "el": "button \"Snooze ▾\"",
+    "w": 79,
+    "h": 25,
+    "x": 251,
+    "y": 574
+   },
+   {
+    "el": "button \"Send & resume\"",
+    "w": 108,
+    "h": 25,
+    "x": 239,
+    "y": 793
+   },
+   {
+    "el": "button \"Send note\"",
+    "w": 79,
+    "h": 25,
+    "x": 353,
+    "y": 793
+   },
+   {
+    "el": "button \"Open thread →\"",
+    "w": 88,
+    "h": 23,
+    "x": 239,
+    "y": 825
+   },
+   {
+    "el": "div \"default 3 scheduled cards · 1 waiting on\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1428
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 452,
+    "y": 1438
+   },
+   {
+    "el": "div \"ops 2 scheduled cards · 1 waiting on you\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1468
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 451,
+    "y": 1478
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1508
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1547
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1557
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"Decision\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"ops\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "span \"(t_9f2c1a77)\"",
+    "cr": 2.46,
+    "fs": 11
+   },
+   {
+    "el": "span \"Rec: Arm it.\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "i \"›\"",
+    "cr": 4.41,
+    "fs": 12
+   },
+   {
+    "el": "div \"OPS RECOMMENDS\"",
+    "cr": 4.44,
+    "fs": 11
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "div \"You can undo for 10 seconds.\"",
+    "cr": 4.44,
+    "fs": 11
+   },
+   {
+    "el": "span \"Why:\"",
+    "cr": 4.41,
+    "fs": 13
+   },
+   {
+    "el": "span \"REPLY\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"Type a reply to enable\"",
+    "cr": 4.41,
+    "fs": 11
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.86,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 1.82,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.86,
+    "fs": 13
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 17,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 17,
+   "overlaps": 0
+  }
+ },
+ "light-430": {
+  "vw": 640,
+  "hscroll": false,
+  "small": [
+   {
+    "el": "button \"Board ↗\"",
+    "w": 46,
+    "h": 17,
+    "x": 464,
+    "y": 117
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "w": 100,
+    "h": 17,
+    "x": 523,
+    "y": 117
+   },
+   {
+    "el": "input \"\"",
+    "w": 294,
+    "h": 19,
+    "x": 240,
+    "y": 225
+   },
+   {
+    "el": "button \"All bots ▾\"",
+    "w": 80,
+    "h": 25,
+    "x": 543,
+    "y": 222
+   },
+   {
+    "el": "div \"default 3 scheduled cards · 1 waiting on\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1020
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 452,
+    "y": 1030
+   },
+   {
+    "el": "div \"ops 2 scheduled cards · 1 waiting on you\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1060
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "w": 97,
+    "h": 19,
+    "x": 451,
+    "y": 1070
+   },
+   {
+    "el": "div \"dev Idle ›\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1100
+   },
+   {
+    "el": "div \"librarian Idle · 2 waiting on you ›\"",
+    "w": 395,
+    "h": 39,
+    "x": 227,
+    "y": 1140
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "w": 99,
+    "h": 19,
+    "x": 362,
+    "y": 1150
+   }
+  ],
+  "overflow": [],
+  "contrast": [
+   {
+    "el": "span \"MISSION CONTROL\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "button \"Board ↗\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "button \"Scheduled jobs ↗\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "div \"Since you were here at 7:02 AM · 3 new d\"",
+    "cr": 4.09,
+    "fs": 13
+   },
+   {
+    "el": "span \"⌕\"",
+    "cr": 4.09,
+    "fs": 13
+   },
+   {
+    "el": "i \"▤\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"NEEDS YOU\"",
+    "cr": 4.36,
+    "fs": 11
+   },
+   {
+    "el": "span \"Decision\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"ops\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_9f2c1a77\"",
+    "cr": 2.28,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 12
+   },
+   {
+    "el": "span \"Rec: Arm it.\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Arm it\"",
+    "cr": 3.57,
+    "fs": 12
+   },
+   {
+    "el": "span \"Approval\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"default\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"Review\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"librarian\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"waiting 3d · stale\"",
+    "cr": 3.37,
+    "fs": 12
+   },
+   {
+    "el": "span \"t_4e7b2d90\"",
+    "cr": 2.28,
+    "fs": 11
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 12
+   },
+   {
+    "el": "span \"Rec: Accept.\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Accept\"",
+    "cr": 3.57,
+    "fs": 12
+   },
+   {
+    "el": "span \"Failed\"",
+    "cr": 4.09,
+    "fs": 11
+   },
+   {
+    "el": "span \"librarian\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "span \"BookOrbit Book Dock Triage has failed on\"",
+    "cr": 4.09,
+    "fs": 12
+   },
+   {
+    "el": "button \"Open thread →\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "i \"∿\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"IN FLIGHT\"",
+    "cr": 4.36,
+    "fs": 11
+   },
+   {
+    "el": "span \"2 waiting on you\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"1 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "span \"·\"",
+    "cr": 2.28,
+    "fs": 13
+   },
+   {
+    "el": "button \"2 waiting on you\"",
+    "cr": 4.36,
+    "fs": 13
+   },
+   {
+    "el": "i \"✉\"",
+    "cr": 4.36,
+    "fs": 12
+   },
+   {
+    "el": "span \"REPORTS\"",
+    "cr": 4.36,
+    "fs": 11
+   }
+  ],
+  "clipped": [],
+  "overlaps": [],
+  "counts": {
+   "small": 11,
+   "overflow": 0,
+   "clipped": 0,
+   "contrast": 37,
+   "overlaps": 0
+  }
+ }
+}

@@ -208,7 +208,10 @@ async function viewerChecks(browser, origin, w) {
   if (phone) {
     ac(
       'AC12',
-      Math.abs(box.width - paneBox.width) <= 1 && Math.abs(box.height - paneBox.height) <= 1 && style.radius === '0px',
+      // Full width and full height below the 44 px band the host's fixed titlebar tools occupy (fix-mobile-report-viewer).
+      Math.abs(box.width - paneBox.width) <= 1 &&
+        Math.abs(box.height - (paneBox.height - 44)) <= 1 &&
+        style.radius === '0px',
       `${w}: full screen ${JSON.stringify([box, paneBox, style.radius])}`
     )
   } else {

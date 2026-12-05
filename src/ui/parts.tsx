@@ -179,10 +179,20 @@ export function PendingBar(props: { itemKey: string }) {
   )
 }
 
-export function OpenThread(props: { sessionId: string | null; profile: string | null; fallbackPath?: string }) {
+export function OpenThread(props: {
+  sessionId: string | null
+  profile: string | null
+  fallbackPath?: string
+  style?: CSSProperties
+}) {
   const ctl = usePage()
   return (
-    <Button onClick={() => ctl.openThread(props.sessionId, props.profile, props.fallbackPath)} size="sm" variant="text">
+    <Button
+      onClick={() => ctl.openThread(props.sessionId, props.profile, props.fallbackPath)}
+      size="sm"
+      style={props.style}
+      variant="text"
+    >
       {ctl.t('actions.openThread')}
     </Button>
   )

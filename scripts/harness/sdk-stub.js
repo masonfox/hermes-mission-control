@@ -21,7 +21,7 @@ export const SIDEBAR_NAV_AREA = 'sidebar.nav'
 
 const params = new URLSearchParams(location.search)
 // ?w=phone is the 400 px pane of design frame 5; ?w=mobile is a 390 px phone (iPhone width). Both are narrow.
-const WIDTHS = { phone: 400, mobile: 390 }
+const WIDTHS = { phone: 400, mobile: 390, m360: 360, m430: 430 }
 const PANE_WIDTH = WIDTHS[params.get('w')] ?? 1100
 const NARROW = PANE_WIDTH !== 1100
 const SCENARIO = params.get('scenario') ?? 'busy'
@@ -314,7 +314,9 @@ export function useQuery(options) {
 
 // ── UI kit ──
 const BUTTON = {
-  default: { background: 'var(--ui-accent)', color: 'var(--ui-base)', border: '1px solid var(--ui-accent)' },
+  // Text on the accent fill: the surface colour. --ui-base is the INK in the host (the same mix-up fixed for the run
+  // rail in #16), which gave peach on blue at 1.82:1. The real kit pairs bg-primary with text-primary-foreground.
+  default: { background: 'var(--ui-accent)', color: 'var(--ui-bg-chrome)', border: '1px solid var(--ui-accent)' },
   outline: {
     background: 'transparent',
     color: 'var(--ui-text-primary)',
@@ -327,7 +329,7 @@ const BUTTON = {
   },
   ghost: { background: 'transparent', color: 'var(--ui-text-secondary)', border: '1px solid transparent' },
   text: { background: 'transparent', color: 'var(--ui-accent)', border: '1px solid transparent', padding: '2px 0' },
-  destructive: { background: 'var(--ui-red)', color: 'var(--ui-base)', border: '1px solid var(--ui-red)' }
+  destructive: { background: 'var(--ui-red)', color: 'var(--ui-bg-chrome)', border: '1px solid var(--ui-red)' }
 }
 
 export function Button({ variant = 'default', size = 'default', loading, style, disabled, children, ...props }) {
