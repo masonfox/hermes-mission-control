@@ -8,6 +8,7 @@ import { createInflight } from '../../src/core/inflight.ts'
 import { buildPage } from '../../src/core/page-model.ts'
 import type { Summary } from '../../src/core/types.ts'
 import { KEYS } from '../../src/data/keys.ts'
+import type { HostNode } from './fakes/react.ts'
 import { readJson } from './helpers.ts'
 import { click, mountPage } from './page-harness.ts'
 import { deferred, runPlugin } from './plugin-run.ts'
@@ -228,6 +229,10 @@ interface ApprovalOptions {
   gate?: () => Promise<void> | undefined
   /** True once the gateway no longer has the approval pending (checked when the read starts). */
   answered?: () => boolean
+  /** Render at phone width. */
+  narrow?: boolean
+  /** Edits the sample summary before it is served. */
+  summary?: (s: { kanban: { cards: Record<string, unknown>[] }; cron: unknown[] }) => void
 }
 
 async function pageWithApproval(respond: () => Promise<unknown>, opts: ApprovalOptions = {}) {
@@ -254,8 +259,13 @@ async function pageWithApproval(respond: () => Promise<unknown>, opts: ApprovalO
       }
       return {}
     },
-    rest: async path =>
-      readJson(path === '/summary' ? 'tests/fixtures/summary.sample.json' : 'tests/fixtures/state.sample.json')
+    narrow: opts.narrow === true,
+    rest: async path => {
+      if (path !== '/summary') return readJson('tests/fixtures/state.sample.json')
+      const s = readJson('tests/fixtures/summary.sample.json') as Parameters<NonNullable<ApprovalOptions['summary']>>[0]
+      opts.summary?.(s)
+      return s
+    }
   })
   const root = run.mountPage()
   await run.flush()
@@ -263,7 +273,12 @@ async function pageWithApproval(respond: () => Promise<unknown>, opts: ApprovalO
   const button = (label: string) => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === label)
   const allow = () => button('Allow')
   const deny = () => button('Deny')
-  return { run, nodes, allow, deny }
+  /** The open phone sheet (data-mc-sheet), or undefined. */
+  const sheet = () => nodes().find(n => n.props['data-mc-sheet'] !== undefined)
+  /** The row head (role=button) whose text includes `text`. */
+  const head = (text: string) => nodes().find(n => n.props.role === 'button' && run.R.textOf(n).includes(text))
+  const within = (n: HostNode | undefined) => (n === undefined ? [] : run.R.allNodes([n]))
+  return { run, nodes, allow, deny, sheet, head, within }
 }
 
 test('page: Allow removes the approval at the click and keeps it out until a post-answer gateway read', async () => {
@@ -356,4 +371,39 @@ test('page: after a failed Allow the restored buttons stay disabled until the ga
   await p.run.flush()
   assert.equal(p.allow()?.props.disabled, false, 'Allow stayed disabled after the re-read')
   assert.equal(deny()?.props.disabled, false, 'Deny stayed disabled after the re-read')
+})
+
+test('phone: Allow in the sheet moves it to the next item; on the only item it closes the sheet', async () => {
+  const answer = deferred<unknown>()
+  // Needs you lists t_3b3fb006, t_7a9e0b11, then the approval: acting on the last item wraps to the first.
+  const p = await pageWithApproval(() => answer.promise, {
+    narrow: true,
+    summary: s => {
+      s.kanban.cards = s.kanban.cards.filter(c => c.id === 't_3b3fb006' || c.id === FALLBACK)
+      s.cron = []
+    }
+  })
+  click(p.head('Deploy'))
+  assert.ok(p.sheet(), 'no sheet for the approval')
+  click(p.within(p.sheet()).find(n => n.type === 'Button' && p.run.R.textOf(n) === 'Allow'))
+  assert.ok(p.sheet(), 'the sheet closed with other items still waiting')
+  const shown = p.run.R.textOf(p.sheet() as HostNode)
+  assert.ok(shown.includes('t_3b3fb006') && !shown.includes(FALLBACK), 'the sheet did not wrap to the next item')
+  answer.resolve({ ok: true })
+  await p.run.flush()
+
+  const only = deferred<unknown>()
+  const q = await pageWithApproval(() => only.promise, {
+    narrow: true,
+    summary: s => {
+      s.kanban.cards = []
+      s.cron = []
+    }
+  })
+  click(q.head('Deploy'))
+  assert.ok(q.sheet(), 'no sheet for the approval')
+  click(q.within(q.sheet()).find(n => n.type === 'Button' && q.run.R.textOf(n) === 'Allow'))
+  assert.equal(q.sheet(), undefined, 'the sheet stayed open on the only item')
+  only.resolve({ ok: true })
+  await q.run.flush()
 })
