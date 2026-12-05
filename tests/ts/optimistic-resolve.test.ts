@@ -132,6 +132,30 @@ test('page: a failed write puts the item back with the failure toast and the typ
   assert.ok(p.row(FALLBACK), 'the re-read lost the item')
 })
 
+test('closed page: a write that fails after the page closed restores the badge at once', async () => {
+  let fail: (e: Error) => void = () => undefined
+  const p = await mountPage({
+    write: () =>
+      new Promise((_resolve, reject) => {
+        fail = reject
+      })
+  })
+  const count = (label: unknown) => Number(/:(\d+)$/.exec(String(label))?.[1])
+  const before = count(p.run.navLabel())
+  assert.ok(Number.isFinite(before), `no count in the badge: ${String(p.run.navLabel())}`)
+  p.expand(FALLBACK)
+  p.type('go with A')
+  click(p.button('Send & resume'))
+  await p.run.flush()
+  assert.equal(count(p.run.navLabel()), before - 1, 'the badge still counts the item while the write is out')
+  p.root.unmount()
+  await p.run.flush()
+  fail(new Error('502: {"error":"cli_failed","step":"comment","detail":"boom"}'))
+  await p.run.flush()
+  // No timer advanced: the background refresh has not run.
+  assert.equal(count(p.run.navLabel()), before, 'the badge stayed low after the item came back')
+})
+
 test('page: a summary poll that started before the write settled never brings the item back', async () => {
   const write = deferred<unknown>()
   const held: ReturnType<typeof deferred<void>>[] = []
