@@ -1,6 +1,7 @@
 // Page-level controller shared by the rows: focus/expand state, the card-write sender, snooze/state writes, Open thread
 // and toasts. Provided by <Page>; rows read it through usePage().
 import { createContext, useContext } from 'react'
+import type { ApprovalItem } from '../core/classify.ts'
 import type { ReportGroupVM } from '../core/report-groups.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import type { Translate } from '../core/translate.ts'
@@ -69,6 +70,9 @@ export interface PageCtl {
   /** Sends a card write now (once per item and event). `label` names it while sending; `message` is the
    * resulting-status text shown with it. */
   send: (itemKey: string, action: CardAction, label: string, message?: string) => void
+  /** Allow ('once') or Deny an approval. The item leaves Needs you at once and stays out until a gateway read that
+   * started after the answer is published; a failure puts it back and is toasted. Resolves when the answer settled. */
+  respondApproval: (itemKey: string, item: ApprovalItem, choice: 'once' | 'deny') => Promise<void>
   snooze: (itemKey: string, choice: SnoozeChoice) => void
   stateOp: (op: StateOp) => Promise<boolean>
   /** Marks the report read in the native Inbox, then archives it; either failure is toasted. */

@@ -69,6 +69,11 @@ function setup(ctx: PluginContext): void {
       load: ds.loadSummary,
       publish: value => queryClient.setQueryData(KEYS.summary, value)
     }),
+    reconcileGateway: createReconciler({
+      cancel: () => queryClient.cancelQueries({ queryKey: KEYS.gateway }, { revert: false }),
+      load: ds.loadGateway,
+      publish: value => queryClient.setQueryData(KEYS.gateway, value)
+    }),
     writeState: createStateWriter({
       get: () => queryClient.getQueryData<StateSource>(KEYS.state),
       set: value => queryClient.setQueryData<StateSource>(KEYS.state, value),

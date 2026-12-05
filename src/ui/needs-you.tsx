@@ -33,7 +33,6 @@ import {
   rowMeta,
   sendButtons
 } from '../core/view-model.ts'
-import { useMC } from './context.tsx'
 import type { PageCtl } from './page-ctl.tsx'
 import { usePage } from './page-ctl.tsx'
 import { XPANEL_ATTR } from './page-style.tsx'
@@ -247,7 +246,6 @@ function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
  * inline actions (they live in the sheet). */
 function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean }) {
   const ctl = usePage()
-  const { actions } = useMC()
   const { vm } = props
   const item = vm.item
   const held = isSending(ctl, vm.key)
@@ -285,14 +283,8 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   } else if (main.kind === 'approval' && item.kind === 'approval') {
     const respond = async (choice: 'once' | 'deny') => {
       setBusy(true)
-      try {
-        await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
-      } catch {
-        ctl.toast('error', ctl.t('needsYou.respondFailed'))
-      } finally {
-        setBusy(false)
-        ctl.refresh('gateway')
-      }
+      await ctl.respondApproval(vm.key, item, choice)
+      setBusy(false)
     }
     control = (
       <>
@@ -996,20 +988,12 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM; part: Part }) {
 
 function ApprovalPanel(props: { item: ApprovalItem; vm: ItemVM; part: Part }) {
   const ctl = usePage()
-  const { actions } = useMC()
   const { item } = props
   const [busy, setBusy] = useState(false)
   const respond = async (choice: 'once' | 'deny') => {
     setBusy(true)
-    try {
-      await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
-      ctl.refresh('gateway')
-    } catch {
-      ctl.toast('error', ctl.t('needsYou.respondFailed'))
-      ctl.refresh('gateway')
-    } finally {
-      setBusy(false)
-    }
+    await ctl.respondApproval(props.vm.key, item, choice)
+    setBusy(false)
   }
   if (props.part === 'body') {
     return (

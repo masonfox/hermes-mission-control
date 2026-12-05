@@ -19,6 +19,7 @@ import {
 } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ApprovalItem } from '../core/classify.ts'
 import { PLUGIN_ID } from '../core/ids.ts'
 import type { GatewaySnapshot, StateSource, SummarySource } from '../core/page-model.ts'
 import { buildPage } from '../core/page-model.ts'
@@ -546,6 +547,22 @@ export function MissionControlPage() {
     [mc, sendCardWrite, setStatusFor, closeSheet, moveSheet]
   )
 
+  const respondApproval = useCallback(
+    async (itemKey: string, item: ApprovalItem, choice: 'once' | 'deny') => {
+      if (mc.inflight.has(itemKey)) return
+      // Optimistic removal, as for card writes: hidden from the click until a post-answer gateway read is published.
+      mc.inflight.add(itemKey, { eventId: null, label: '', hidden: true })
+      try {
+        await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
+      } catch {
+        mc.inflight.reveal(itemKey)
+        host.notify({ kind: 'error', message: tRef.current('needsYou.respondFailed') })
+      }
+      void mc.reconcileGateway().finally(() => mc.inflight.remove(itemKey))
+    },
+    [actions, mc]
+  )
+
   // Retry sends at once, like the first send. It carries no draft: the text is already on the card, so a 409
   // does not put it back in the box.
   const retryResume = useCallback(
@@ -797,6 +814,7 @@ export function MissionControlPage() {
     draft: key => drafts.get(key) ?? replyBoxInitialState().value,
     setDraft,
     send,
+    respondApproval,
     snooze,
     stateOp,
     archiveReport,

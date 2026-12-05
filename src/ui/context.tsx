@@ -23,6 +23,8 @@ export interface MissionControl {
   writeState: StateWriter
   /** Resolves once a summary read that started after this call has been published (post-write reconciliation). */
   reconcileSummary: Reconcile
+  /** The same for the gateway read (approval answers). */
+  reconcileGateway: Reconcile
 }
 
 export const MCContext = createContext<MissionControl | null>(null)

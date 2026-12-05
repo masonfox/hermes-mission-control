@@ -3,7 +3,7 @@
 
 ## 2. Page
 - [x] 2.1 Card writes: hide resolving actions at click, reveal on failure, toast the status on success; closed-page badge honours the overlay.
-- [ ] 2.2 Approvals: Allow / Deny through the page with a gateway reconciler and the same overlay.
+- [x] 2.2 Approvals: Allow / Deny through the page with a gateway reconciler and the same overlay.
 
 ## 3. Tests
 - [ ] 3.1 Page tests: optimistic removal (desktop and sheet), rollback on failure with draft restore, stale poll does not resurrect, only item -> empty state, Send note stays; update tests that read the row's sending state.
