@@ -8,7 +8,7 @@ import { i18n, onToast, ROUTES_AREA, rest, SIDEBAR_NAV_AREA } from './sdk-stub.j
 const params = new URLSearchParams(location.search)
 document.documentElement.dataset.theme = params.get('theme') ?? 'dark'
 // ?w=phone: the 400 px pane of design frame 5; ?w=mobile: a 390 px phone. Anything else: the 1100 px desktop pane.
-const paneWidth = { phone: 400, mobile: 390, m360: 360, m430: 430 }[params.get('w')] ?? 1100
+const paneWidth = { phone: 400, mobile: 390, m360: 360, m430: 430, l844: 844 }[params.get('w')] ?? 1100
 
 // ── Fake PluginContext ──
 const contributions = new Map()

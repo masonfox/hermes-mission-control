@@ -41,7 +41,7 @@ export function ReportsSection(props: {
         </>
       ) : null}
       {archivedRuns > 0 || props.showArchived ? (
-        <div style={{ padding: '6px 12px 8px' }}>
+        <div data-mc-toggle="" style={{ padding: '6px 12px 8px' }}>
           <Button onClick={props.onToggleArchived} size="sm" variant="text">
             {props.showArchived
               ? ctl.t('actions.hideArchived')

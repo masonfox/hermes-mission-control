@@ -1,0 +1,200 @@
+{
+  "360": {
+    "list": {
+      "counts": {
+        "small": 0,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": []
+    },
+    "hintFooter": false,
+    "expanded": {
+      "counts": {
+        "small": 0,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 14,
+        "overlaps": 0
+      },
+      "small": []
+    },
+    "expandedArmItCount": 1,
+    "expandedEmptyActionRow": 0,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 52
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 52
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 52
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 52
+      }
+    ],
+    "kebabRect": {
+      "top": 515,
+      "bottom": 577
+    },
+    "longRecCollapsed": [
+      "Merge it now and rely on the release workflow to cut the ta…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release workflow to cut the ta…"
+    ],
+    "snoozedChipIsButton": true,
+    "snoozedRows": 1
+  },
+  "390": {
+    "list": {
+      "counts": {
+        "small": 0,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": []
+    },
+    "hintFooter": false,
+    "expanded": {
+      "counts": {
+        "small": 0,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 14,
+        "overlaps": 0
+      },
+      "small": []
+    },
+    "expandedArmItCount": 1,
+    "expandedEmptyActionRow": 0,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 52
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 52
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 52
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 52
+      }
+    ],
+    "kebabRect": {
+      "top": 515,
+      "bottom": 577
+    },
+    "longRecCollapsed": [
+      "Merge it now and rely on the release workflow to cut the ta…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release workflow to cut the ta…"
+    ],
+    "snoozedChipIsButton": true,
+    "snoozedRows": 1
+  },
+  "430": {
+    "list": {
+      "counts": {
+        "small": 0,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": []
+    },
+    "hintFooter": false,
+    "expanded": {
+      "counts": {
+        "small": 0,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 14,
+        "overlaps": 0
+      },
+      "small": []
+    },
+    "expandedArmItCount": 1,
+    "expandedEmptyActionRow": 0,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 52
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 52
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 52
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 52
+      }
+    ],
+    "kebabRect": {
+      "top": 497,
+      "bottom": 559
+    },
+    "longRecCollapsed": [
+      "Merge it now and rely on the release workflow to cut the ta…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release workflow to cut the ta…"
+    ],
+    "snoozedChipIsButton": true,
+    "snoozedRows": 1
+  },
+  "landscape": {
+    "pane": 390,
+    "header": 65,
+    "body": 2042,
+    "footer": 131,
+    "footerPinned": false,
+    "readable": 281,
+    "small": []
+  }
+}

@@ -8,6 +8,13 @@ export const VIEWER_ATTR = 'data-mc-viewer'
 export const VBODY_ATTR = 'data-mc-vbody'
 export const RUN_ATTR = 'data-mc-run'
 export const ICON_ATTR = 'data-mc-icon'
+/** Phone viewer parts the short-viewport rules in page-style.tsx rearrange (landscape). */
+export const VNARROW_ATTR = 'data-mc-vnarrow'
+export const VHEAD_ATTR = 'data-mc-vhead'
+export const VSTEP_ATTR = 'data-mc-vstep'
+export const VCLOSE_ATTR = 'data-mc-vclose'
+export const VACTIONS_ATTR = 'data-mc-vactions'
+export const VHINT_ATTR = 'data-mc-vhint'
 /** The phone footer's link buttons (Open thread, Mark unread, Archive); `quiet` ones take the secondary ink. */
 export const FLINK_ATTR = 'data-mc-flink'
 

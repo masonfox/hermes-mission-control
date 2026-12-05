@@ -20,7 +20,19 @@ import { RAIL_ATTR, VPHONE_ATTR } from './page-style.tsx'
 import { OpenThread, ReplyBox } from './parts.tsx'
 import { setUnreadLocally } from './reports.tsx'
 import { color, s } from './styles.ts'
-import { ICON_ATTR, RUN_ATTR, VBODY_ATTR, VIEWER_ATTR, v } from './viewer-style.ts'
+import {
+  ICON_ATTR,
+  RUN_ATTR,
+  VACTIONS_ATTR,
+  VBODY_ATTR,
+  VCLOSE_ATTR,
+  VHEAD_ATTR,
+  VHINT_ATTR,
+  VIEWER_ATTR,
+  VNARROW_ATTR,
+  VSTEP_ATTR,
+  v
+} from './viewer-style.ts'
 
 const FOCUSABLE =
   'button:not([disabled]),a[href],textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
@@ -283,6 +295,7 @@ export function ReportViewer(props: {
         downOnScrim.current = e.target === e.currentTarget
       }}
       style={v.scrim(narrow)}
+      {...(narrow ? { [VNARROW_ATTR]: '' } : {})}
     >
       <div
         aria-describedby={META_ID}
@@ -293,7 +306,7 @@ export function ReportViewer(props: {
         style={v.dialog(narrow, hasRail)}
         tabIndex={-1}
       >
-        <div style={v.head(narrow)}>
+        <div {...{ [VHEAD_ATTR]: '' }} style={v.head(narrow)}>
           <div style={v.titleBlock(narrow)}>
             <h2 id={TITLE_ID} style={v.title(narrow)}>
               {group.title}
@@ -308,7 +321,12 @@ export function ReportViewer(props: {
             </div>
           </div>
           {/* biome-ignore lint/a11y/useSemanticElements: a group of buttons has no native element (<fieldset> is for form controls). */}
-          <div aria-label={ctl.t('reports.runsHeading')} role="group" style={v.stepper(narrow)}>
+          <div
+            {...{ [VSTEP_ATTR]: '' }}
+            aria-label={ctl.t('reports.runsHeading')}
+            role="group"
+            style={v.stepper(narrow)}
+          >
             {iconBtn(
               'mc-older',
               ctl.t('reports.olderRun'),
@@ -345,7 +363,7 @@ export function ReportViewer(props: {
               </button>
             ) : null}
           </div>
-          <span style={v.close(narrow)}>
+          <span {...{ [VCLOSE_ATTR]: '' }} style={v.close(narrow)}>
             {iconBtn('mc-close', ctl.t('reports.closeReport'), ctl.t('reports.closeTip'), '✕', 'close', () =>
               props.onClose(false)
             )}
@@ -565,7 +583,7 @@ function ViewerFooter(props: {
           value={text}
         />
       ) : null}
-      <div {...phone} style={v.actions(narrow)}>
+      <div {...phone} {...{ [VACTIONS_ATTR]: '' }} style={v.actions(narrow)}>
         <Button
           aria-expanded={replyOpen}
           disabled={!canReply}
@@ -603,7 +621,7 @@ function ViewerFooter(props: {
           </>
         )}
       </div>
-      <div style={v.hint}>
+      <div {...{ [VHINT_ATTR]: '' }} style={v.hint}>
         {narrow ? null : (
           <span>
             <Kbd>Esc</Kbd> {ctl.t('reports.keysClose')} · <Kbd>[</Kbd> {ctl.t('reports.keysOlder')} · <Kbd>]</Kbd>{' '}

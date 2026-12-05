@@ -10,6 +10,8 @@ export type CardWrite = (path: string, body: unknown) => Promise<unknown>
 export interface PageOptions {
   /** Edits the shared sample summary before it is served. */
   summary?: (s: { kanban: { cards: Record<string, unknown>[] } }) => void
+  /** Edits the shared sample saved state before it is served. */
+  state?: (s: { state: { snoozes: unknown[] } }) => void
   /** Answers card writes (default: `{ ok: true, card: { id, status: 'ready' } }`). */
   write?: CardWrite
   /** Render at phone width (the host viewport reports narrow). */
@@ -36,7 +38,9 @@ export async function mountPage(opts: PageOptions = {}) {
         opts.summary?.(s)
         return s
       }
-      return readJson('tests/fixtures/state.sample.json')
+      const st = readJson('tests/fixtures/state.sample.json') as { state: { snoozes: unknown[] } }
+      opts.state?.(st)
+      return st
     }
   })
   const root = run.mountPage()

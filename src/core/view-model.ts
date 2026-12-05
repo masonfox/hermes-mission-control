@@ -110,6 +110,8 @@ export function decisionText(ask: AskBlock): { question: string | null; detail: 
 export interface ReviewButton {
   id: 'accept' | 'changes'
   label: string
+  /** The label unclamped (review labels are short, so the same text). */
+  fullLabel: string
   variant: ButtonTone
   recommended: boolean
 }
@@ -119,6 +121,7 @@ export function reviewButtons(rec: ReviewRecommendation | null, t: Translate = e
   return (['accept', 'changes'] as const).map(id => ({
     id,
     label: t(id === 'accept' ? 'actions.accept' : 'actions.requestChanges'),
+    fullLabel: t(id === 'accept' ? 'actions.accept' : 'actions.requestChanges'),
     variant: rec === id ? 'default' : 'outline',
     recommended: rec === id
   }))
@@ -359,9 +362,9 @@ export function answerNote(button: DecisionButton, typed: string | null): string
 }
 
 /** The recommendation a collapsed row names after "Rec:": the recommended option or review action, else null. */
-export function recLabel(item: RowItem, t: Translate = enT): string | null {
+export function recLabel(item: RowItem, t: Translate = enT, full = false): string | null {
   const main = rowMainAction(item, t)
-  if (main.kind === 'decide' || main.kind === 'review') return main.button.label
+  if (main.kind === 'decide' || main.kind === 'review') return full ? main.button.fullLabel : main.button.label
   return null
 }
 
