@@ -1,5 +1,5 @@
 ## 1. Model
-- [ ] 1.1 `InflightEntry.hidden` + `inflight.reveal`; `buildPage({ hidden })` drops hidden Needs-you items before derived figures; unit tests.
+- [x] 1.1 `InflightEntry.hidden` + `inflight.reveal`; `buildPage({ hidden })` drops hidden Needs-you items before derived figures; unit tests.
 
 ## 2. Page
 - [ ] 2.1 Card writes: hide resolving actions at click, reveal on failure, toast the status on success; closed-page badge honours the overlay.
