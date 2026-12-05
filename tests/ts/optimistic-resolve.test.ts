@@ -100,16 +100,23 @@ test('page: a resolving action removes the item at the click, before the write s
 })
 
 test('page: a failed write puts the item back with the failure toast and the typed text', async () => {
+  const reread = deferred<void>()
+  let hold = false
   const p = await mountPage({
     write: async () => {
       throw new Error('502: {"error":"cli_failed","step":"comment","detail":"boom"}')
-    }
+    },
+    summaryGate: () => (hold ? reread.promise : undefined)
   })
+  const reads = p.summaryReads()
   p.expand(FALLBACK)
   p.type('go with A')
+  hold = true
   click(p.button('Send & resume'))
   assert.equal(p.row(FALLBACK), undefined)
   await p.run.flush()
+  // Back before the post-failure re-read lands.
+  assert.equal(p.summaryReads(), reads + 1, 'no post-failure summary read')
   assert.ok(p.row(FALLBACK), 'the item did not come back after the failure')
   assert.ok(
     p.run.toasts.some(t => t.startsWith('Could not send')),
@@ -119,6 +126,9 @@ test('page: a failed write puts the item back with the failure toast and the typ
   // Back as it was: still expanded, the text in its box.
   assert.equal(p.head(FALLBACK)?.props['aria-expanded'], true)
   assert.equal(p.box()?.props.value, 'go with A')
+  reread.resolve()
+  await p.run.flush()
+  assert.ok(p.row(FALLBACK), 'the re-read lost the item')
 })
 
 test('page: a summary poll that started before the write settled never brings the item back', async () => {
@@ -213,7 +223,14 @@ test('phone: acting on the only item closes the sheet and shows the empty state 
 
 // ── Approvals ──
 
-async function pageWithApproval(respond: () => Promise<unknown>) {
+interface ApprovalOptions {
+  /** Called when an approval.pending read starts; the read answers once the returned promise settles. */
+  gate?: () => Promise<void> | undefined
+  /** True once the gateway no longer has the approval pending (checked when the read starts). */
+  answered?: () => boolean
+}
+
+async function pageWithApproval(respond: () => Promise<unknown>, opts: ApprovalOptions = {}) {
   const run = await runPlugin({
     requestProfile: async (r, method) => {
       const profile = typeof r === 'string' ? r : (r as { profile: string }).profile
@@ -226,8 +243,15 @@ async function pageWithApproval(respond: () => Promise<unknown>) {
               ? [{ id: 'ops_w1', title: 'Deploy', source: 'desktop', status: 'waiting', last_active: 1 }]
               : []
         }
-      if (method === 'approval.pending')
-        return { approvals: [{ request_id: 'req', command: 'rm -rf build', description: 'clean', choices: ['once'] }] }
+      if (method === 'approval.pending') {
+        const gone = opts.answered?.() === true
+        await opts.gate?.()
+        return {
+          approvals: gone
+            ? []
+            : [{ request_id: 'req', command: 'rm -rf build', description: 'clean', choices: ['once'] }]
+        }
+      }
       return {}
     },
     rest: async path =>
@@ -256,12 +280,25 @@ test('page: Allow removes the approval at the click and keeps it out until a pos
 })
 
 test('page: a failed Allow puts the approval back and says so', async () => {
-  const p = await pageWithApproval(async () => {
-    throw new Error('boom')
-  })
+  const reread = deferred<void>()
+  let hold = false
+  const p = await pageWithApproval(
+    async () => {
+      throw new Error('boom')
+    },
+    { gate: () => (hold ? reread.promise : undefined) }
+  )
+  const reads = () => p.run.calls.filter(c => c.name === 'approval.pending').length
+  const before = reads()
+  hold = true
   click(p.allow())
   assert.equal(p.allow(), undefined)
   await p.run.flush()
+  // Back before the post-failure gateway re-read lands.
+  assert.equal(reads(), before + 1, 'no post-failure gateway read')
   assert.ok(p.allow(), 'the approval did not come back')
   assert.ok(p.run.toasts.includes('Could not answer here. Open the thread to answer it there.'))
+  reread.resolve()
+  await p.run.flush()
+  assert.ok(p.allow(), 'the re-read lost the approval')
 })
