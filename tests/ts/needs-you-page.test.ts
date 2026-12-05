@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { HostNode } from './fakes/react.ts'
+import type { PageOptions } from './page-harness.ts'
 import { click, mountPage } from './page-harness.ts'
 
 const LIVE_REASON = readFileSync('tests/ts/fixtures/ask-block/t_4853ea09.reason.txt', 'utf8')
@@ -390,45 +391,81 @@ test('phone: a tap opens the sheet (the row does not expand); the sheet title ca
   )
 })
 
-test('phone: each collapsed row puts its actions in a data-mc-phone-actions row; ⋯ is last on blocked cards', async () => {
+const NEEDS_YOU_TAGS = /^(Decision|Review|Approval|Clarify|Failed)/
+
+type Mounted = Awaited<ReturnType<typeof mountPage>>
+const btnLabel = (p: Mounted, n: HostNode) => p.text(n) || String(n.props['aria-label'] ?? '')
+const buttonsIn = (p: Mounted, n: HostNode | undefined) =>
+  p
+    .within(n)
+    .filter(x => x.type === 'Button')
+    .map(x => btnLabel(p, x))
+const needsYouHeads = (p: Mounted) =>
+  p.nodes().filter(n => n.props['data-mc-popup'] !== undefined && NEEDS_YOU_TAGS.test(p.text(n)))
+
+test('phone: Needs-you list rows carry no inline actions or ⋯ (title, id, meta and a chevron); the row head still opens the sheet', async () => {
   const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
-  const rows = p.within(p.row('t_9f2c1a77'))
-  const strip = rows.find(n => n.props['data-mc-phone-actions'] !== undefined)
-  assert.ok(strip, 'no phone action row')
-  const buttons = p.within(strip).filter(n => n.type === 'Button')
-  assert.deepEqual(
-    buttons.map(b => p.text(b) || String(b.props['aria-label'])),
-    ['Arm it', 'More actions']
-  )
-  assert.equal((strip.props.style as { gridTemplateColumns?: string }).gridTemplateColumns, 'minmax(0, 1fr) 44px')
-  // Every collapsed Needs-you row has one; the main action still sends without expanding the row.
-  for (const id of ['t_3b3fb006', 't_7a9e0b11']) {
+  const heads = needsYouHeads(p)
+  assert.ok(heads.length >= 6, 'decision, review and failed rows are all listed')
+  for (const h of heads) {
+    const row = p.nodes().find(n => n.props['data-mc-row'] !== undefined && p.within(n).includes(h))
+    assert.deepEqual(buttonsIn(p, row), [], `${p.text(h).slice(0, 40)}: a phone row holds no buttons`)
+    assert.equal(
+      p.within(row).some(n => n.props['data-mc-phone-actions'] !== undefined),
+      false
+    )
+    // Keyboard / focus: still one focusable button that opens a dialog; a chevron marks it.
+    assert.equal(h.props.role, 'button')
+    assert.equal(h.props.tabIndex, 0)
+    assert.equal(h.props['aria-haspopup'], 'dialog')
     assert.ok(
-      p.within(p.row(id)).some(n => n.props['data-mc-phone-actions'] !== undefined),
-      id
+      p.within(h).some(n => n.type === 'Codicon' && n.props.name === 'chevron-right'),
+      'chevron'
     )
   }
-  // A click anywhere in the action row stops there, so it never reaches the row head and toggles the row.
-  let stopped = 0
-  ;(strip.props.onClick as (e: unknown) => void)({ stopPropagation: () => stopped++ })
-  assert.equal(stopped, 1)
-  click(buttons[0])
-  assert.equal(expanded(p, 't_9f2c1a77'), false)
-  // The main action sends the recommended answer on the click, with its resulting status shown while it is out.
-  assert.equal(p.cardWrites().length, 1)
-  assert.ok(p.nodes().some(n => p.text(n) === 'Arm it · ops will resume'))
-  await p.run.flush()
-  const w = p.cardWrites()
-  assert.deepEqual(
-    w.map(c => c.name),
-    ['POST /cards/t_9f2c1a77/answer']
-  )
-  assert.equal((w[0]?.params as { decision?: string } | undefined)?.decision, 'arm')
-  // Opening the row shows the sheet, whose panel keeps ⋯ with its own actions (the row never expands).
+  // The amber age tint on the wait is kept (the fixture's rows are days old).
+  const wait = p.within(p.row('t_3b3fb006')).find(n => n.type === 'span' && p.text(n).startsWith('waiting'))
+  assert.equal((wait?.props.style as { color?: string } | undefined)?.color, 'var(--ui-yellow)')
+  // Tapping the row sends nothing; it opens the sheet.
   p.expand('t_9f2c1a77')
-  assert.equal(expanded(p, 't_9f2c1a77'), false)
-  const more = p.within(p.sheet()).filter(n => n.type === 'Button' && n.props['aria-label'] === 'More actions')
-  assert.equal(more.length, 1)
+  assert.ok(p.sheet(), 'no sheet')
+  assert.equal(p.cardWrites().length, 0)
+})
+
+test('desktop: Needs-you rows keep their main action and ⋯ (unchanged)', async () => {
+  const p = await mountPage({ summary: withDeadMansSwitch })
+  assert.deepEqual(buttonsIn(p, p.row('t_9f2c1a77')), ['Arm it', 'More actions'])
+  assert.deepEqual(buttonsIn(p, p.row('t_4a4b4c4d')), ['Accept'])
+  assert.ok(buttonsIn(p, p.row('weekly review')).some(l => l.startsWith('Open thread')))
+})
+
+test('phone: every action a row used to carry is reachable in the sheet', async () => {
+  const open = async (key: string, summary?: PageOptions['summary']) => {
+    const p = await mountPage({ narrow: true, ...(summary === undefined ? {} : { summary }) })
+    p.expand(key)
+    assert.ok(p.sheet(), `${key}: no sheet`)
+    return buttonsIn(p, p.sheet())
+  }
+  // Decision with a recommendation: the recommended option (the old main action) and ⋯ "Resume without reply" (blocked).
+  const dec = await open('t_9f2c1a77', withDeadMansSwitch)
+  assert.ok(
+    dec.some(l => l.startsWith('Arm it')),
+    `Arm it in ${dec}`
+  )
+  assert.ok(dec.includes('More actions'), '⋯ in the sheet')
+  assert.ok(dec.some(l => l.startsWith('Snooze')))
+  // Decision without recommended option (old main action "Reply"): the reply box and Send & resume / Send note.
+  const fb = await open('t_7a9e0b11')
+  assert.ok(fb.includes('Send & resume') && fb.includes('Send note'), `fallback sheet: ${fb}`)
+  // Review: both review actions, including the recommended Accept.
+  const rev = await open('t_4a4b4c4d')
+  assert.ok(rev.includes('Accept'), `review: ${rev}`)
+  // Failed job: Open thread.
+  const failed = await open('weekly review')
+  assert.ok(
+    failed.some(l => l.startsWith('Open thread')),
+    `failed: ${failed}`
+  )
 })
 
 test('phone: the scoped style gives phone action buttons a 44 x 44 px minimum; desktop has no phone action rows', async () => {

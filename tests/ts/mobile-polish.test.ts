@@ -22,16 +22,17 @@ function withLongOption(s: { kanban: { cards: Record<string, unknown>[] } }) {
   })
 }
 
-test('N8: on a phone the collapsed row names the whole recommendation and its button shows the whole label', async () => {
+test('N8: on a phone the collapsed row names the whole recommendation and has no action button', async () => {
   const p = await mountPage({ narrow: true, summary: withLongOption })
   const row = p.within(p.row('t_7f0a0001'))
   assert.ok(
     row.some(n => n.type === 'div' && p.text(n).includes(`Rec: ${LONG}`)),
     'meta line is clamped'
   )
-  assert.ok(
-    row.some(n => n.type === 'Button' && p.text(n) === LONG),
-    'main action label is clamped'
+  assert.equal(
+    row.some(n => n.type === 'Button'),
+    false,
+    'a phone row carries no action button (the sheet shows the whole label)'
   )
 })
 

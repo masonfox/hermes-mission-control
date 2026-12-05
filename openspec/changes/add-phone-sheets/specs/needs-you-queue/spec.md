@@ -21,6 +21,21 @@ At the narrow (phone) breakpoint only, activating a Needs-you row SHALL open a f
 - **WHEN** Mason clicks a Needs-you row at desktop width
 - **THEN** it expands in place in two columns and no sheet opens
 
+### Requirement: Phone rows carry no inline actions
+At the narrow (phone) breakpoint a Needs-you list row SHALL show only the tag, bot and wait, the title, the id and meta line, and a chevron: it SHALL NOT render the one-tap main action (recommended option, Accept, Reply, Allow / Deny, Open thread) or the ⋯ menu. The row head SHALL remain one focusable 44 px-minimum control that opens the sheet, and keep the amber age tint. Every action a phone row used to carry SHALL be reachable in the sheet, which holds the full set. At desktop width rows keep their main action and ⋯ exactly as before; the Snoozed section's Unsnooze is unchanged.
+
+#### Scenario: Phone list is quiet
+- **WHEN** Mason views Needs you at 390 px width
+- **THEN** no row holds a button or ⋯, and tapping anywhere on a row opens its sheet
+
+#### Scenario: Former row actions in the sheet
+- **WHEN** the sheet is open on a blocked decision, a review or a failed job
+- **THEN** it offers the recommended option and Resume without reply, Accept, or Open thread respectively, plus Snooze
+
+#### Scenario: Desktop rows keep actions
+- **WHEN** Needs you is viewed at desktop width
+- **THEN** each row still shows its main action and ⋯ (blocked cards)
+
 ### Requirement: Needs-you age
 Each Needs-you row's wait SHALL turn amber (the stale color) once it exceeds 24 hours, and SHALL NOT be tinted red. The Needs-you section header SHALL show "oldest <age>" for the longest current wait among the visible items, amber when that wait exceeds 24 hours, and nothing when there are no items. The word "stale" and the list order keep the 48 hour rule.
 

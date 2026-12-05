@@ -13,3 +13,7 @@
 
 ## 4. Ship
 - [x] 4.1 Biome, tsc, Node tests, pytest, bundle rebuilt; version 0.4.0; README changelog.
+
+## 5. Follow-up: quiet phone rows
+- [x] 5.1 Remove the main action and ⋯ from phone Needs-you rows (`PhoneActions` removed); parity checked, every action is in the sheet.
+- [x] 5.2 Tests (`needs-you-page`, `mobile-polish`), `capture.mjs` row checks, re-captured `01-list-age-urgency.png` (harness capture at 390 px, not a device).

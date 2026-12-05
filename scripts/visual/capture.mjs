@@ -42,65 +42,36 @@ const FRAMES = [
   { n: 5, scenario: 'frame1', w: 'phone', open: FRAME_OPEN, clock: CLOCK.morning, label: 'phone, busy, expanded' }
 ]
 
-/** The smallest tap target allowed in the phone action row (needs-you-queue "Phone tap targets"). */
+/** The smallest tap target allowed for a phone row (needs-you-queue "Phone rows carry no inline actions"). */
 const MIN_TAP = 44
-/** The lowest effective opacity (the element's times all its ancestors') a required phone control may have. */
-const MIN_OPACITY = 0.9
 
 /**
- * Measures the phone tap targets (task 6.4) with Playwright boundingBox. Each expected control of the mobile fixture
- * must be present once in its row, visible, at an effective opacity (product over it and its ancestors) of at least
- * 0.9, and at least 44 x 44 px: ⋯ and the main action ("Arm it") of the blocked dead-man's-switch decision, Allow and
- * Deny on the approval, Accept on the review and Open thread on the failed job. Every other visible control in a
- * phone action row is size-checked too. Returns the failures.
+ * Phone Needs-you rows (phone-sheets, "phone rows carry no inline actions"): every Needs-you row of the mobile
+ * fixture must hold no button at all (no main action, no Allow/Deny, no Open thread, no ⋯), and each row head must
+ * be a visible control of at least 44 px height. Returns the failures.
  */
 async function measureTapTargets(page) {
   const failures = []
-  const row = text => page.locator('[data-mc-row]').filter({ hasText: text }).first()
-  const actions = text => row(text).locator('[data-mc-phone-actions]')
-  const decision = actions('t_9f2c1a77')
-  const approval = actions('Rotate backup keys')
-  const named = [
-    ['⋯ (More actions)', decision.getByRole('button', { name: 'More actions', exact: true })],
-    ['main action (Arm it)', decision.getByRole('button', { name: 'Arm it', exact: true })],
-    ['approval Allow', approval.getByRole('button', { name: 'Allow', exact: true })],
-    ['approval Deny', approval.getByRole('button', { name: 'Deny', exact: true })],
-    ['review Accept (t_4e7b2d90)', actions('t_4e7b2d90').getByRole('button', { name: 'Accept', exact: true })],
-    ['failed Open thread', actions('BookOrbit Book Dock Triage').getByRole('button', { name: /^Open thread/ })]
-  ]
-  for (const [label, loc] of named) {
-    const found = (await loc.count()) === 1
-    const box = found && (await loc.isVisible()) ? await loc.boundingBox() : null
-    if (box === null) {
-      failures.push(`${label}: ${found ? 'hidden' : 'not found'}`)
-      continue
-    }
-    const size = `${Math.round(box.width)} x ${Math.round(box.height)} px`
-    const opacity = await loc.evaluate(el => {
-      let o = 1
-      for (let n = el; n !== null; n = n.parentElement) o *= Number.parseFloat(getComputedStyle(n).opacity)
-      return o
-    })
-    console.log(`capture: tap target ${label}: ${size}, opacity ${opacity}`)
-    if (box.width < MIN_TAP || box.height < MIN_TAP)
-      failures.push(`${label}: ${size}, under ${MIN_TAP} x ${MIN_TAP} px`)
-    if (!(opacity >= MIN_OPACITY)) failures.push(`${label}: effective opacity ${opacity} below ${MIN_OPACITY}`)
-  }
-  const all = page.locator('[data-mc-phone-actions] button')
-  const n = await all.count()
-  if (n === 0) failures.push('no [data-mc-phone-actions] controls rendered')
+  const heads = page
+    .locator('[data-mc-row] > [data-mc-popup]')
+    .filter({ hasText: /^(Decision|Review|Approval|Clarify|Failed)/ })
+  const n = await heads.count()
+  if (n === 0) failures.push('no phone Needs-you rows found')
+  let buttons = 0
   for (let i = 0; i < n; i++) {
-    const b = all.nth(i)
-    const box = await b.boundingBox()
-    if (box !== null && (box.width < MIN_TAP || box.height < MIN_TAP)) {
-      const name = ((await b.getAttribute('aria-label')) ?? (await b.textContent()) ?? '').trim()
-      failures.push(
-        `${name}: ${Math.round(box.width)} x ${Math.round(box.height)} px, under ${MIN_TAP} x ${MIN_TAP} px`
-      )
-    }
+    const head = heads.nth(i)
+    const label = ((await head.textContent()) ?? '').slice(0, 40)
+    const inside = await head.locator('button, [role="button"]:not([data-mc-popup])').count()
+    const sibling = await head.locator('xpath=..').locator('button').count()
+    buttons += inside + sibling
+    if (inside + sibling > 0) failures.push(`${label}: ${inside + sibling} inline control(s) on a phone row`)
+    const box = await head.boundingBox()
+    if (box === null || box.height < MIN_TAP) failures.push(`${label}: row head under ${MIN_TAP} px tall`)
   }
   if (failures.length === 0)
-    console.log(`capture: all ${n} phone action controls are at least ${MIN_TAP} x ${MIN_TAP} px`)
+    console.log(
+      `capture: ${n} phone Needs-you rows, ${buttons} inline controls, every head at least ${MIN_TAP} px tall`
+    )
   return failures
 }
 
@@ -201,14 +172,13 @@ async function captureMobile(browser, origin, suffix) {
   return errors
 }
 
-/** The blocked dead-man's-switch decision of the mobile fixture and the status text its main action shows. */
+/** The blocked dead-man's-switch decision of the mobile fixture. */
 const SENT_DECISION = 't_9f2c1a77'
-const SENT_TEXT = 'Arm it · ops will resume'
 
 /**
- * Clicks the phone main action ("Arm it") of the blocked decision with a real browser click, on a fresh page so no
- * screenshot is affected: the click must not toggle the row (its head stays aria-expanded="false") and the status text
- * must appear in the row. Returns the console errors seen plus the failures.
+ * Taps the phone row of the blocked decision with a real browser click, on a fresh page so no screenshot is
+ * affected: the sheet must open (the row never expands in place) and hold the recommended action ("Arm it") and ⋯.
+ * Returns the console errors seen plus the failures.
  */
 async function checkPhoneDecisionClick(browser, origin) {
   const { page, errors, close } = await openHarness(browser, origin, {
@@ -219,20 +189,17 @@ async function checkPhoneDecisionClick(browser, origin) {
   })
   try {
     const row = page.locator('[data-mc-row]').filter({ hasText: SENT_DECISION }).first()
-    const head = row.locator(':scope > [role="button"][aria-expanded]')
-    if ((await head.count()) !== 1)
-      return [...errors, `${SENT_DECISION}: row head (role=button, aria-expanded) not found`]
-    const before = await head.getAttribute('aria-expanded')
-    if (before !== 'false') errors.push(`${SENT_DECISION}: row head starts aria-expanded="${before}", expected "false"`)
-    await row.locator('[data-mc-phone-actions]').getByRole('button', { name: 'Arm it', exact: true }).click()
+    await row.locator('[data-mc-popup]').click()
+    const sheet = page.locator('[data-mc-sheet] [role=dialog]')
     try {
-      await row.getByText(SENT_TEXT, { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+      await sheet.waitFor({ timeout: 5000 })
     } catch {
-      errors.push(`${SENT_DECISION}: status text "${SENT_TEXT}" did not appear after clicking Arm it`)
+      return [...errors, `${SENT_DECISION}: tapping the row did not open the sheet`]
     }
-    const after = await head.getAttribute('aria-expanded')
-    if (after !== 'false') errors.push(`${SENT_DECISION}: clicking Arm it toggled the row (aria-expanded="${after}")`)
-    if (errors.length === 0) console.log(`capture: phone Arm it click showed "${SENT_TEXT}", row stayed collapsed`)
+    for (const name of ['Arm it', 'More actions'])
+      if ((await sheet.getByRole('button', { name, exact: true }).count()) !== 1)
+        errors.push(`${SENT_DECISION}: the sheet does not hold "${name}"`)
+    if (errors.length === 0) console.log('capture: phone row tap opened the sheet holding Arm it and More actions')
   } finally {
     await close()
   }

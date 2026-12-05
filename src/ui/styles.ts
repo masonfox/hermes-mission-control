@@ -439,7 +439,6 @@ export const s = {
     padding: '9px 12px',
     fontSize: 12,
     color: color.tertiary
-  } as CSSProperties,
+  } as CSSProperties
   /** The phone action row; gridTemplateColumns is set per row (main actions 1fr each, ⋯ 44px). */
-  phoneActions: { display: 'grid', gap: 6, alignItems: 'stretch', marginTop: 6 } as CSSProperties
 }

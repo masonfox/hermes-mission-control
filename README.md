@@ -183,6 +183,7 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 ### 0.4.0
 
 - **Phone sheets.** On a phone, tapping a Needs-you row or a bot row opens a full-height sheet (the Reports viewer's pattern) instead of expanding in place. Needs-you sheets reuse the existing panels and step with Previous / Next; an action advances to the next item. Desktop is unchanged.
+- **Quiet phone rows.** Phone Needs-you rows show only title, id, meta and a chevron: no main-action button and no ⋯. Every action is in the sheet. Desktop rows keep theirs.
 - **Needs-you age.** A wait past 24 hours is amber; the section header shows "oldest <age>".
 - **In flight clarity.** Rows ordered by urgency, healthy idle bots with no jobs collapse to one line, a running card shows elapsed time and last activity, next runs read relative ("in 1h 6m") with the clock as tooltip.
 

@@ -1,6 +1,7 @@
 // Needs you (needs-you-queue): dense collapsed rows (type tag | bold title + dim id + meta line | right-aligned main
 // action and ⋯), one expanded item at a time in two columns (question, context and reply left; the shaded
-// "<bot> recommends" panel right). Labels, variants, gating, status messages and row actions come from
+// "<bot> recommends" panel right). On a phone a row carries no actions at all (title, id, meta, chevron): it opens
+// the sheet, which holds every action. Labels, variants, gating, status messages and row actions come from
 // core/view-model.ts; every card write is sent at once through the page.
 import {
   Button,
@@ -239,9 +240,9 @@ function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
   )
 }
 
-/** The right-aligned main action of a collapsed row, plus ⋯ on blocked cards. `phone`: laid out as the full-width
- * phone action row (PhoneActions) instead of the desktop row trail. */
-function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean; phone?: boolean }) {
+/** The right-aligned main action of a collapsed row, plus ⋯ on blocked cards. Desktop only: a phone row has no
+ * inline actions (they live in the sheet). */
+function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded: boolean }) {
   const ctl = usePage()
   const { actions } = useMC()
   const { vm } = props
@@ -251,9 +252,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   const main = rowMainAction(item, ctl.t)
   const menu = item.kind === 'decision' && isBlockedCard(item) ? <MoreMenu item={item} vm={vm} /> : null
   // Expanded, the panel holds the main action; the row keeps only ⋯.
-  // Phone, expanded: no action row at all. A row holding only ⋯ was an empty band; the ⋯ now sits with the panel's own
-  // actions (DecisionPanel).
-  if (props.expanded) return props.phone === true ? null : menu
+  if (props.expanded) return menu
   let control: ReactNode = null
   if (main.kind === 'decide' && item.kind === 'decision') {
     const b = main.button
@@ -264,7 +263,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
         size="sm"
         variant={b.variant}
       >
-        {props.phone === true ? b.fullLabel : b.label}
+        {b.label}
       </Button>
     )
   } else if (main.kind === 'review' && item.kind === 'review') {
@@ -319,44 +318,11 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
       )
     }
   }
-  if (props.phone === true) {
-    return (
-      <PhoneActions count={control === null ? 0 : main.kind === 'approval' ? 2 : 1} menu={menu}>
-        {control}
-      </PhoneActions>
-    )
-  }
   return (
     <>
       {control}
       {menu}
     </>
-  )
-}
-
-/**
- * The phone action row (design D2, D3): a full-width grid. The main action fills the row (Allow and Deny share it
- * equally) and ⋯ takes a 44 px column at the right edge; with no main action (an expanded row) the first column is
- * left empty so ⋯ stays right. `data-mc-phone-actions` gives every control a 44 x 44 px minimum through the page's
- * scoped style. Clicks inside never toggle the row.
- */
-function PhoneActions(props: { count: number; menu: ReactNode; children?: ReactNode }) {
-  if (props.count === 0 && props.menu === null) return null
-  const columns = [
-    ...(props.count === 0 ? ['minmax(0, 1fr)'] : Array.from({ length: props.count }, () => 'minmax(0, 1fr)')),
-    ...(props.menu === null ? [] : ['44px'])
-  ]
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: stops clicks on the row's own buttons from toggling it.
-    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard activation of the inner buttons never reaches the row.
-    <div
-      data-mc-phone-actions=""
-      onClick={e => e.stopPropagation()}
-      style={{ ...s.phoneActions, gridTemplateColumns: columns.join(' ') }}
-    >
-      {props.count === 0 ? <span /> : props.children}
-      {props.menu}
-    </div>
   )
 }
 
@@ -401,7 +367,7 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
   if (ctl.narrow) {
     // Phone card (design D2): a header with the tag and bot on the left and the wait on the right (the one strong
     // element; amber when stale), the full-width title with no inline id and no split hyphenated words, a meta row
-    // starting with the card id, then the full-width action row. Expanded, the id returns inline after the title and
+    // starting with the card id. No action row: the sheet holds every action. Expanded, the id returns inline after the title and
     // leaves the meta row.
     const id = props.expanded ? null : vm.title.id
     return (
@@ -430,7 +396,6 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
           </div>
         )}
         {notes}
-        <RowActions expanded={props.expanded} failedSession={props.failedSession} phone vm={vm} />
       </div>
     )
   }
