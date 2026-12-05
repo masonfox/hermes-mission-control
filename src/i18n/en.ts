@@ -167,6 +167,7 @@ export const en = {
     close: 'Close',
     previous: 'Previous',
     next: 'Next',
+    recommended: 'Recommended',
     position: (i: number, n: number) => `${i} of ${n}`,
     activeCards: (n: number) => `Active cards · ${n}`,
     needsYouLabel: (bot: string) => `Needs you · ${bot}`,

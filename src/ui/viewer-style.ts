@@ -15,6 +15,8 @@ export const VSTEP_ATTR = 'data-mc-vstep'
 export const VCLOSE_ATTR = 'data-mc-vclose'
 export const VACTIONS_ATTR = 'data-mc-vactions'
 export const VHINT_ATTR = 'data-mc-vhint'
+/** The phone sheet's pinned action area (disabled look, landscape flow). */
+export const SHEET_ACTIONS_ATTR = 'data-mc-sheet-actions'
 /** The phone footer's link buttons (Open thread, Mark unread, Archive); `quiet` ones take the secondary ink. */
 export const FLINK_ATTR = 'data-mc-flink'
 

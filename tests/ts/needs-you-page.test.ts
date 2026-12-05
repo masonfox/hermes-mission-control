@@ -452,7 +452,8 @@ test('phone: every action a row used to carry is reachable in the sheet', async 
     dec.some(l => l.startsWith('Arm it')),
     `Arm it in ${dec}`
   )
-  assert.ok(dec.includes('More actions'), '⋯ in the sheet')
+  assert.ok(dec.includes('Resume without reply'), 'a visible Resume without reply button (no ⋯)')
+  assert.ok(!dec.includes('More actions'), 'no bare ⋯ glyph on the phone sheet')
   assert.ok(dec.some(l => l.startsWith('Snooze')))
   // Decision without recommended option (old main action "Reply"): the reply box and Send & resume / Send note.
   const fb = await open('t_7a9e0b11')

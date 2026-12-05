@@ -8,8 +8,17 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 import { useMC } from './context.tsx'
 import { usePage } from './page-ctl.tsx'
-import { color, s } from './styles.ts'
-import { ICON_ATTR, VBODY_ATTR, VCLOSE_ATTR, VHEAD_ATTR, VIEWER_ATTR, VNARROW_ATTR, v } from './viewer-style.ts'
+import { color, ps, s, sp } from './styles.ts'
+import {
+  ICON_ATTR,
+  SHEET_ACTIONS_ATTR,
+  VBODY_ATTR,
+  VCLOSE_ATTR,
+  VHEAD_ATTR,
+  VIEWER_ATTR,
+  VNARROW_ATTR,
+  v
+} from './viewer-style.ts'
 
 export const FOCUSABLE =
   'button:not([disabled]),a[href],textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
@@ -42,13 +51,16 @@ export function trapTab(e: KeyboardEvent, root: HTMLElement): void {
   }
 }
 
-export type IconName = 'prev' | 'next' | 'close' | 'caret'
+export type IconName = 'prev' | 'next' | 'close' | 'caret' | 'clock' | 'thread' | 'resume'
 
 const ICON_PATHS: Record<IconName, string> = {
   prev: 'M12.5 5.5 6 12l6.5 6.5',
   next: 'M9.5 5.5 16 12l-6.5 6.5',
   close: 'M6 6l12 12M18 6 6 18',
-  caret: 'M6.5 9.5 12 15l5.5-5.5'
+  caret: 'M6.5 9.5 12 15l5.5-5.5',
+  clock: 'M12 7.5V12l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  thread: 'M5 6h14v10h-8l-4.5 3.5V16H5z',
+  resume: 'M8.5 5.5v13l10-6.5z'
 }
 
 /** A 24 px stroke icon for the phone sheets: the text glyphs (‹ › ✕ ▾) draw hairline strokes about 5 px wide there. */
@@ -75,6 +87,8 @@ export function PhoneSheet(props: {
   /** The header's left block: the title and its meta. Rendered inside the element named by the sheet's title id. */
   head: ReactNode
   children: ReactNode
+  /** The pinned action area between the scrolling body and the Previous / Next footer (it never scrolls away). */
+  actions?: ReactNode
   /** Where this row sits in the list the footer steps through. */
   position: { index: number; total: number }
   onStep: (delta: -1 | 1) => void
@@ -123,7 +137,7 @@ export function PhoneSheet(props: {
       disabled={total < 2}
       onClick={() => props.onStep(delta)}
       size="sm"
-      style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', gap: 4 }}
+      style={ps.step}
       variant="ghost"
     >
       {delta < 0 ? <PhoneIcon name={icon} size={20} /> : null}
@@ -151,10 +165,13 @@ export function PhoneSheet(props: {
         aria-modal="true"
         ref={dialogRef}
         role="dialog"
-        style={v.dialog(true, false)}
+        style={{
+          ...v.dialog(true, false),
+          ...(props.actions === undefined ? {} : { gridTemplateRows: 'auto minmax(0, 1fr) auto auto' })
+        }}
         tabIndex={-1}
       >
-        <div {...{ [VHEAD_ATTR]: '' }} style={v.head(true)}>
+        <div {...{ [VHEAD_ATTR]: '' }} style={{ ...v.head(true), padding: `2px ${sp.margin}px 6px` }}>
           <div id={TITLE_ID} style={v.titleBlock(true)}>
             {props.head}
           </div>
@@ -177,15 +194,29 @@ export function PhoneSheet(props: {
           aria-labelledby={TITLE_ID}
           ref={bodyRef}
           role="region"
-          style={{ ...v.body(true), display: 'grid', gap: 12, alignContent: 'start' }}
+          style={{
+            ...v.body(true),
+            padding:
+              props.actions === undefined ? `14px ${sp.margin}px 36px` : `${sp.margin}px ${sp.margin}px ${sp.group}px`,
+            display: 'grid',
+            gap: 12,
+            alignContent: 'start'
+          }}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a keyboard user must be able to scroll the sheet.
           tabIndex={0}
         >
           {props.children}
         </div>
+        {props.actions === undefined ? null : (
+          <div {...{ [SHEET_ACTIONS_ATTR]: '' }} style={ps.pinned}>
+            {props.actions}
+          </div>
+        )}
         <footer
           style={{
             ...v.foot(true),
+            padding: `4px ${sp.margin}px calc(4px + env(safe-area-inset-bottom, 0px))`,
+            ...(props.actions === undefined ? {} : { boxShadow: 'none' }),
             gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
             alignItems: 'center',
             gap: 6

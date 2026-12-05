@@ -326,6 +326,8 @@ export const s = {
     color: color.primary
   } as CSSProperties,
   helper: { fontSize: 11, color: color.tertiary } as CSSProperties,
+  /** A body shown whole (phone sheet): wraps anywhere, never clamped. */
+  fullBody: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: color.secondary, minWidth: 0 } as CSSProperties,
   textarea: { width: '100%', minHeight: 64, resize: 'vertical', boxSizing: 'border-box' } as CSSProperties,
   link: {
     background: 'none',
@@ -471,4 +473,120 @@ export const s = {
     color: color.tertiary
   } as CSSProperties
   /** The phone action row; gridTemplateColumns is set per row (main actions 1fr each, ⋯ 44px). */
+}
+
+/** The phone sheet's spacing system (needs-you-queue "Phone sheet actions are pinned, full-width and touch-sized"):
+ * one content margin, one gap between buttons, one gap between groups. Every sheet style below reads these. */
+export const sp = { margin: 16, gap: 12, group: 24, touch: 44, primary: 48 } as const
+
+/** Phone-sheet styles: the body column, the pinned action area and its groups, the full-width buttons. */
+export const ps = {
+  /** The scrolling body: text group, then the reply group, `sp.group` apart. */
+  body: { display: 'grid', gap: sp.group, alignContent: 'start', minWidth: 0 } as CSSProperties,
+  /** A group of related content inside the body (question, options text, why, detail). */
+  text: { display: 'grid', gap: sp.gap, minWidth: 0 } as CSSProperties,
+  /** The reply group: label, auto-growing field. */
+  reply: { display: 'grid', gap: 8, minWidth: 0 } as CSSProperties,
+  /** The pinned action area between the body and the Previous / Next footer: groups `sp.group` apart; it scrolls on
+   * its own only when the groups outgrow 55% of the viewport height. */
+  pinned: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: sp.group,
+    padding: `${sp.gap}px ${sp.margin}px ${sp.margin}px`,
+    borderTop: `1px solid ${color.stroke}`,
+    background: 'var(--ui-bg-chrome)',
+    maxHeight: '55vh',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    minWidth: 0,
+    boxSizing: 'border-box'
+  } as CSSProperties,
+  /** A group of buttons: `sp.gap` apart. */
+  group: { display: 'grid', gap: sp.gap, minWidth: 0 } as CSSProperties,
+  /** Two equal columns (Send & resume | Send note, Allow | Deny, Snooze | Open thread). */
+  pair: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: sp.gap,
+    minWidth: 0
+  } as CSSProperties,
+  /** A caption directly under a button group. */
+  caption: { fontSize: 12, lineHeight: 1.4, color: color.secondary, marginTop: -sp.gap + 6 } as CSSProperties,
+  /** A primary action: full width, at least 48 px, the label wraps whole. */
+  primaryBtn: {
+    width: '100%',
+    minWidth: 0,
+    minHeight: sp.primary,
+    height: 'auto',
+    boxSizing: 'border-box',
+    whiteSpace: 'normal',
+    overflow: 'visible',
+    textOverflow: 'clip',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.3,
+    padding: '10px 14px',
+    justifyContent: 'center'
+  } as CSSProperties,
+  /** A stacked decision option: the label left-aligned and whole. */
+  optionBtn: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    gap: 2,
+    textAlign: 'left'
+  } as CSSProperties,
+  /** A choice button's wrapper: positions the "Recommended" badge on the button's top edge. */
+  choice: { position: 'relative', minWidth: 0 } as CSSProperties,
+  /** The "Recommended" badge: small, on the button's top-right edge, painted on the sheet's own surface. */
+  marker: {
+    position: 'absolute',
+    top: -8,
+    right: sp.gap,
+    zIndex: 1,
+    padding: '0 6px',
+    borderRadius: 999,
+    fontSize: 11,
+    lineHeight: '16px',
+    fontWeight: 600,
+    letterSpacing: 0.4,
+    color: color.accent,
+    background: 'var(--ui-bg-chrome)',
+    border: `1px solid ${color.accent}`,
+    pointerEvents: 'none'
+  } as CSSProperties,
+  /** A secondary action: outlined, full width of its column, at least 44 px, an icon before the label. */
+  secondaryBtn: {
+    width: '100%',
+    minWidth: 0,
+    minHeight: sp.touch,
+    height: 'auto',
+    boxSizing: 'border-box',
+    gap: 8,
+    justifyContent: 'center',
+    whiteSpace: 'normal',
+    overflow: 'visible',
+    textOverflow: 'clip',
+    border: `1px solid ${color.strokeStrong}`,
+    background: 'transparent',
+    color: color.primary
+  } as CSSProperties,
+  /** The outline every non-filled button of the pinned area carries (the host's ghost outline is near-invisible). */
+  outline: {
+    border: `1px solid ${color.strokeStrong}`,
+    background: 'transparent',
+    color: color.primary
+  } as CSSProperties,
+  /** The footer's Previous / Next: a 44 px target whose chevron sits on the content margin. */
+  step: { minHeight: sp.touch, minWidth: sp.touch, padding: 0, gap: 4, justifyContent: 'center' } as CSSProperties,
+  /** The auto-growing reply field: about two rows to 40% of the sheet, then it scrolls. */
+  field: {
+    width: '100%',
+    minHeight: 64,
+    maxHeight: '40vh',
+    resize: 'none',
+    boxSizing: 'border-box',
+    overflowY: 'auto'
+  } as CSSProperties
 }

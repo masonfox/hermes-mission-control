@@ -23,3 +23,10 @@
 - [x] 6.2 `tests/ts/pill-colors.test.ts`; `needs-you-page` phone tag test updated (Decision is accent, no longer tertiary).
 - [x] 6.3 Harness scenario `pills` (all five kinds) and `scripts/visual/pill-colors.mjs` (screenshots plus measured contrast, fails under 4.5:1); captures `06`-`08` under `docs/visual-checks/phone-sheets/` (harness captures, not a device).
 
+## 7. Follow-up: phone sheet actions for the extra space
+- [x] 7.1 Spacing system (`sp`) and phone-sheet styles (`ps`) in `ui/styles.ts`; `PhoneSheet` takes a pinned `actions` slot (grid row between body and footer, safe-area aware); footer targets 44 px on the 16 px margins.
+- [x] 7.2 Panels render `body` / `actions` parts on the phone from the same state and sends (`DecisionPanel`, `ReviewPanel`, `ApprovalPanel`, `ClarifyPanel`, `FailedPanel`); `PhoneChoice`, `PhoneSecondary`, `ResumeWithoutReply`; full body (`Body` unclamped on phone); auto-growing `ReplyBox`.
+- [x] 7.3 Page CSS: legible disabled state and 44 px floor in the pinned area; landscape flows as one scrolling column.
+- [x] 7.4 `tests/ts/phone-actions.test.ts`; `needs-you-page` parity test now expects the visible Resume without reply button.
+- [x] 7.5 Harness scenario `actions`, `scripts/visual/phone-actions.mjs` (measures targets and pinning; fails under 44 px), captures `a01`-`c02` under `docs/visual-checks/phone-sheets/` (harness captures, not a device).
+

@@ -878,6 +878,40 @@ function pillsScenario(now) {
   return data
 }
 
+/** actions: the phone-sheet action redesign (phone-sheets change, "Phone sheet actions are pinned, full-width and
+ * touch-sized"). The pills scenario (Decision, Approval, Clarify, Review, Failed) plus a blocked Decision with four long
+ * options and a recommendation, and a blocked Decision with no recommendation and a very long body (WHY, detail with
+ * paths and an error code). */
+function actionsScenario(now) {
+  const data = pillsScenario(now)
+  const PARA =
+    'The nightly Honcho backup writes a full pg_dump of the honcho-db container, then copies it to /volume3/backups/honcho/2026-12-03.dump and prunes anything older than fourteen days. Last night the copy stopped at 61 percent with exit code ENOSPC because the share ran out of room, and the prune step never ran. '
+  data.summary.kanban.cards = [
+    ...data.summary.kanban.cards,
+    card({
+      id: 't_c1d2e3f4',
+      title: 'Pick the Honcho backup strategy',
+      assignee: 'ops',
+      event_id: 8001,
+      since: now - 3 * H,
+      session_id: '20261203_074500_ops5',
+      reason:
+        'ASK: How should the Honcho backups run from now on?\nOPTIONS: (A) Keep the nightly full dump on volume3 and add a weekly prune that keeps only the four newest dumps. (B) Switch to incremental WAL archiving to volume1, with a monthly full base backup and a restore drill every quarter. (C) Snapshot the whole honcho-db volume with Synology Snapshot Replication every six hours. (D) Stop backing up Honcho and rely on the Dockge stack definition alone\nRECOMMEND: B\nWHY: WAL archiving gives point-in-time recovery and keeps each night small, so the share stops filling up.'
+    }),
+    card({
+      id: 't_d4e5f6a7',
+      title: 'Decide how to land the long-running ingest migration without losing the in-flight imports',
+      assignee: 'dev',
+      event_id: 8002,
+      since: now - 7 * H,
+      session_id: '20261203_064500_dev7',
+      reason: `ASK: Which landing order do you want for the ingest migration?\nWHY: ${PARA.repeat(3)}\n\n${PARA.repeat(4)}Error E_NOSPC at /volume3/backups/honcho/2026-12-03.dump and a second failure at /volume1/staging/ingest/queue.lock.`
+    })
+  ]
+  data.summary.kanban.totals = { ...data.summary.kanban.totals, blocked_person: 6 }
+  return data
+}
+
 /** long-rec: the overflow regression (t_fb7fb908). Two blocked decisions whose recommendation and option text are far
  * past the ask-block guidance (rec <= ~120 chars, labels <= ~40): a lettered ask (the PR #6 shape) and a key=label ask
  * with 60-char labels, an unbroken 90-character token and a 240-char rationale. Both start in the mobile layout. */
@@ -924,6 +958,7 @@ export function scenario(name, now, extras = {}) {
   if (name === 'mobile') return mobileScenario(now)
   if (name === 'sheets') return sheetsScenario(now)
   if (name === 'pills') return pillsScenario(now)
+  if (name === 'actions') return actionsScenario(now)
   const lastVisit = todayAt(now, 7, 2) < now - 600 ? todayAt(now, 7, 2) : now - 3 * H
   const healthy = name === 'healthy'
   const degraded = name === 'degraded'

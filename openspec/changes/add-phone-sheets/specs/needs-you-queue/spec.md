@@ -65,3 +65,19 @@ The Needs-you type tag (list rows on desktop and phone, the phone sheet header, 
 #### Scenario: Same color everywhere
 - **WHEN** a Decision item appears in a list row (desktop or phone), the phone sheet header and the Snoozed section
 - **THEN** its pill carries the same kind color and the label "Decision" in each
+
+### Requirement: Phone sheet actions are pinned, full-width and touch-sized
+The phone Needs-you sheet SHALL be a column of header, a scrolling body, a pinned action area and the Previous / Next footer. The body SHALL show the whole item text (question, why, detail, error) with no line clamp and SHALL hold the reply box, which grows with its text from about two rows to 40% of the viewport height and then scrolls. Every action SHALL sit in the pinned area, which stays above the footer while the body scrolls and respects the bottom safe-area inset. Options and recommended choices SHALL be full-width stacked buttons of at least 48 px with the whole label wrapping and 12 px between them; the recommended one SHALL be the filled primary action with a "Recommended" marker and the others outlined. Approval Allow and Deny SHALL be an equal-width pair with a 12 px gap, Allow filled and Deny outlined. Send & resume and Send note SHALL be full-width 48 px buttons in two equal columns, and while disabled SHALL keep readable text on a visible outline, with the hint as a caption directly under them. Snooze and Open thread SHALL be an equal-width pair of outlined 44 px buttons with icons, and the blocked decision's "Resume without reply" SHALL be a visible labeled 44 px button, not an icon-only menu. Previous, "n of N" and Next SHALL be 44 px touch targets aligned to the content margins, with the counter centered. The sheet SHALL use one 16 px content margin, 12 px between buttons and 24 px between groups, and theme variables only. What each action sends, its gating and its status messages SHALL NOT change, and the desktop panels SHALL NOT change.
+
+#### Scenario: Long body, actions stay put
+- **WHEN** a blocked Decision with a very long body is open on a phone
+- **THEN** the whole body is shown in the scrolling area, and the options, Send & resume, Send note, Snooze, Open thread and Resume without reply stay pinned above Previous / Next while the body scrolls
+
+#### Scenario: Four options
+- **WHEN** a Decision has four options with long labels
+- **THEN** they are four full-width stacked buttons of at least 48 px with the whole label visible, the recommended one filled and marked, the rest outlined
+
+#### Scenario: Empty reply
+- **WHEN** the reply box is empty
+- **THEN** Send & resume and Send note are disabled with readable text and a visible outline, and "Type a reply to enable" sits directly under them
+

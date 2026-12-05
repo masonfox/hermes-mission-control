@@ -17,7 +17,8 @@ import { formatClock } from '../core/time.ts'
 import { rowTreatment } from '../core/view-model.ts'
 import { usePage } from './page-ctl.tsx'
 import { ROWHEAD_ATTR } from './page-style.tsx'
-import { color, s } from './styles.ts'
+import { PhoneIcon } from './sheet.tsx'
+import { color, ps, s } from './styles.ts'
 
 /** "Card title (t_id)": the id stays at the end, smaller and dimmer; the title wraps, never an ellipsis.
  * Phone Needs-you rows (design D4) pass `idPlacement="none"` (the id moves to the meta row); phone rows pass `keepHyphens`
@@ -138,7 +139,7 @@ export function MenuRow(props: { children: ReactNode }) {
 }
 
 /** Snooze ▾ with Later today / Tomorrow / Next week (times shown in the page format). */
-export function SnoozeMenu(props: { itemKey: string }) {
+export function SnoozeMenu(props: { itemKey: string; phone?: boolean }) {
   const ctl = usePage()
   const open = ctl.snoozeOpen === props.itemKey
   const label = (c: string) =>
@@ -150,10 +151,18 @@ export function SnoozeMenu(props: { itemKey: string }) {
   return (
     <DropdownMenu onOpenChange={o => ctl.setSnoozeOpen(o ? props.itemKey : null)} open={open}>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="ghost">
-          {ctl.t('actions.snooze')}
-          <Codicon name="chevron-down" size={12} />
-        </Button>
+        {props.phone === true ? (
+          <Button size="sm" style={ps.secondaryBtn} variant="outline">
+            <PhoneIcon name="clock" size={20} />
+            <span>{ctl.t('actions.snooze')}</span>
+            <PhoneIcon name="caret" size={18} />
+          </Button>
+        ) : (
+          <Button size="sm" variant="ghost">
+            {ctl.t('actions.snooze')}
+            <Codicon name="chevron-down" size={12} />
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         {SNOOZE_CHOICES.map(c => (
@@ -191,16 +200,19 @@ export function OpenThread(props: {
   profile: string | null
   fallbackPath?: string
   style?: CSSProperties
+  /** The phone sheet's secondary action: an outlined 44 px button with an icon. */
+  phone?: boolean
 }) {
   const ctl = usePage()
   return (
     <Button
       onClick={() => ctl.openThread(props.sessionId, props.profile, props.fallbackPath)}
       size="sm"
-      style={props.style}
-      variant="text"
+      style={props.phone === true ? { ...ps.secondaryBtn, ...props.style } : props.style}
+      variant={props.phone === true ? 'outline' : 'text'}
     >
-      {ctl.t('actions.openThread')}
+      {props.phone === true ? <PhoneIcon name="thread" size={20} /> : null}
+      <span>{ctl.t('actions.openThread')}</span>
     </Button>
   )
 }
@@ -218,7 +230,21 @@ export function ReplyBox(props: {
   ariaLabel?: string
   disabled?: boolean
   autoFocus?: boolean
+  /** Phone sheet: the field grows with its text (about two rows up to 40% of the sheet, then it scrolls). */
+  grow?: boolean
 }) {
+  // The field's height follows its content; measured on every value change (typed, or cleared by a send). The element
+  // is remembered from its own focus / change events, so no DOM lookup is needed.
+  const field = useRef<HTMLTextAreaElement | null>(null)
+  const fit = (el: HTMLTextAreaElement | null | undefined) => {
+    if (props.grow !== true || el === null || el === undefined || el.style === undefined) return
+    field.current = el
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }
+  useEffect(() => {
+    fit(field.current)
+  }, [props.value])
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {props.label === undefined ? null : <span style={s.fieldLabel}>{props.label}</span>}
@@ -227,10 +253,14 @@ export function ReplyBox(props: {
         autoFocus={props.autoFocus}
         data-mc-field=""
         disabled={props.disabled}
-        onChange={e => props.onChange(e.target.value)}
+        onChange={e => {
+          fit(e.currentTarget)
+          props.onChange(e.target.value)
+        }}
+        onFocus={e => fit(e.currentTarget)}
         placeholder={props.placeholder}
-        rows={3}
-        style={s.textarea}
+        rows={props.grow === true ? 2 : 3}
+        style={props.grow === true ? ps.field : s.textarea}
         value={props.value}
       />
     </div>
