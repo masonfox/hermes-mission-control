@@ -165,6 +165,19 @@ export function MissionControlPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [showSnoozed, setShowSnoozed] = useState(false)
 
+  // Optimistic removal: items whose resolving write is out are left out of Needs you until a read that started
+  // after the write settled is published (the in-flight entry lives exactly that long), or the write fails.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => mc.inflight.hidden())
+  useEffect(() => {
+    const sync = () =>
+      setHidden(prev => {
+        const next = mc.inflight.hidden()
+        return next.size === prev.size && [...next].every(k => prev.has(k)) ? prev : next
+      })
+    sync()
+    return mc.inflight.subscribe(sync)
+  }, [mc])
+
   const model = useMemo(
     () =>
       buildPage({
@@ -175,9 +188,10 @@ export function MissionControlPage() {
         lastVisitAt: baseline?.at ?? null,
         filter: { bot, query },
         t,
-        narrow
+        narrow,
+        hidden
       }),
-    [now, summaryQ.data, stateQ.data, gatewayQ.data, baseline, bot, query, t, narrow]
+    [now, summaryQ.data, stateQ.data, gatewayQ.data, baseline, bot, query, t, narrow, hidden]
   )
 
   // Each card item's current event from the last successful board read, before search, bot filter and snoozes.
@@ -291,19 +305,28 @@ export function MissionControlPage() {
     () => undefined
   )
   const sendCardWrite = useCallback(
-    (action: CardAction, id: string) => {
+    (action: CardAction, id: string, message: string) => {
       const t = tRef.current
       // In flight until the write settles and a summary read that started after it has been published:
       // controls stay disabled meanwhile, also across an unmount/remount (a remount never shows controls from
       // the cached pre-write summary), and a cancelled or replaced refetch never opens the gate early. A
       // failed re-read settles as a board gap, which shows no controls.
-      mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
+      // A write that resolves the item (all but Send note, which leaves the card blocked on the same event) also
+      // removes it from Needs you at once (optimistic removal); a failure puts it back.
+      const resolves = action.kind !== 'note'
+      mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '', hidden: resolves })
+      // The row that carried the resulting-status message is gone: say it once the write has succeeded.
+      const confirm = (fix: string | null = null) => {
+        if (fix !== null) host.notify({ kind: 'info', message: fix })
+        else if (resolves && message !== '') host.notify({ kind: 'success', message })
+      }
       const settle = () =>
         void mc.reconcileSummary().finally(() => {
           mc.inflight.remove(id)
           setStatusFor(id, null)
         })
       const failed = (e: unknown) => {
+        mc.inflight.reveal(id)
         const step = errorStep(e)
         if (wroteComment(action) && stepAfterComment(step)) {
           // The comment is on the card (a step after it failed, or the pre-unblock re-check said so with
@@ -340,10 +363,16 @@ export function MissionControlPage() {
       }
       switch (action.kind) {
         case 'answer':
-          actions.answerCard(action.cardId, action.body).then(settle, failed)
+          actions.answerCard(action.cardId, action.body).then(() => {
+            confirm()
+            settle()
+          }, failed)
           return
         case 'review':
-          actions.reviewCard(action.cardId, action.body).then(settle, failed)
+          actions.reviewCard(action.cardId, action.body).then(() => {
+            confirm()
+            settle()
+          }, failed)
           return
         case 'note':
           actions.replyCard(action.cardId, action.body).then(settle, failed)
@@ -351,8 +380,7 @@ export function MissionControlPage() {
         case 'resume':
           setFailure(id, null)
           actions.resumeCard(action.cardId, action.body).then(r => {
-            const fix = resumeCorrectionText(action.openParents, r?.card?.status, action.bot, t)
-            if (fix !== null) host.notify({ kind: 'info', message: fix })
+            confirm(resumeCorrectionText(action.openParents, r?.card?.status, action.bot, t))
             settle()
           }, failed)
           return
@@ -505,7 +533,7 @@ export function MissionControlPage() {
       if (mc.inflight.has(itemKey, action.body.event_id)) return
       labels.current.set(itemKey, label)
       setStatusFor(itemKey, message ?? '')
-      sendCardWrite(action, itemKey)
+      sendCardWrite(action, itemKey, message ?? '')
       // From a Needs-you sheet, an action moves the sheet on: the next item still waiting, or closed when none is left.
       const at = sheetRef.current
       if (at !== null && at.kind === 'needs-you' && at.key === itemKey) {

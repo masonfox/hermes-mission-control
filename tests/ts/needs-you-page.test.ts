@@ -60,9 +60,9 @@ test('the collapsed decision row offers the recommended option, sent at once, wi
   const rec = rowButtons.find(n => p.text(n) === 'Keep both, link as related')
   assert.ok(rec !== undefined, 'no main action on the collapsed row')
   click(rec)
-  assert.equal(expanded(p, 't_3b3fb006'), false)
-  assert.ok(p.nodes().some(n => p.text(n) === 'Keep both, link as related · librarian will resume'))
+  assert.equal(p.row('t_3b3fb006'), undefined, 'the answered card left Needs you at once')
   await p.run.flush()
+  assert.ok(p.run.toasts.includes('Keep both, link as related · librarian will resume'), p.run.toasts.join(' | '))
   assert.deepEqual(
     p.cardWrites().map(c => c.name),
     ['POST /cards/t_3b3fb006/answer']
@@ -292,8 +292,9 @@ test('the a shortcut on the live lettered card sends the same body as the option
   p.expand('t_4853ea09')
   const main = p.nodes().find(n => n.type === 'main') as HostNode
   main.dom.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' }))
-  assert.ok(p.nodes().some(n => p.text(n) === 'Upload the EPUB as a new Dock file,… · librarian will resume'))
+  assert.equal(p.row('t_4853ea09'), undefined, 'the answered card left Needs you at once')
   await p.run.flush()
+  assert.ok(p.run.toasts.includes('Upload the EPUB as a new Dock file,… · librarian will resume'), p.run.toasts.join(' | '))
   const w = p.cardWrites()
   assert.equal(w.length, 1)
   assert.equal(w[0]?.name, 'POST /cards/t_4853ea09/answer')

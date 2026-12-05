@@ -146,7 +146,7 @@ test('phone: Esc and the close button close the sheet', async () => {
 
 test('phone: an action sent from the sheet is written once, then the sheet advances to the next item', async () => {
   const p = await tapped('t_3b3fb006')
-  const before = position(p)?.[0]
+  const before = position(p)
   const titleBefore = sheetText(p)
   // An option button of the open item sends through the shared panel logic (the one the desktop panel uses).
   const send = p.within(p.sheet()).find(n => n.type === 'Button' && p.text(n) === 'Merge editions')
@@ -155,7 +155,8 @@ test('phone: an action sent from the sheet is written once, then the sheet advan
   assert.equal(p.cardWrites().length, 1, 'one write')
   assert.ok(p.sheet(), 'the sheet stays open on the next item')
   assert.notEqual(sheetText(p), titleBefore, 'advanced')
-  assert.notEqual(position(p)?.[0], before)
+  // The acted-on item left the list at once (optimistic removal): one fewer, and its neighbour took its place.
+  assert.deepEqual(position(p), [before?.[0], (before?.[1] ?? 0) - 1])
   await p.run.flush()
 })
 

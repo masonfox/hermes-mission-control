@@ -123,7 +123,9 @@ function setup(ctx: PluginContext): void {
         gateway: queryClient.getQueryData<typeof gateway>(KEYS.gateway) ?? gateway,
         lastVisitAt: null,
         filter: { bot: null, query: '' },
-        t: ctx.i18n.t
+        t: ctx.i18n.t,
+        // An item whose resolving write is still out is not counted (optimistic removal, as on the page).
+        hidden: mc.inflight.hidden()
       })
       // A visit during this batch left a badge from newer data; the next closed-page refresh recomputes it.
       if (!pageOpen && visits === visit) setBadge(m.badgeCount)
