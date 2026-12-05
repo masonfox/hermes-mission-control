@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger
 } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
 import type { ApprovalItem, ClarifyItem, DecisionItem, FailedItem, ReviewItem } from '../core/classify.ts'
 import type { ItemVM, SnoozedVM } from '../core/page-model.ts'
 import type { ButtonTone, DecisionButton, ResumeKind } from '../core/view-model.ts'
@@ -249,7 +248,6 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   const { vm } = props
   const item = vm.item
   const held = isSending(ctl, vm.key)
-  const [busy, setBusy] = useState(false)
   const main = rowMainAction(item, ctl.t)
   const menu = item.kind === 'decision' && isBlockedCard(item) ? <MoreMenu item={item} vm={vm} /> : null
   // Expanded, the panel holds the main action; the row keeps only ⋯.
@@ -281,17 +279,14 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
       </Button>
     )
   } else if (main.kind === 'approval' && item.kind === 'approval') {
-    const respond = async (choice: 'once' | 'deny') => {
-      setBusy(true)
-      await ctl.respondApproval(vm.key, item, choice)
-      setBusy(false)
-    }
+    // Disabled while the answer is in flight, and after a failure until the gateway re-read lands.
+    const respond = (choice: 'once' | 'deny') => void ctl.respondApproval(item, choice)
     control = (
       <>
-        <Button disabled={busy} onClick={() => void respond('once')} size="sm" variant="outline">
+        <Button disabled={held} onClick={() => respond('once')} size="sm" variant="outline">
           {main.allow}
         </Button>
-        <Button disabled={busy} onClick={() => void respond('deny')} size="sm" variant="outline">
+        <Button disabled={held} onClick={() => respond('deny')} size="sm" variant="outline">
           {main.deny}
         </Button>
       </>
@@ -989,12 +984,9 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM; part: Part }) {
 function ApprovalPanel(props: { item: ApprovalItem; vm: ItemVM; part: Part }) {
   const ctl = usePage()
   const { item } = props
-  const [busy, setBusy] = useState(false)
-  const respond = async (choice: 'once' | 'deny') => {
-    setBusy(true)
-    await ctl.respondApproval(props.vm.key, item, choice)
-    setBusy(false)
-  }
+  // Disabled while the answer is in flight, and after a failure until the gateway re-read lands.
+  const busy = isSending(ctl, props.vm.key)
+  const respond = (choice: 'once' | 'deny') => void ctl.respondApproval(item, choice)
   if (props.part === 'body') {
     return (
       <div style={ps.text}>

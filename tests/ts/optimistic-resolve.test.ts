@@ -260,8 +260,10 @@ async function pageWithApproval(respond: () => Promise<unknown>, opts: ApprovalO
   const root = run.mountPage()
   await run.flush()
   const nodes = () => run.R.allNodes(root.tree())
-  const allow = () => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Allow')
-  return { run, allow }
+  const button = (label: string) => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === label)
+  const allow = () => button('Allow')
+  const deny = () => button('Deny')
+  return { run, nodes, allow, deny }
 }
 
 test('page: Allow removes the approval at the click and keeps it out until a post-answer gateway read', async () => {
@@ -327,4 +329,31 @@ test('page: a failed Allow puts the approval back and says so', async () => {
   reread.resolve()
   await p.run.flush()
   assert.ok(p.allow(), 'the re-read lost the approval')
+})
+
+test('page: after a failed Allow the restored buttons stay disabled until the gateway re-read lands', async () => {
+  const reread = deferred<void>()
+  let hold = false
+  const p = await pageWithApproval(
+    async () => {
+      throw new Error('boom')
+    },
+    { gate: () => (hold ? reread.promise : undefined) }
+  )
+  const deny = p.deny
+  assert.equal(p.allow()?.props.disabled, false)
+  hold = true
+  click(p.allow())
+  await p.run.flush()
+  assert.ok(p.allow(), 'the approval did not come back')
+  assert.equal(p.allow()?.props.disabled, true, 'Allow is enabled while its retry would be ignored')
+  assert.equal(deny()?.props.disabled, true, 'Deny is enabled while its retry would be ignored')
+  assert.ok(
+    p.nodes().some(n => p.run.R.textOf(n) === 'Allow · sending…'),
+    'the pending indicator does not name the action'
+  )
+  reread.resolve()
+  await p.run.flush()
+  assert.equal(p.allow()?.props.disabled, false, 'Allow stayed disabled after the re-read')
+  assert.equal(deny()?.props.disabled, false, 'Deny stayed disabled after the re-read')
 })

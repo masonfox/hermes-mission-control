@@ -548,10 +548,12 @@ export function MissionControlPage() {
   )
 
   const respondApproval = useCallback(
-    async (itemKey: string, item: ApprovalItem, choice: 'once' | 'deny') => {
+    async (item: ApprovalItem, choice: 'once' | 'deny') => {
+      const itemKey = item.key
       if (mc.inflight.has(itemKey)) return
       // Optimistic removal, as for card writes: hidden from the click until a post-answer gateway read is published.
-      mc.inflight.add(itemKey, { eventId: null, label: '', hidden: true })
+      const label = tRef.current(choice === 'once' ? 'actions.allow' : 'actions.deny')
+      mc.inflight.add(itemKey, { eventId: null, label, hidden: true })
       try {
         await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
       } catch {

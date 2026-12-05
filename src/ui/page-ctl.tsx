@@ -71,8 +71,9 @@ export interface PageCtl {
    * resulting-status text shown with it. */
   send: (itemKey: string, action: CardAction, label: string, message?: string) => void
   /** Allow ('once') or Deny an approval. The item leaves Needs you at once and stays out until a gateway read that
-   * started after the answer is published; a failure puts it back and is toasted. Resolves when the answer settled. */
-  respondApproval: (itemKey: string, item: ApprovalItem, choice: 'once' | 'deny') => Promise<void>
+   * started after the answer is published; a failure puts it back and is toasted. Resolves when the answer settled.
+   * In flight under `item.key` (labelled Allow or Deny) until that read lands: its controls stay disabled. */
+  respondApproval: (item: ApprovalItem, choice: 'once' | 'deny') => Promise<void>
   snooze: (itemKey: string, choice: SnoozeChoice) => void
   stateOp: (op: StateOp) => Promise<boolean>
   /** Marks the report read in the native Inbox, then archives it; either failure is toasted. */
