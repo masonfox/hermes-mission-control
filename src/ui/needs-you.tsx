@@ -35,6 +35,7 @@ import {
 import { useMC } from './context.tsx'
 import type { PageCtl } from './page-ctl.tsx'
 import { usePage } from './page-ctl.tsx'
+import { XPANEL_ATTR } from './page-style.tsx'
 import { CardTitle, ChipText, Clamp, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
 import { color, s } from './styles.ts'
 
@@ -439,7 +440,7 @@ function ItemRow(props: { vm: ItemVM; failedSession: string | null }) {
 function TwoColumn(props: { left: ReactNode; right: ReactNode | null }) {
   const ctl = usePage()
   return (
-    <div style={s.expanded(ctl.narrow)}>
+    <div {...(ctl.narrow ? { [XPANEL_ATTR]: '' } : {})} style={s.expanded(ctl.narrow)}>
       {ctl.narrow && props.right !== null ? (
         <div data-mc-rec="" style={s.recPanel(true)}>
           {props.right}

@@ -46,7 +46,7 @@ import { InFlightSection } from './in-flight.tsx'
 import { holdDecision, holdReview, NeedsYouSection } from './needs-you.tsx'
 import type { HeldAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
 import { PageCtx } from './page-ctl.tsx'
-import { PageStyle } from './page-style.tsx'
+import { EYEBROW_ATTR, NARROW_ATTR, PageStyle, TOOLBAR_ATTR } from './page-style.tsx'
 import { currentHash, historyBack, listenUrl, pushViewerUrl, replaceViewerUrl } from './report-nav.ts'
 import { ReportViewer } from './report-viewer.tsx'
 import { ReportsSection } from './reports.tsx'
@@ -770,9 +770,10 @@ export function MissionControlPage() {
           ref={rootRef}
           style={s.page(narrow)}
           tabIndex={-1}
+          {...(narrow ? { [NARROW_ATTR]: '' } : {})}
         >
           <PageStyle />
-          <div style={s.eyebrowRow}>
+          <div {...{ [EYEBROW_ATTR]: '' }} style={s.eyebrowRow}>
             <span style={s.eyebrow}>{t('page.eyebrow')}</span>
             <span style={{ display: 'flex', gap: 14 }}>
               <button onClick={() => host.navigate('/kanban')} style={s.link} type="button">
@@ -784,7 +785,7 @@ export function MissionControlPage() {
             </span>
           </div>
           <h1 style={s.headline(narrow)}>{model.loading ? t('page.loading') : model.headline}</h1>
-          <div style={s.toolbar(narrow)}>
+          <div {...{ [TOOLBAR_ATTR]: '' }} style={s.toolbar(narrow)}>
             <div style={s.sinceLine}>
               {model.since}
               {model.savedStateLabel === null ? null : (

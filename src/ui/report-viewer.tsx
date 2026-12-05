@@ -555,7 +555,7 @@ function ViewerFooter(props: {
   const link: CSSProperties | undefined = narrow ? { fontSize: 14, fontWeight: 500 } : undefined
   const quiet: CSSProperties | undefined = narrow ? { ...link, color: color.secondary } : undefined
   return (
-    <footer style={v.foot(narrow)}>
+    <footer {...phone} style={v.foot(narrow)}>
       {replyOpen && canReply ? (
         <ReplyBox
           ariaLabel={ctl.t('reports.continueWith', run.bot)}

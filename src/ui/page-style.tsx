@@ -18,6 +18,12 @@ export const MD_ATTR = 'data-mc-md'
 export const POPUP_ATTR = 'data-mc-popup'
 export const RAIL_ATTR = 'data-mc-rail'
 export const VPHONE_ATTR = 'data-mc-vphone'
+/** Marks <main> on a phone: the rules below that start with it apply only there (the desktop layout is untouched). */
+export const NARROW_ATTR = 'data-mc-narrow'
+/** The expanded card panel (question, actions, reply); the header's link row, toolbar and search field. */
+export const XPANEL_ATTR = 'data-mc-xpanel'
+export const EYEBROW_ATTR = 'data-mc-eyebrow'
+export const TOOLBAR_ATTR = 'data-mc-toolbar'
 
 import { ICON_ATTR, RUN_ATTR, VBODY_ATTR, VIEWER_ATTR } from './viewer-style.ts'
 
@@ -70,7 +76,15 @@ export const PAGE_CSS = [
   `[${VBODY_ATTR}] ${M} th:first-child,[${VBODY_ATTR}] ${M} td:first-child{border-left:0}`,
   `[${VBODY_ATTR}] ${M} th:last-child,[${VBODY_ATTR}] ${M} td:last-child{border-right:0}`,
   `[${VBODY_ATTR}] ${M} tr:first-child th{border-top:0}[${VBODY_ATTR}] ${M} tr:last-child td{border-bottom:0}`,
-  `[${VPHONE_ATTR}][${VPHONE_ATTR}] button{min-height:44px;min-width:44px;justify-content:center;white-space:nowrap}`
+  `[${VPHONE_ATTR}][${VPHONE_ATTR}] button{min-height:44px;min-width:44px;justify-content:center;white-space:nowrap}`,
+  // Phone only. 44 px tap targets for the expanded card's actions, the header links and the toolbar; 16 px text in every
+  // field, because iOS Safari zooms the page when it focuses a field under 16 px.
+  `[${NARROW_ATTR}] [${XPANEL_ATTR}] button{min-height:44px;min-width:44px;justify-content:center}`,
+  `[${NARROW_ATTR}] [${EYEBROW_ATTR}]{align-items:center}`,
+  `[${NARROW_ATTR}] [${EYEBROW_ATTR}] button{min-height:44px;display:inline-flex;align-items:center;padding:0 2px}`,
+  `[${NARROW_ATTR}] [${TOOLBAR_ATTR}] button{min-height:44px;min-width:44px;justify-content:center}`,
+  `[${NARROW_ATTR}] [${TOOLBAR_ATTR}] input{min-height:44px;box-sizing:border-box}`,
+  `[${NARROW_ATTR}] input,[${NARROW_ATTR}] textarea,[${VPHONE_ATTR}] textarea{font-size:16px}`
 ].join('\n')
 
 /** Rendered once by the page. */
