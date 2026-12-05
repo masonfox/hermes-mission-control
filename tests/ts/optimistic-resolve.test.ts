@@ -7,7 +7,10 @@ import { guardStateResponse, guardSummary } from '../../src/core/guards.ts'
 import { createInflight } from '../../src/core/inflight.ts'
 import { buildPage } from '../../src/core/page-model.ts'
 import type { Summary } from '../../src/core/types.ts'
+import { KEYS } from '../../src/data/keys.ts'
 import { readJson } from './helpers.ts'
+import { click, mountPage } from './page-harness.ts'
+import { deferred, runPlugin } from './plugin-run.ts'
 
 // ── Registry and model (pure) ──
 
@@ -65,4 +68,193 @@ test('page model: hiding the only item gives the empty state', () => {
   assert.equal(m.needsYouEmpty, true)
   assert.equal(m.badgeCount, 0)
   assert.equal(m.oldestWait, null)
+})
+
+// ── The real page ──
+
+const FALLBACK = 't_7a9e0b11' // a blocked librarian card with a prose reason (Send & resume, Send note), event 20
+
+/** The sample board with the fallback card dropped once `gone()` says the backend has resolved it. */
+const board =
+  (gone: () => boolean) =>
+  (s: { kanban: { cards: Record<string, unknown>[] } }): void => {
+    if (gone()) s.kanban.cards = s.kanban.cards.filter(c => c.id !== FALLBACK)
+  }
+
+test('page: a resolving action removes the item at the click, before the write settles', async () => {
+  const write = deferred<unknown>()
+  let resolved = false
+  const p = await mountPage({ summary: board(() => resolved), write: () => write.promise })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  click(p.button('Send & resume'))
+  assert.equal(p.row(FALLBACK), undefined, 'still listed after the click')
+  assert.equal(p.cardWrites().length, 1)
+  await p.run.flush()
+  assert.equal(p.row(FALLBACK), undefined, 'listed again while the write is out')
+  resolved = true
+  write.resolve({ ok: true, card: { id: FALLBACK, status: 'ready' } })
+  await p.run.flush()
+  assert.equal(p.row(FALLBACK), undefined)
+  assert.ok(p.run.toasts.includes('Sent · librarian will resume'), p.run.toasts.join(' | '))
+})
+
+test('page: a failed write puts the item back with the failure toast and the typed text', async () => {
+  const p = await mountPage({
+    write: async () => {
+      throw new Error('502: {"error":"cli_failed","step":"comment","detail":"boom"}')
+    }
+  })
+  p.expand(FALLBACK)
+  p.type('go with A')
+  click(p.button('Send & resume'))
+  assert.equal(p.row(FALLBACK), undefined)
+  await p.run.flush()
+  assert.ok(p.row(FALLBACK), 'the item did not come back after the failure')
+  assert.ok(
+    p.run.toasts.some(t => t.startsWith('Could not send')),
+    p.run.toasts.join(' | ')
+  )
+  assert.ok(!p.run.toasts.includes('Sent · librarian will resume'), 'a failed write was confirmed')
+  // Back as it was: still expanded, the text in its box.
+  assert.equal(p.head(FALLBACK)?.props['aria-expanded'], true)
+  assert.equal(p.box()?.props.value, 'go with A')
+})
+
+test('page: a summary poll that started before the write settled never brings the item back', async () => {
+  const write = deferred<unknown>()
+  const held: ReturnType<typeof deferred<void>>[] = []
+  let hold = false
+  let resolved = false
+  const p = await mountPage({
+    summary: board(() => resolved),
+    write: () => write.promise,
+    summaryGate: () => {
+      if (!hold) return undefined
+      const d = deferred<void>()
+      held.push(d)
+      return d.promise
+    }
+  })
+  const badge = p.run.navLabel()
+  const menu = p
+    .within(p.row(FALLBACK))
+    .find(n => n.type === 'DropdownMenuItem' && p.text(n) === 'Resume without reply')
+  assert.ok(menu !== undefined)
+  ;(menu.props.onSelect as () => void)()
+  assert.equal(p.row(FALLBACK), undefined)
+  // A poll starts and lands while the write is out, with the pre-write board (the card still blocked).
+  void p.run.queryClient.invalidateQueries({ queryKey: KEYS.summary })
+  await p.run.flush()
+  assert.equal(p.row(FALLBACK), undefined, 'a pre-write poll resurrected the item')
+  // Another poll starts before the write settles and is still out when it does.
+  hold = true
+  void p.run.queryClient.invalidateQueries({ queryKey: KEYS.summary })
+  await p.run.flush()
+  assert.equal(held.length, 1)
+  resolved = true
+  write.resolve({ ok: true, card: { id: FALLBACK, status: 'ready' } })
+  await p.run.flush()
+  assert.equal(held.length, 2, 'no post-write summary read')
+  // The stale poll lands first (it must be dropped), then the post-write read.
+  held[0]?.resolve()
+  await p.run.flush()
+  assert.equal(p.row(FALLBACK), undefined, 'the stale poll resurrected the item')
+  held[1]?.resolve()
+  await p.run.flush()
+  assert.equal(p.row(FALLBACK), undefined, 'the post-write board still lists the item')
+  const count = (label: unknown) => Number(/:(d+)$/.exec(String(label))?.[1])
+  assert.equal(count(p.run.navLabel()), count(badge) - 1, 'the badge still counts the resolved item')
+})
+
+test('page: Send note leaves the item listed with its sending state', async () => {
+  const write = deferred<unknown>()
+  const p = await mountPage({ write: () => write.promise })
+  p.expand(FALLBACK)
+  p.type('just a note')
+  click(p.button('Send note'))
+  assert.ok(p.row(FALLBACK), 'a note-only write removed the item')
+  assert.ok(p.nodes().some(n => p.text(n) === 'Sent · stays blocked'))
+  write.resolve({ ok: true })
+  await p.run.flush()
+  assert.ok(!p.run.toasts.includes('Sent · stays blocked'), 'the row still carries the status: no toast')
+})
+
+test('phone: acting on the only item closes the sheet and shows the empty state at once', async () => {
+  const write = deferred<unknown>()
+  const p = await mountPage({
+    narrow: true,
+    write: () => write.promise,
+    summary: s => {
+      s.kanban.cards = s.kanban.cards.filter(c => c.id === 't_3b3fb006')
+      ;(s as unknown as { cron: unknown[] }).cron = []
+    }
+  })
+  p.expand('t_3b3fb006')
+  assert.ok(p.sheet())
+  click(p.within(p.sheet()).find(n => n.type === 'Button' && p.text(n) === 'Merge editions'))
+  assert.equal(p.sheet(), undefined, 'the sheet stayed open')
+  assert.equal(p.row('t_3b3fb006'), undefined)
+  assert.ok(
+    p.nodes().some(n => p.text(n) === 'Nothing needs you'),
+    'no empty state while the write is out'
+  )
+  assert.equal(p.run.navLabel(), 'nav.label', 'the badge still counts the item')
+  write.resolve({ ok: true })
+  await p.run.flush()
+})
+
+// ── Approvals ──
+
+async function pageWithApproval(respond: () => Promise<unknown>) {
+  const run = await runPlugin({
+    requestProfile: async (r, method) => {
+      const profile = typeof r === 'string' ? r : (r as { profile: string }).profile
+      if (method === 'approval.respond') return respond()
+      if (method === 'inbox.list') return { items: [] }
+      if (method === 'session.active_list')
+        return {
+          sessions:
+            profile === 'ops'
+              ? [{ id: 'ops_w1', title: 'Deploy', source: 'desktop', status: 'waiting', last_active: 1 }]
+              : []
+        }
+      if (method === 'approval.pending')
+        return { approvals: [{ request_id: 'req', command: 'rm -rf build', description: 'clean', choices: ['once'] }] }
+      return {}
+    },
+    rest: async path =>
+      readJson(path === '/summary' ? 'tests/fixtures/summary.sample.json' : 'tests/fixtures/state.sample.json')
+  })
+  const root = run.mountPage()
+  await run.flush()
+  const nodes = () => run.R.allNodes(root.tree())
+  const allow = () => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Allow')
+  return { run, allow }
+}
+
+test('page: Allow removes the approval at the click and keeps it out until a post-answer gateway read', async () => {
+  const answer = deferred<unknown>()
+  const p = await pageWithApproval(() => answer.promise)
+  assert.ok(p.allow(), 'no approval row')
+  click(p.allow())
+  assert.equal(p.allow(), undefined, 'still listed after the click')
+  // A gateway poll that still sees the pending approval lands while the answer is out.
+  void p.run.queryClient.invalidateQueries({ queryKey: KEYS.gateway })
+  await p.run.flush()
+  assert.equal(p.allow(), undefined, 'a pre-answer poll resurrected the approval')
+  answer.resolve({ ok: true })
+  await p.run.flush()
+  assert.ok(p.run.calls.some(c => c.name === 'approval.respond'))
+})
+
+test('page: a failed Allow puts the approval back and says so', async () => {
+  const p = await pageWithApproval(async () => {
+    throw new Error('boom')
+  })
+  click(p.allow())
+  assert.equal(p.allow(), undefined)
+  await p.run.flush()
+  assert.ok(p.allow(), 'the approval did not come back')
+  assert.ok(p.run.toasts.includes('Could not answer here. Open the thread to answer it there.'))
 })

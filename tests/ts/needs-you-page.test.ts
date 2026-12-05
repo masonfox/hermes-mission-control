@@ -294,7 +294,10 @@ test('the a shortcut on the live lettered card sends the same body as the option
   main.dom.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key: 'a' }))
   assert.equal(p.row('t_4853ea09'), undefined, 'the answered card left Needs you at once')
   await p.run.flush()
-  assert.ok(p.run.toasts.includes('Upload the EPUB as a new Dock file,… · librarian will resume'), p.run.toasts.join(' | '))
+  assert.ok(
+    p.run.toasts.includes('Upload the EPUB as a new Dock file,… · librarian will resume'),
+    p.run.toasts.join(' | ')
+  )
   const w = p.cardWrites()
   assert.equal(w.length, 1)
   assert.equal(w[0]?.name, 'POST /cards/t_4853ea09/answer')
