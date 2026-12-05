@@ -32,6 +32,7 @@ export const KBDHINT_ATTR = 'data-mc-kbdhint'
 
 import {
   ICON_ATTR,
+  MARKALL_ATTR,
   RUN_ATTR,
   SHEET_ACTIONS_ATTR,
   VACTIONS_ATTR,
@@ -128,6 +129,7 @@ export const PAGE_CSS = [
   `[${VNARROW_ATTR}] footer textarea[${FIELD_ATTR}][${FIELD_ATTR}]{height:52px;min-height:0;resize:none}`,
   `[${VNARROW_ATTR}] [${VACTIONS_ATTR}]{display:grid !important;grid-template-columns:none !important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}`,
   `[${VNARROW_ATTR}] [${VACTIONS_ATTR}]>button:first-child{grid-column:auto !important}`,
+  `[${VNARROW_ATTR}] [${VACTIONS_ATTR}]>button[${MARKALL_ATTR}]{grid-column:auto !important}`,
   `[${VNARROW_ATTR}] [${VHINT_ATTR}]{display:none}`,
   // The Needs-you sheet in landscape: one scrolling column (the header stays on top); the pinned actions and the
   // footer flow after the body instead of taking half of a ~390 px screen.
