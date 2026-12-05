@@ -239,6 +239,34 @@ test('AC25: Mark unread marks the viewed run unread (and only it)', async () => 
   assert.equal(t.items.find(i => i.session_id === 'a1')?.unread, true)
 })
 
+test('Mark all read marks every unread run of the viewed type read (per-run read state), then disables', async () => {
+  const t = await mountReports({
+    items: [
+      item('a1', 'jobA', 'Briefing', 2, { unread: true }),
+      item('a2', 'jobA', 'Briefing', 26, { unread: true }),
+      item('a3', 'jobA', 'Briefing', 50, { unread: true }),
+      item('b1', 'jobB', 'Weekly review', 5, { unread: true })
+    ]
+  })
+  t.click(t.groupRows()[0])
+  await t.run.flush()
+  // Opening a run marks that run read; two older runs of the type remain unread.
+  const btn = () => t.within(t.dialog()).find(n => t.text(n).startsWith('Mark all read'))
+  assert.equal(t.text(btn() as HostNode), 'Mark all read (2)')
+  assert.notEqual(btn()?.props.disabled, true)
+  t.click(btn())
+  await t.run.flush()
+  const sessions = t
+    .reads()
+    .filter(r => r.read)
+    .map(r => r.session_id)
+    .sort()
+  assert.deepEqual(sessions, ['a1', 'a2', 'a3'], 'every run of the type, nothing of another type')
+  assert.equal(t.items.find(i => i.session_id === 'b1')?.unread, true)
+  assert.equal(t.text(btn() as HostNode), 'Mark all read')
+  assert.equal(btn()?.props.disabled, true)
+})
+
 test('AC24: Continue with <bot> reveals the reply box empty; typing [ ] j k only types', async () => {
   const t = await mountReports()
   t.click(t.groupRows()[0])

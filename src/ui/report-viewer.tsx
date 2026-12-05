@@ -24,6 +24,7 @@ import { PhoneIcon, trapTab, within } from './sheet.tsx'
 import { color, s } from './styles.ts'
 import {
   ICON_ATTR,
+  MARKALL_ATTR,
   RUN_ATTR,
   VACTIONS_ATTR,
   VBODY_ATTR,
@@ -501,6 +502,20 @@ function ViewerFooter(props: {
     }
   }
 
+  // Mark all read acts on this report type's runs as the viewer shows them (the page's search/bot filter already
+  // decided which types are listed). Optimistic per run, through the same per-run read state; failures revert.
+  const unreadRuns = group.runs.filter(r => r.unread)
+  const markAllRead = async () => {
+    const targets = unreadRuns
+    for (const r of targets) setUnreadLocally(r.item.profile, r.item.session_id, false)
+    const results = await Promise.allSettled(
+      targets.map(r => actions.setRead(r.item.route ?? r.item.profile, r.item.session_id, true))
+    )
+    const failed = targets.filter((_, i) => results[i]?.status === 'rejected')
+    for (const r of failed) setUnreadLocally(r.item.profile, r.item.session_id, true)
+    if (failed.length > 0) ctl.toast('error', ctl.t('reports.markAllReadFailed', failed.length))
+  }
+
   // Archive acts on the viewed run: the viewer moves to the next older run (else the next newer), or closes when it
   // was the only one. The move is optimistic; a failed archive puts the viewer back on this run.
   const archive = async () => {
@@ -559,6 +574,19 @@ function ViewerFooter(props: {
           </Button>
         ) : (
           <>
+            <Button
+              disabled={unreadRuns.length === 0}
+              onClick={() => void markAllRead()}
+              size="sm"
+              style={narrow ? { ...quiet, gridColumn: '1 / -1', order: 1 } : undefined}
+              title={ctl.t('reports.markAllReadTip')}
+              {...{ [MARKALL_ATTR]: '' }}
+              variant="ghost"
+            >
+              {unreadRuns.length === 0
+                ? ctl.t('actions.markAllReadAll')
+                : ctl.t('actions.markAllRead', unreadRuns.length)}
+            </Button>
             <Button onClick={() => void markUnread()} size="sm" style={quiet} variant="ghost">
               {ctl.t('actions.markUnread')}
             </Button>

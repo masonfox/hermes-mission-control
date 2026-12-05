@@ -951,7 +951,8 @@ export function scenario(name, now, extras = {}) {
     return withReportGroups(frameScenario('frame3', now), now, {
       many: name === 'reports-many',
       running: name === 'reports-running',
-      empty: name === 'reports-empty'
+      empty: name === 'reports-empty',
+      allUnread: name === 'reports-unread'
     })
   }
   if (name === 'frame1' || name === 'frame3') return frameScenario(name, now)

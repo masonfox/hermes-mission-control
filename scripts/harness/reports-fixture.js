@@ -221,7 +221,7 @@ export function withReportGroups(base, now, opts = {}) {
         job_id: t.job_id,
         job_name: t.job_name,
         delivered_at: now - r.ago,
-        unread: r.unread,
+        unread: opts.allUnread === true ? true : r.unread,
         running,
         preview: r.text.slice(0, 280)
       })

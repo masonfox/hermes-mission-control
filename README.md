@@ -180,6 +180,10 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
+### 0.4.1
+
+- **Mark all read in the Reports viewer.** The viewer footer has a "Mark all read (N)" button that marks every unread run of the open report type read in one click, through the same per-run read state (no new storage). It is disabled and reads "Mark all read" when nothing is unread. It acts on the type the viewer is showing (the types listed after the page search and bot filter). Phone: its own 44 px row. Needs-you and In flight are unchanged.
+
 ### 0.4.0
 
 - **Phone sheets.** On a phone, tapping a Needs-you row or a bot row opens a full-height sheet (the Reports viewer's pattern) instead of expanding in place. Needs-you sheets reuse the existing panels and step with Previous / Next; an action advances to the next item. Desktop is unchanged.

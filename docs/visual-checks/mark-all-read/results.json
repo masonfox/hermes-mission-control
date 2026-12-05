@@ -1,0 +1,39 @@
+{
+  "report": [
+    {
+      "name": "phone-390",
+      "w": "mobile",
+      "unread": {
+        "text": "Mark all read (12)",
+        "disabled": false,
+        "w": 361,
+        "h": 44
+      },
+      "focused": "Mark all read (12)",
+      "after": {
+        "text": "Mark all read",
+        "disabled": true,
+        "w": 361,
+        "h": 44
+      }
+    },
+    {
+      "name": "desktop",
+      "w": "desktop",
+      "unread": {
+        "text": "Mark all read (12)",
+        "disabled": false,
+        "w": 121,
+        "h": 25
+      },
+      "focused": "Mark all read (12)",
+      "after": {
+        "text": "Mark all read",
+        "disabled": true,
+        "w": 95,
+        "h": 25
+      }
+    }
+  ],
+  "problems": []
+}
