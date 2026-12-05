@@ -223,30 +223,30 @@ export function predictedStatus(openParents: number): 'ready' | 'todo' {
 }
 
 /**
- * The held message, naming the resulting status: "Sent · librarian will resume", "Sent · back to todo, waits on
+ * The status message, naming the resulting status: "Sent · librarian will resume", "Sent · back to todo, waits on
  * 1 card", "Sent · stays blocked", "Resumed · librarian will pick it up". `bot` is the raw profile name.
  */
 export function resumeStatusText(kind: ResumeKind, bot: string, openParents: number, t: Translate = enT): string {
-  if (kind === 'note') return t('needsYou.heldNote')
+  if (kind === 'note') return t('needsYou.statusNote')
   if (kind === 'resume-only') {
-    return openParents > 0 ? t('needsYou.heldResumedTodo', openParents) : t('needsYou.heldResumedReady', bot)
+    return openParents > 0 ? t('needsYou.statusResumedTodo', openParents) : t('needsYou.statusResumedReady', bot)
   }
-  return openParents > 0 ? t('needsYou.heldSentTodo', openParents) : t('needsYou.heldSentReady', bot)
+  return openParents > 0 ? t('needsYou.statusSentTodo', openParents) : t('needsYou.statusSentReady', bot)
 }
 
 /**
- * The held message of a decision, naming the resulting status: "<label> · librarian will resume", or "<label> · back
+ * The status message of a decision, naming the resulting status: "<label> · librarian will resume", or "<label> · back
  * to todo, waits on 1 card" while a parent is still open. `bot` is the raw profile name.
  */
-export function decisionHeldText(label: string, bot: string, openParents: number, t: Translate = enT): string {
+export function decisionStatusText(label: string, bot: string, openParents: number, t: Translate = enT): string {
   return openParents > 0
-    ? t('needsYou.heldDecisionTodo', label, openParents)
-    : t('needsYou.heldDecisionReady', label, bot)
+    ? t('needsYou.statusDecisionTodo', label, openParents)
+    : t('needsYou.statusDecisionReady', label, bot)
 }
 
-/** The held message of a review action: "<label> · card will be marked done" or "<label> · back to <bot>". */
-export function reviewHeldText(label: string, action: 'accept' | 'changes', bot: string, t: Translate = enT): string {
-  return action === 'accept' ? t('needsYou.heldReviewAccept', label) : t('needsYou.heldReviewChanges', label, bot)
+/** The status message of a review action: "<label> · card will be marked done" or "<label> · back to <bot>". */
+export function reviewStatusText(label: string, action: 'accept' | 'changes', bot: string, t: Translate = enT): string {
+  return action === 'accept' ? t('needsYou.statusReviewAccept', label) : t('needsYou.statusReviewChanges', label, bot)
 }
 
 /**
@@ -276,7 +276,7 @@ export type RowItem =
 
 /**
  * The main action a collapsed row offers, right-aligned, behaving exactly like the same control in the expanded
- * item: the recommended decision or review button (held 10 s), "Reply" (expands and focuses the reply box) when a
+ * item: the recommended decision or review button (sent at once), "Reply" (expands and focuses the reply box) when a
  * decision has no recommended button, Allow and Deny for an approval, and Open thread otherwise.
  */
 export type RowMainAction =

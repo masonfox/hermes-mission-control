@@ -171,34 +171,17 @@ export function SnoozeMenu(props: { itemKey: string }) {
   )
 }
 
-/** The held message with Undo: "Keep both · sending in 10 seconds", "Sent · librarian will resume". */
+/** The in-progress bar of a write that is out: "Keep both · sending…" and the resulting status, no Undo. */
 export function PendingBar(props: { itemKey: string }) {
   const ctl = usePage()
-  const label = ctl.pending.get(props.itemKey)
   const sending = ctl.sending.get(props.itemKey)
-  if (label === undefined && sending !== undefined) {
-    return (
-      <div style={s.pending}>
-        <Codicon name="clock" size={12} />
-        <span>{ctl.t('needsYou.sendingDecision', sending)}</span>
-      </div>
-    )
-  }
-  if (label === undefined) return null
+  if (sending === undefined) return null
+  const status = ctl.status.get(props.itemKey)
   return (
     <div style={s.pending}>
       <Codicon name="clock" size={12} />
-      <span>{label}</span>
-      <Button
-        onClick={e => {
-          e.stopPropagation()
-          ctl.undo(props.itemKey)
-        }}
-        size="sm"
-        variant="outline"
-      >
-        {ctl.t('actions.undo')}
-      </Button>
+      <span>{ctl.t('needsYou.sendingDecision', sending)}</span>
+      {status === undefined || status === '' ? null : <span style={{ color: color.secondary }}>{status}</span>}
     </div>
   )
 }

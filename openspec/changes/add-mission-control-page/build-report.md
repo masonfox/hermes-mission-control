@@ -90,7 +90,7 @@ Another session committed `e306706` (`test(cli)`: scrub delegated-child and `HER
 - One-time schedules count as ≥24 h; a delivery failure counts as a streak of one.
 - Polling ≥15 s; events accelerate when a socket exists.
 - Missing `jobs.json` = "no scheduled jobs"; unreadable = "job state unavailable" (not healthy).
-- Card-action check-then-write window (milliseconds, user-initiated after the 10 s undo); a core `--expect-event` verb is a hermes-agent follow-up.
+- Card-action check-then-write window (milliseconds, user-initiated); a core `--expect-event` verb is a hermes-agent follow-up.
 - Same profile name + session ID on two connections collapse into one row.
 - On macOS with Python 3.11 (no checkpoint-on-close control), an idle board in a writable directory is a labeled board gap instead of a read.
 - The two accepted items above (F3, lone snooze vs in-flight poll).

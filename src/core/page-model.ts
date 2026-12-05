@@ -70,7 +70,6 @@ export interface PageInput {
   /** The last-visit baseline, fixed for the visit (captured at mount). */
   lastVisitAt: number | null
   filter: { bot: string | null; query: string }
-  /** Keys whose decision/review is held in the undo window (shown as pending, not hidden). */
   t?: Translate
   /** The host's narrow (phone) viewport: bot-row search then matches the phone status line (`phoneParts`), the text
    * shown on screen. Absent or false: desktop search over `parts`. */

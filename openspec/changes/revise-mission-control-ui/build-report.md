@@ -1,3 +1,5 @@
+> **Superseded in part by `remove-undo-hold`:** the 10-second hold, Undo and flush-on-leave described here were removed; every card write is sent on click. The text below is the record as built at the time.
+
 # Build report: revise-mission-control-ui
 
 Branch `mc-ui-rev` (worktree `mc-ui-rev`), built on 2026-12-03 on top of the proposal commit cb871e4. Nothing was pushed, merged or archived.

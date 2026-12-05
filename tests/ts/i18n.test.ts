@@ -70,7 +70,6 @@ test('the bundle carries the spec wording', () => {
   )
   assert.equal(t('actions.openThread'), 'Open thread →')
   assert.equal(t('needsYou.replyHelper'), 'Type a reply to enable')
-  assert.equal(t('needsYou.undoNote'), 'You can undo for 10 seconds.')
   assert.equal(t('actions.sendResume'), 'Send & resume')
   assert.equal(t('actions.sendNote'), 'Send note')
   assert.equal(t('actions.resumeWithoutReply'), 'Resume without reply')

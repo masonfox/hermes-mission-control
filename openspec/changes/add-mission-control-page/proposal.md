@@ -27,7 +27,7 @@ Out of scope: rebuilding the Inbox or kanban board, a database of page data, AI-
 
 ### New Capabilities
 - `mission-control-page`: the page shell. Route and nav entry, headline template, since-last-visit line, search and bot filter, keyboard model, focus vs expanded states, one time format, phone layout, card naming, and theming rules.
-- `needs-you-queue`: which items qualify, how each type is presented and actioned, option buttons, notes, snooze, stale marking, the 10-second undo, and the failed item at the failure threshold.
+- `needs-you-queue`: which items qualify, how each type is presented and actioned, option buttons, notes, snooze, stale marking, immediate send, and the failed item at the failure threshold.
 - `in-flight-rollup`: per-bot rows, board totals (split), cron health from job state, the quiet failure note, and the filter links into Needs you.
 - `reports-feed`: Inbox-backed report list, unread treatment, open-in-place, inline reply that continues the run, mark read/archive, and what Reports never shows.
 - `mission-control-data-access`: data sources, gateway RPCs and backend routes, the read-only guarantees, the allow-listed write paths, refresh behavior, and failure handling when a source is unavailable.

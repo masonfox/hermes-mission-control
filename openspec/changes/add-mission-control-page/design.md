@@ -115,7 +115,7 @@ Most jobs are diff-gated by a `monitor_script`: an Inbox item exists only when o
 - Strings go through the plugin i18n door (`ctx.i18n.register` with an English bundle, `usePluginI18n` in components) so the UI is translatable and English-first, as the catalog expects.
 - Focus vs expanded: focus = 2 px left accent bar + `:focus-visible` ring (keyboard only); expanded = filled `--ui-*` tint background + rotated chevron, no bar.
 - Time: one formatter (`Intl.DateTimeFormat`, 12-hour, no leading zero, weekday only when not today) and one duration formatter (m/h/d).
-- Undo: the action is queued client-side for 10 s with a visible Undo and sent once; leaving the page flushes it exactly once (or cancels on explicit Undo).
+- Send: the action is sent on click, once per item and event (an in-flight guard ignores a second activation). There is no hold or Undo (`remove-undo-hold`).
 - **Snooze, archive, and last-visit state are server-side** (M6): the page reads them from `GET /state` with the summary and writes them with `PUT /state`. Optimistic UI, rolled back and toasted if the write fails. `ctx.storage` is not used for this state, so phone and desktop agree.
 
 ### D8. Stack: Hermes plugin conventions win over `dev/default-stack`
@@ -188,7 +188,7 @@ Cleanup of the spike plugin and config is recorded in `decision.md`.
 - **R9. `capability` blocks**: resolved by M1; they are Decision items in the fallback form (no live capability-blocked card right now, the honcho card has since been resolved).
 - **R10. Untyped blocks** (4 live cards): resolved by M1; they are in Needs you in the fallback form, so the live page will open with six Decision items, four of them fallback cards. The chief of staff's ask-block rollout is what turns them into buttons.
 - **R11. Plugin-host isolation**: the backend is a separate process with buffered responses; no websockets, no gateway in-memory access. The design already keeps session-shaped reads on the page; the cost is that backend `GET /summary` is request/response only, which the polling design already assumes.
-- **R12. Subprocess writes**: card actions spawn `hermes kanban ...` (tens of milliseconds each, user-initiated, at most one per click after a 10 s undo window); failure surfaces as a conflict/error toast and nothing is written twice because the stale-event check runs first.
+- **R12. Subprocess writes**: card actions spawn `hermes kanban ...` (tens of milliseconds each, user-initiated, at most one per click); failure surfaces as a conflict/error toast and nothing is written twice because the stale-event check runs first.
 - **R13. Multiple kanban boards**: only the default board is read in v1 (`<root>/kanban.db`); boards created later are not shown. Labeled in the README.
 
 ## Open points

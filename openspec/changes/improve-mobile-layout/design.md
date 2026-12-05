@@ -27,7 +27,7 @@ See proposal.md (Why) for the problem. Current state, as observed in the code:
 **Non-Goals:**
 
 - Changing desktop layout or the design frames. Frame 5's 400 px harness capture stays, but its built image will change because it renders the phone branch. That supersession is intended and is recorded at apply time.
-- Changing what data is shown, the write paths, the undo queue, or keyboard behavior.
+- Changing what data is shown, the write paths, or keyboard behavior.
 - Changing the bot dot tone mapping (`good` / `muted` / `bad`). See D6.
 - Expanded-item panels (`TwoColumn`, the recommends panel). They already stack on phone, and no complaint targets them.
 

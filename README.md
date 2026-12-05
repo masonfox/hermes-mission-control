@@ -155,7 +155,7 @@ Rolling the format out to the bots is owned by the chief of staff (default profi
 - **Decision race window (accepted).** Before a decision, review or reply is written, the backend checks
   that the card is still blocked on the same event (else a "this changed" conflict), then runs
   `hermes kanban`. If another device or a bot changes the card in the moment between that check and the
-  CLI write (milliseconds; every write is user-initiated after the 10-second undo hold), the write can
+  CLI write (milliseconds; every write is user-initiated), the write can
   land on the newer state. Closing the window needs a compare-and-set (`--expect-event`) verb in Hermes
   core, a follow-up for hermes-agent; this plugin does not change core.
 - **Same profile and session ID on two connections (accepted).** If two gateway connections expose a
@@ -180,6 +180,10 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
+### 0.3.7
+
+- **No more 10-second hold.** Every Needs-you action (decisions, reviews, Send & resume, Send note, Resume without reply, Retry) is sent on click. There is no Undo; the row shows "sending…" with the resulting status while the write is out, and a double click still sends once.
+
 ### 0.3.2
 
 - **Card-action failures are logged.** A refused or failed card write (answer, reply, resume, review) now logs a WARNING (`hermes_plugins.hermes_mission_control`: card id, HTTP status, step, CLI return code and stderr tail), so it appears in `gateway.log` and `errors.log`.
@@ -198,7 +202,7 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 - **Resume from the page.**
   - A blocked card's reply box offers **Send & resume** (comment, then unblock; the card goes to ready, or to todo with an open parent) and **Send note** (comment only).
   - The row menu (⋯) adds **Resume without reply**.
-  - Every Needs-you card write is held for 10 seconds with Undo, and the held message names the resulting status.
+  - Every Needs-you card write is sent at once, and the row shows the resulting status while the write is out.
   - New backend route: `POST /cards/{id}/resume`. Needs-you cards gain `open_parents`.
 - **Readable reply box.** The field has at least 3:1 boundary and 4.5:1 placeholder contrast in dark, light and a custom skin. The send buttons are always visible, and disabled until text is typed.
 - **Round-2 layout.**

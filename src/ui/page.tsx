@@ -1,6 +1,6 @@
 // The Mission Control page (mission-control-page): headline → since line + search + bot filter → Needs you →
 // In flight → Reports → keyboard hint footer, one column at every width. Owns the queries (shared client, polling
-// >= 15 s), the keyboard model, the undo queue and the last-visit update.
+// >= 15 s), the keyboard model, the card-write sender and the last-visit update.
 import {
   Button,
   Codicon,
@@ -28,7 +28,6 @@ import { parseReportHash } from '../core/report-route.ts'
 import type { SnoozeChoice } from '../core/snooze.ts'
 import { snoozeUntil } from '../core/snooze.ts'
 import type { TotalsPart } from '../core/totals.ts'
-import { createUndoRunner } from '../core/undo.ts'
 import {
   noteGating,
   recommendedDecision,
@@ -43,8 +42,8 @@ import { KEYS, POLL } from '../data/keys.ts'
 import { archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
 import { InFlightSection } from './in-flight.tsx'
-import { holdDecision, holdReview, NeedsYouSection, SnoozedSection } from './needs-you.tsx'
-import type { HeldAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
+import { NeedsYouSection, SnoozedSection, sendDecision, sendReview } from './needs-you.tsx'
+import type { CardAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
 import { PageCtx } from './page-ctl.tsx'
 import { EYEBROW_ATTR, KBDHINT_ATTR, NARROW_ATTR, PageStyle, TOOLBAR_ATTR } from './page-style.tsx'
 import { MenuRow } from './parts.tsx'
@@ -53,8 +52,8 @@ import { ReportViewer } from './report-viewer.tsx'
 import { ReportsSection } from './reports.tsx'
 import { color, s } from './styles.ts'
 
-/** True when the held write posts a comment before moving the card (an accept with no note posts none). */
-function wroteComment(action: HeldAction): boolean {
+/** True when the write posts a comment before moving the card (an accept with no note posts none). */
+function wroteComment(action: CardAction): boolean {
   if (action.kind === 'resume') return action.body.text !== undefined
   if (action.kind !== 'review') return true
   return action.body.action === 'changes' || (action.body.note ?? '') !== ''
@@ -209,12 +208,20 @@ export function MissionControlPage() {
     void queryClient.invalidateQueries({ queryKey: KEYS[what] })
   }, [])
 
-  // ── Undo queue (10 s hold, sent exactly once; flushed once on leave) ──
+  // ── Card writes (sent at once on click, exactly once per item and event) ──
   const tRef = useRef(t)
   tRef.current = t
   const labels = useRef(new Map<string, string>())
-  const messages = useRef(new Map<string, string>())
-  const [pending, setPending] = useState<ReadonlyMap<string, string>>(new Map())
+  const [status, setStatus] = useState<ReadonlyMap<string, string>>(new Map())
+  const setStatusFor = useCallback((key: string, message: string | null) => {
+    setStatus(prev => {
+      if (message === null && !prev.has(key)) return prev
+      const next = new Map(prev)
+      if (message === null) next.delete(key)
+      else next.set(key, message)
+      return next
+    })
+  }, [])
   const [failures, setFailures] = useState<ReadonlyMap<string, ResumeFailure>>(new Map())
   const setFailure = useCallback((key: string, f: ResumeFailure | null) => {
     setFailures(prev => {
@@ -225,7 +232,7 @@ export function MissionControlPage() {
       return next
     })
   }, [])
-  // The typed text a held write consumed: put back (into an empty box only) on Undo, when the write changed
+  // The typed text a write consumed: put back (into an empty box only) when the write changed
   // nothing, or when only the move after the saved comment failed. Only for the event it was written for: once
   // the card shows another event (or is gone), the text is not carried into it. `saved` marks text already on
   // the card (the partial-failure case).
@@ -233,14 +240,18 @@ export function MissionControlPage() {
     () => undefined
   )
   const sendCardWrite = useCallback(
-    (action: HeldAction, id: string) => {
+    (action: CardAction, id: string) => {
       const t = tRef.current
       // In flight until the write settles and a summary read that started after it has been published:
       // controls stay disabled meanwhile, also across an unmount/remount (a remount never shows controls from
       // the cached pre-write summary), and a cancelled or replaced refetch never opens the gate early. A
       // failed re-read settles as a board gap, which shows no controls.
       mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
-      const settle = () => void mc.reconcileSummary().finally(() => mc.inflight.remove(id))
+      const settle = () =>
+        void mc.reconcileSummary().finally(() => {
+          mc.inflight.remove(id)
+          setStatusFor(id, null)
+        })
       const failed = (e: unknown) => {
         const step = errorStep(e)
         if (wroteComment(action) && stepAfterComment(step)) {
@@ -298,16 +309,6 @@ export function MissionControlPage() {
     },
     [actions, mc, setFailure]
   )
-  const runner = useMemo(
-    () =>
-      createUndoRunner<HeldAction>({
-        schedule: (fn, ms) => ctx.setTimeout(fn, ms),
-        nowMs: () => Date.now(),
-        onChange: p => setPending(new Map(p.map(x => [x.id, messages.current.get(x.id) ?? '']))),
-        send: sendCardWrite
-      }),
-    [ctx, sendCardWrite]
-  )
   const [sending, setSending] = useState<ReadonlyMap<string, string>>(new Map())
   useEffect(() => {
     const sync = () => setSending(new Map([...mc.inflight.entries()].map(([k, v]) => [k, v.label])))
@@ -315,14 +316,13 @@ export function MissionControlPage() {
     return mc.inflight.subscribe(sync)
   }, [mc])
 
-  // ── Leaving: flush held actions, then advance last-visit once per visit ──
+  // ── Leaving: advance last-visit once per visit ──
   const left = useRef(false)
   const leave = useCallback(() => {
-    runner.flush()
     if (left.current) return
     left.current = true
     void mc.writeState({ op: 'set_last_visit', at: Math.floor(Date.now() / 1000) }, { optimistic: false })
-  }, [runner, mc])
+  }, [mc])
   const leaveRef = useRef(leave)
   leaveRef.current = leave
   useEffect(() => {
@@ -448,38 +448,28 @@ export function MissionControlPage() {
     })
   }, [boardEvents])
 
-  const hold = useCallback(
-    (itemKey: string, action: HeldAction, label: string, message?: string) => {
-      // A card write for this item and event that is still being written cannot be queued again.
+  const send = useCallback(
+    (itemKey: string, action: CardAction, label: string, message?: string) => {
+      // A card write for this item and event that is still being written is never sent again (double-click).
       if (mc.inflight.has(itemKey, action.body.event_id)) return
       labels.current.set(itemKey, label)
-      messages.current.set(itemKey, message ?? tRef.current('needsYou.pendingDecision', label))
-      runner.enqueue(itemKey, action)
+      setStatusFor(itemKey, message ?? '')
+      sendCardWrite(action, itemKey)
     },
-    [runner, mc]
+    [mc, sendCardWrite, setStatusFor]
   )
 
-  const undo = useCallback(
-    (itemKey: string) => {
-      const held = runner.pending().find(p => p.id === itemKey)
-      if (runner.undo(itemKey) && held !== undefined) {
-        restoreDraft.current(itemKey, held.action.draft, held.action.body.event_id)
-      }
-    },
-    [runner]
-  )
-
-  // Retry goes through the same 10 s hold as the first send (Undo drops it and keeps the failure). It carries no
-  // draft: the text is already on the card, so neither Undo nor a 409 puts it back in the box.
+  // Retry sends at once, like the first send. It carries no draft: the text is already on the card, so a 409
+  // does not put it back in the box.
   const retryResume = useCallback(
     (itemKey: string) => {
       const f = failures.get(itemKey)
       if (f === undefined) return
       const { draft: _consumed, ...retry } = f.retry
       const t = tRef.current
-      hold(itemKey, retry, t('actions.retryResume'), resumeStatusText(retry.resume, retry.bot, retry.openParents, t))
+      send(itemKey, retry, t('actions.retryResume'), resumeStatusText(retry.resume, retry.bot, retry.openParents, t))
     },
-    [failures, hold]
+    [failures, send]
   )
 
   // A failure belongs to the block event it was sent for: once the card shows a newer event, it is dropped.
@@ -677,14 +667,13 @@ export function MissionControlPage() {
     },
     snoozeOpen,
     setSnoozeOpen,
-    pending,
+    status,
     sending,
     failures,
     retryResume,
     draft: key => drafts.get(key) ?? replyBoxInitialState().value,
     setDraft,
-    hold,
-    undo,
+    send,
     snooze,
     stateOp,
     archiveReport,
@@ -729,17 +718,17 @@ export function MissionControlPage() {
         return
       }
       case 'a': {
-        if (vm === undefined || pending.has(vm.key) || sending.has(vm.key)) return
+        if (vm === undefined || sending.has(vm.key)) return
         const item = vm.item
         // The same builders as the buttons: the option's full text and the typed note go with the choice.
         if (item.kind === 'decision') {
           const b = recommendedDecision(item.ask, t)
           if (b === null) return
           e.preventDefault()
-          holdDecision(ctl, vm, item, b, noteGating(ctl.draft(vm.key), t).note)
+          sendDecision(ctl, vm, item, b, noteGating(ctl.draft(vm.key), t).note)
         } else if (item.kind === 'review' && item.recommendation !== null) {
           e.preventDefault()
-          holdReview(
+          sendReview(
             ctl,
             vm,
             item,

@@ -7,7 +7,7 @@ See proposal.md for the motivation. This section covers only the current state t
 **Card writes**
 - Card writes go through `dashboard/actions.py`. Every action re-checks the card read-only (status plus the latest block or review event id), then runs allow-listed `hermes kanban` verbs.
 - `answer` already does "comment once since the block event, then unblock", and retrying it after a failed unblock does not repeat the comment. `reply` is comment-only.
-- The page holds decisions and review actions in a 10-second undo queue (`src/core/undo.ts`). `reply` is sent at once, with no hold.
+- At the time of this change the page held decisions and review actions in a 10-second queue. That hold is gone (`remove-undo-hold`); every card write is sent at once.
 
 **The live card t_4853ea09** (read-only, Mac mini `kanban.db`)
 - Its history shows the gap this change closes. Block event 3061 carried the lettered ask. Mason replied from Desktop (comment 3101), then the card had to be unblocked separately (3116).
@@ -34,7 +34,7 @@ See proposal.md for the motivation. This section covers only the current state t
 
 **Goals:**
 - One backend route covers both Send & resume and Resume without reply, with the same ordered, idempotent write pattern `answer` already uses.
-- Every card write from Needs you uses the same hold, Undo and flush path.
+- Every card write from Needs you uses the same send path (no hold).
 - Reply-field contrast is measured, not eyeballed, against tokens that match real Hermes.
 - The visual check is rerunnable on any dev machine with no Hermes login and no network after `npm ci`.
 
@@ -84,19 +84,19 @@ See proposal.md for the motivation. This section covers only the current state t
 
 **Alternative:** add a `resume: true` flag to `/reply`. Rejected: it overloads a route whose spec promise is "comment only", and the allow-list test reads routes by name.
 
-### D3. Undo semantics for Send & resume
+### D3. Send semantics for Send & resume (revised by `remove-undo-hold`: no hold, no Undo)
 
-All five card writes from Needs you go through the existing undo runner, keyed by item:
+All five card writes from Needs you go through one send path, keyed by item and block event, sent on click:
 - Send & resume, Send note and Resume without reply (all new)
 - decisions and review actions (as before)
 
-Send note was immediate; holding it too means there is one rule ("every card write waits 10 seconds") and one place to flush on page leave.
+One rule: every card write is sent on click, once. Nothing is queued, so nothing is flushed on page leave.
 
-| Moment | What Undo can do | What is on the card |
+| Moment | What happens | What is on the card |
 |---|---|---|
-| Held (0 to 10 s) | Cancel entirely. The draft text is restored to the box. | nothing |
-| Leaving the page while held | Nothing; the action is flushed once (existing `flushAll`) | comment, then unblock |
-| After send | No undo. The message turns into the result. | comment and unblock |
+| Click | The write is sent; controls are disabled and the row shows the in-progress state | comment, then unblock |
+| Leaving the page while the write is out | Nothing to flush; the write is already sent | comment, then unblock |
+| Settled | The message turns into the result, or the failure | comment and unblock |
 
 **Failing safe:**
 - The comment always comes first, and unblock runs only after the comment succeeded. So a failure can leave "note sent, not resumed", which is exactly Send note. It can never leave "resumed, but the bot cannot see why".
@@ -104,7 +104,7 @@ Send note was immediate; holding it too means there is one rule ("every card wri
 - If the unblock fails, the toast says "Sent as a note · resume failed", with a Retry resume action. Retry re-sends the same body. The dedup check in D2 skips the comment, so only the unblock runs.
 - A 409 refreshes the queue and says the card changed.
 
-**Held message (resulting status):** `view-model.resumeStatusText(action, bot, openParents)` gives:
+**Status message (resulting status):** `view-model.resumeStatusText(action, bot, openParents)` gives:
 - Send & resume with `open_parents = 0`: "Sent · librarian will resume"
 - Send & resume with open parents above 0: "Sent · back to todo, waits on N card(s)"
 - Send note: "Sent · stays blocked"
@@ -112,7 +112,7 @@ Send note was immediate; holding it too means there is one rule ("every card wri
 
 If the backend's returned `status` contradicts the prediction, a follow-up toast states the actual status. This comes from the open-parent count, a new additive contract field `open_parents` on Needs-you cards, computed by the same query that `kanban_read._open_parent_children` uses.
 
-The wording "Sent · …" while still held follows the brief. The Undo button next to it makes clear the send is pending. This is a known tension, accepted.
+The status message is shown with the in-progress state while the write is out.
 
 ### D4. Reply-field contrast
 
@@ -171,7 +171,6 @@ The exact mix percentages are tuned in the build against the measurement (task g
   - the recommendation in bold, plus the rationale (clamped to 2 lines)
   - buttons stacked at full width
   - Approve with note (yes/no), Snooze ▾
-  - "You can undo for 10 seconds."
 - At phone width the panel stacks first (as today).
 
 **Clamp:** `display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden` inline, with a "More" / "Less" text button. It shows only when `scrollHeight > clientHeight`, measured after layout.
@@ -241,11 +240,11 @@ Two new devDependencies, `playwright-core` (pinned) and `pdfjs-dist` (pinned). T
 ## Risks / Trade-offs
 
 - **Harness tokens drift from real Hermes,** so contrast passes in the harness but fails in the app. → The tokens are copied from v0.23.6 with the source line noted. Task 7.2 checks the reply box in real Hermes (Webapp, dark) with the browser's contrast tool. The scoped rule uses only `--ui-*` tokens, which Hermes guarantees across skins.
-- **Unblocking moves a card the bot may not be ready to act on** (for example a capability block where Mason has not finished the manual step). → Send note stays one click away. The held message names the outcome, and there are 10 seconds to undo.
-- **No undo after send.** → Stated in the panel text and in the spec. Re-blocking stays a bot or CLI action.
+- **Unblocking moves a card the bot may not be ready to act on** (for example a capability block where Mason has not finished the manual step). → Send note stays one click away. The status message names the outcome.
+- **No undo.** → Re-blocking stays a bot or CLI action.
 - **Null-reason re-blocks** (t_4853ea09 today) show a fallback card with no question. → Out of scope. Noted for the chief of staff: bots should re-block with an ask block. A follow-up could show the latest bot comment's first sentence.
 - **The path heuristic can over- or under-match** prose that contains slashes. → It needs an absolute root and two separators, and the extension rule is bounded to 120 characters. Chips only change styling and copy; the text is never altered.
-- **The "Sent ·" wording while still held** could read as already sent. → The Undo button sits next to it. Mason's brief chose this wording.
+- **The "Sent ·" wording while the write is out** could read as already sent. → It sits next to the in-progress "sending…" text. Mason's brief chose this wording.
 - **Archive ordering:** this change's MODIFIED deltas need the base specs. → Workflow follow-up: archive `add-mission-control-page` first.
 - **Two new devDependencies.** → They are dev-only, never bundled, and `check:bundle` still asserts that the bundle imports only `@hermes/plugin-sdk` and React.
 

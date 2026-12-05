@@ -14,7 +14,7 @@ Thanks for round 1. We're going with **Triage queue** as the base and borrowing 
    - Healthy: "Nothing needs you. 3 cards finished since 7:02 AM."
    - Something broken: "Nothing needs you, but ops infra scout has failed twice."
    It is built from a template, not written by AI, so keep the phrasing simple and predictable.
-2. **Briefing's two-column expanded decision**: the question, context and reply on the left; a shaded "<Bot> recommends" panel on the right with the main action, Snooze, and the 10-second undo note. On phone, stack the two halves (recommendation and Approve first, reply below).
+2. **Briefing's two-column expanded decision**: the question, context and reply on the left; a shaded "<Bot> recommends" panel on the right with the main action, and Snooze. On phone, stack the two halves (recommendation and Approve first, reply below).
 3. **Cockpit's board totals** as a small dim line in the In-flight header: "6 blocked · 4 todo · 2 scheduled · 101 done".
 
 ## Fix

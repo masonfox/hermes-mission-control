@@ -1,3 +1,5 @@
+> **Superseded in part by `remove-undo-hold`:** the 10-second hold, Undo and flush-on-leave described here were removed; every card write is sent on click. The text below is the record as built at the time.
+
 # Tasks
 
 ## 1. Ask-block parser: lettered form

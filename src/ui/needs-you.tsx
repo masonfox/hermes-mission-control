@@ -1,7 +1,7 @@
 // Needs you (needs-you-queue): dense collapsed rows (type tag | bold title + dim id + meta line | right-aligned main
 // action and ⋯), one expanded item at a time in two columns (question, context and reply left; the shaded
-// "<bot> recommends" panel right). Labels, variants, gating, held messages and row actions come from
-// core/view-model.ts; every card write goes through the page's 10-second undo queue.
+// "<bot> recommends" panel right). Labels, variants, gating, status messages and row actions come from
+// core/view-model.ts; every card write is sent at once through the page.
 import {
   Button,
   Codicon,
@@ -18,7 +18,7 @@ import type { DecisionButton, ResumeKind } from '../core/view-model.ts'
 import {
   answerNote,
   decisionButtons,
-  decisionHeldText,
+  decisionStatusText,
   decisionText,
   hasApproveWithNote,
   isBlockedCard,
@@ -26,7 +26,7 @@ import {
   recommendationDisplay,
   resumeStatusText,
   reviewButtons,
-  reviewHeldText,
+  reviewStatusText,
   rowMainAction,
   rowMenu,
   rowMeta,
@@ -110,13 +110,13 @@ export function SnoozedSection(props: { items: SnoozedVM[]; count: number; open:
 
 // ── Card writes, shared by the collapsed row and the expanded panel so both behave exactly the same ──
 
-function isHeld(ctl: PageCtl, key: string): boolean {
-  return ctl.pending.has(key) || ctl.sending.has(key)
+function isSending(ctl: PageCtl, key: string): boolean {
+  return ctl.sending.has(key)
 }
 
-/** Holds a decision: `DECISION: <key> (<label>)` with the option's full text and any typed text as the note. The
+/** Sends a decision: `DECISION: <key> (<label>)` with the option's full text and any typed text as the note. The
  * option buttons, the collapsed row and the `a` shortcut all send through here, so their bodies are identical. */
-export function holdDecision(
+export function sendDecision(
   ctl: PageCtl,
   vm: ItemVM,
   item: DecisionItem,
@@ -125,7 +125,7 @@ export function holdDecision(
 ): void {
   const note = answerNote(b, typed)
   const draft = ctl.draft(vm.key)
-  ctl.hold(
+  ctl.send(
     vm.key,
     {
       kind: 'answer',
@@ -139,13 +139,13 @@ export function holdDecision(
       }
     },
     b.label,
-    decisionHeldText(b.label, item.bot ?? ctl.t('needsYou.unassigned'), item.card.open_parents, ctl.t)
+    decisionStatusText(b.label, item.bot ?? ctl.t('needsYou.unassigned'), item.card.open_parents, ctl.t)
   )
   ctl.setDraft(vm.key, '')
 }
 
-/** Holds a review action with any typed text as the note (buttons, collapsed row and the `a` shortcut). */
-export function holdReview(
+/** Sends a review action with any typed text as the note (buttons, collapsed row and the `a` shortcut). */
+export function sendReview(
   ctl: PageCtl,
   vm: ItemVM,
   item: ReviewItem,
@@ -153,7 +153,7 @@ export function holdReview(
   label: string
 ): void {
   const note = noteGating(ctl.draft(vm.key), ctl.t).note
-  ctl.hold(
+  ctl.send(
     vm.key,
     {
       kind: 'review',
@@ -162,13 +162,13 @@ export function holdReview(
       body: { event_id: item.card.event_id, action, ...(note === null ? {} : { note }) }
     },
     label,
-    reviewHeldText(label, action, item.bot ?? ctl.t('needsYou.unassigned'), ctl.t)
+    reviewStatusText(label, action, item.bot ?? ctl.t('needsYou.unassigned'), ctl.t)
   )
   ctl.setDraft(vm.key, '')
 }
 
-/** Send & resume, Send note, or Resume without reply, held 10 s with the resulting-status message. */
-function holdResume(ctl: PageCtl, vm: ItemVM, item: DecisionItem, kind: ResumeKind): void {
+/** Send & resume, Send note, or Resume without reply, with the resulting-status message. */
+function sendResume(ctl: PageCtl, vm: ItemVM, item: DecisionItem, kind: ResumeKind): void {
   const text = kind === 'resume-only' ? null : noteGating(ctl.draft(vm.key), ctl.t).note
   if (kind !== 'resume-only' && text === null) return
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
@@ -182,14 +182,14 @@ function holdResume(ctl: PageCtl, vm: ItemVM, item: DecisionItem, kind: ResumeKi
         ? ctl.t('actions.sendResume')
         : ctl.t('actions.resumeWithoutReply')
   if (kind === 'note') {
-    ctl.hold(
+    ctl.send(
       vm.key,
       { kind: 'note', cardId: item.card.id, draft, body: { event_id: item.card.event_id, text: text ?? '' } },
       label,
       message
     )
   } else {
-    ctl.hold(
+    ctl.send(
       vm.key,
       {
         kind: 'resume',
@@ -219,7 +219,7 @@ function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
       <DropdownMenuTrigger asChild>
         <Button
           aria-label={ctl.t('actions.moreActions')}
-          disabled={isHeld(ctl, props.vm.key)}
+          disabled={isSending(ctl, props.vm.key)}
           size="sm"
           title={ctl.t('actions.moreActions')}
           variant="ghost"
@@ -229,7 +229,7 @@ function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {entries.map(e => (
-          <DropdownMenuItem key={e.id} onSelect={() => holdResume(ctl, props.vm, props.item, 'resume-only')}>
+          <DropdownMenuItem key={e.id} onSelect={() => sendResume(ctl, props.vm, props.item, 'resume-only')}>
             <MenuRow>{e.label}</MenuRow>
           </DropdownMenuItem>
         ))}
@@ -245,7 +245,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   const { actions } = useMC()
   const { vm } = props
   const item = vm.item
-  const held = isHeld(ctl, vm.key)
+  const held = isSending(ctl, vm.key)
   const [busy, setBusy] = useState(false)
   const main = rowMainAction(item, ctl.t)
   const menu = item.kind === 'decision' && isBlockedCard(item) ? <MoreMenu item={item} vm={vm} /> : null
@@ -259,7 +259,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
     control = (
       <Button
         disabled={held}
-        onClick={() => holdDecision(ctl, vm, item, b, noteGating(ctl.draft(vm.key), ctl.t).note)}
+        onClick={() => sendDecision(ctl, vm, item, b, noteGating(ctl.draft(vm.key), ctl.t).note)}
         size="sm"
         variant={b.variant}
       >
@@ -269,7 +269,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   } else if (main.kind === 'review' && item.kind === 'review') {
     const b = main.button
     control = (
-      <Button disabled={held} onClick={() => holdReview(ctl, vm, item, b.id, b.label)} size="sm" variant={b.variant}>
+      <Button disabled={held} onClick={() => sendReview(ctl, vm, item, b.id, b.label)} size="sm" variant={b.variant}>
         {b.label}
       </Button>
     )
@@ -364,7 +364,7 @@ function PhoneActions(props: { count: number; menu: ReactNode; children?: ReactN
 function FailureBar(props: { itemKey: string; eventId: number | null }) {
   const ctl = usePage()
   const f = ctl.failures.get(props.itemKey)
-  if (f === undefined || isHeld(ctl, props.itemKey) || f.retry.body.event_id !== props.eventId) return null
+  if (f === undefined || isSending(ctl, props.itemKey) || f.retry.body.event_id !== props.eventId) return null
   return (
     <div style={{ ...s.pending, color: color.secondary }}>
       <Codicon name="warning" size={12} style={{ color: color.failure }} />
@@ -514,7 +514,6 @@ function RecommendsPanel(props: {
   rationale: string | null
   children: ReactNode
 }) {
-  const ctl = usePage()
   return (
     <>
       <div style={s.recHead}>{props.head}</div>
@@ -525,7 +524,6 @@ function RecommendsPanel(props: {
         </Clamp>
       )}
       {props.children}
-      <div style={s.helper}>{ctl.t('needsYou.undoNote')}</div>
     </>
   )
 }
@@ -538,7 +536,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
   const setText = (v: string) => ctl.setDraft(vm.key, v)
   const gate = noteGating(text, ctl.t)
   const buttons = decisionButtons(ask, ctl.t)
-  const held = isHeld(ctl, vm.key)
+  const held = isSending(ctl, vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
   const blocked = isBlockedCard(item)
   const send = sendButtons(text, buttons.length > 0, ctl.t)
@@ -574,7 +572,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
           <>
             <Button
               disabled={send.resume.disabled || held}
-              onClick={() => holdResume(ctl, vm, item, 'resume')}
+              onClick={() => sendResume(ctl, vm, item, 'resume')}
               size="sm"
               variant={send.resume.variant}
             >
@@ -582,7 +580,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
             </Button>
             <Button
               disabled={send.note.disabled || held}
-              onClick={() => holdResume(ctl, vm, item, 'note')}
+              onClick={() => sendResume(ctl, vm, item, 'note')}
               size="sm"
               variant={send.note.variant}
             >
@@ -600,17 +598,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
 
   // Fallback item (no recommendation, no decision buttons): one column.
   if (buttons.length === 0) {
-    return (
-      <TwoColumn
-        left={
-          <>
-            {left}
-            <div style={s.helper}>{ctl.t('needsYou.undoNote')}</div>
-          </>
-        }
-        right={null}
-      />
-    )
+    return <TwoColumn left={<>{left}</>} right={null} />
   }
 
   const right = (
@@ -624,7 +612,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
           <Button
             disabled={held}
             key={b.id}
-            onClick={() => holdDecision(ctl, vm, item, b, gate.note)}
+            onClick={() => sendDecision(ctl, vm, item, b, gate.note)}
             size="sm"
             style={s.optionBtn}
             title={b.fullLabel}
@@ -639,7 +627,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
             onClick={() => {
               const yes = buttons.find(b => b.decision === 'yes')
               if (yes !== undefined) {
-                ctl.hold(
+                ctl.send(
                   vm.key,
                   {
                     kind: 'answer',
@@ -652,7 +640,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
                     }
                   },
                   ctl.t('actions.approveWithNote'),
-                  decisionHeldText(ctl.t('actions.approveWithNote'), bot, item.card.open_parents, ctl.t)
+                  decisionStatusText(ctl.t('actions.approveWithNote'), bot, item.card.open_parents, ctl.t)
                 )
                 setText('')
               }
@@ -676,7 +664,7 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
   const { item, vm } = props
   const text = ctl.draft(vm.key)
   const setText = (v: string) => ctl.setDraft(vm.key, v)
-  const held = isHeld(ctl, vm.key)
+  const held = isSending(ctl, vm.key)
   const bot = item.bot ?? ctl.t('needsYou.unassigned')
   const buttons = reviewButtons(item.recommendation, ctl.t)
   const left = (
@@ -706,7 +694,7 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
           <Button
             disabled={held}
             key={b.id}
-            onClick={() => holdReview(ctl, vm, item, b.id, b.label)}
+            onClick={() => sendReview(ctl, vm, item, b.id, b.label)}
             size="sm"
             style={s.optionBtn}
             variant={b.variant}
