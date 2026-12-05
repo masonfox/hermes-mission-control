@@ -180,6 +180,10 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
+### 0.4.2
+
+- **Acted-on items leave Needs you at once.** A decision, review action, Send & resume, Resume without reply, Retry resume or approval Allow / Deny removes the item (and its count) the moment it is sent, on desktop and in the phone sheet; acting on the only item shows "Nothing needs you" straight away. It stays out until a read that started after the write is in, so a refresh that was already under way cannot bring it back. A failed write puts it back with the usual message and your text. The resulting status ("Sent · librarian will resume") is now a toast. Send note is unchanged: the card stays blocked, so it stays listed.
+
 ### 0.4.1
 
 - **Mark all read in the Reports viewer.** The viewer footer has a "Mark all read (N)" button that marks every unread run of the open report type read in one click, through the same per-run read state (no new storage). It is disabled and reads "Mark all read" when nothing is unread. It acts on the type the viewer is showing (the types listed after the page search and bot filter). Phone: its own 44 px row. Needs-you and In flight are unchanged.

@@ -9,4 +9,4 @@
 - [x] 3.1 Page tests: optimistic removal (desktop and sheet), rollback on failure with draft restore, stale poll does not resurrect, only item -> empty state, Send note stays; update tests that read the row's sending state.
 
 ## 4. Verify and ship
-- [ ] 4.1 Lint, typecheck, tests, bundle rebuilt; version bump 0.4.2 (plugin.yaml, package.json, package-lock.json, dashboard/manifest.json), README changelog.
+- [x] 4.1 Lint, typecheck, tests, bundle rebuilt; version bump 0.4.2 (plugin.yaml, package.json, package-lock.json, dashboard/manifest.json), README changelog.
