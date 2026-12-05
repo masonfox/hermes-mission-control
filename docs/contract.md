@@ -182,6 +182,12 @@ Errors: 422 `{ "error": "invalid", "detail": "…" }`; 503 `{ "error": "busy" }`
 | `POST /cards/{id}/resume` | `{ "event_id": 4812, "text": "…" }` (`text` optional; absent, `null` or blank = Resume without reply) | comment `<text>` (skipped when absent, or when an identical `mason` comment already exists since that block event), then `unblock` once; `card.status` is `ready`, or `todo` while `open_parents` > 0 | 404; 409 stale; 422 invalid body; 502 `step: "comment"` (unblock not run, nothing written) or `step: "unblock"` (the comment is on the card; retry with the same body only unblocks) |
 | `POST /cards/{id}/review` | `{ "event_id": 5120, "action": "accept" \| "changes", "note": "…" }` | accept: (note comment if any) + `complete`; changes: comment (note or "Changes requested") then `reopen-review` | 404; 409 when not in review or stale |
 
+Execution: the verbs run **in-process** through Hermes's own `hermes_cli.kanban` entry point (same parser, gates and
+output as the CLI; ~10 ms) when this backend runs inside Hermes. Starting `hermes` as a subprocess costs ~2 s per
+verb (an answer runs two), which was the 5-10 s wait on Needs-you actions. The subprocess remains the fallback when
+`hermes_cli.kanban` cannot be imported, when `HERMES_KANBAN_TASK` is set in the environment, and whenever
+`MC_HERMES_CLI` is set. The import is dynamic and guarded (`importlib`), so the backend stays stdlib-only.
+
 Comments are authored with `--author mason` (stable label; the CLI default would record `default`).
 Text is passed after `--` so a leading `-` is never read as a flag. Every response: `{ "ok": true, "card": { "id", "status" } }`
 (`status` re-read after the write; `null` if the re-read fails).

@@ -180,6 +180,10 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
+### 0.4.2
+
+- **Needs-you actions no longer wait 5-10 s.** Answer, reply, resume and review each started the `hermes` CLI as a subprocess (~2 s per start; an answer starts it twice). The verbs now run in-process through `hermes_cli.kanban` (same parser and gates), about 10 ms in total, and fall back to the subprocess when that module cannot be imported.
+
 ### 0.4.1
 
 - **Mark all read in the Reports viewer.** The viewer footer has a "Mark all read (N)" button that marks every unread run of the open report type read in one click, through the same per-run read state (no new storage). It is disabled and reads "Mark all read" when nothing is unread. It acts on the type the viewer is showing (the types listed after the page search and bot filter). Phone: its own 44 px row. Needs-you and In flight are unchanged.
