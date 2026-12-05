@@ -529,16 +529,19 @@ export function MissionControlPage() {
   }, [boardEvents])
 
   // From a Needs-you sheet, an action moves the sheet on: the next item still waiting, or closed when none is left.
-  // Called once the action's in-flight entry is added.
+  // `sheetShows` is read before the action's in-flight entry is added (a hidden entry drops the row from the list);
+  // `advanceSheet` is called once it is added.
+  const sheetShows = useCallback((itemKey: string) => {
+    const at = sheetRef.current
+    // The row the sheet shows, which is a neighbour once the row it opened on has left the list.
+    return at !== null && at.kind === 'needs-you' && resolveSheet(sheetKeys.current['needs-you'], at)?.key === itemKey
+  }, [])
   const advanceSheet = useCallback(
-    (itemKey: string) => {
-      const at = sheetRef.current
-      if (at !== null && at.kind === 'needs-you' && at.key === itemKey) {
-        const keys = sheetKeys.current['needs-you']
-        const next = advanceAfterSend(keys, itemKey, k => mc.inflight.has(k))
-        if (next === null) closeSheet(false)
-        else moveSheet('needs-you', next)
-      }
+    (itemKey: string, shown: boolean) => {
+      if (!shown) return
+      const next = advanceAfterSend(sheetKeys.current['needs-you'], itemKey, k => mc.inflight.has(k))
+      if (next === null) closeSheet(false)
+      else moveSheet('needs-you', next)
     },
     [mc, closeSheet, moveSheet]
   )
@@ -547,12 +550,13 @@ export function MissionControlPage() {
     (itemKey: string, action: CardAction, label: string, message?: string) => {
       // A card write for this item and event that is still being written is never sent again (double-click).
       if (mc.inflight.has(itemKey, action.body.event_id)) return
+      const shown = sheetShows(itemKey)
       labels.current.set(itemKey, label)
       setStatusFor(itemKey, message ?? '')
       sendCardWrite(action, itemKey, message ?? '')
-      advanceSheet(itemKey)
+      advanceSheet(itemKey, shown)
     },
-    [mc, sendCardWrite, setStatusFor, advanceSheet]
+    [mc, sendCardWrite, setStatusFor, sheetShows, advanceSheet]
   )
 
   const respondApproval = useCallback(
@@ -561,8 +565,9 @@ export function MissionControlPage() {
       if (mc.inflight.has(itemKey)) return
       // Optimistic removal, as for card writes: hidden from the click until a post-answer gateway read is published.
       const label = tRef.current(choice === 'once' ? 'actions.allow' : 'actions.deny')
+      const shown = sheetShows(itemKey)
       mc.inflight.add(itemKey, { eventId: null, label, hidden: true })
-      advanceSheet(itemKey)
+      advanceSheet(itemKey, shown)
       try {
         await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
       } catch {
@@ -571,7 +576,7 @@ export function MissionControlPage() {
       }
       void mc.reconcileGateway().finally(() => mc.inflight.remove(itemKey))
     },
-    [actions, mc, advanceSheet]
+    [actions, mc, sheetShows, advanceSheet]
   )
 
   // Retry sends at once, like the first send. It carries no draft: the text is already on the card, so a 409
