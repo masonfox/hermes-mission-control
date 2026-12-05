@@ -16,6 +16,7 @@ import { tokenize } from '../core/text-chips.ts'
 import { formatClock } from '../core/time.ts'
 import { rowTreatment } from '../core/view-model.ts'
 import { usePage } from './page-ctl.tsx'
+import { ROWHEAD_ATTR } from './page-style.tsx'
 import { color, s } from './styles.ts'
 
 /** "Card title (t_id)": the id stays at the end, smaller and dimmer; the title wraps, never an ellipsis.
@@ -91,6 +92,7 @@ export function Row(props: {
         }}
         ref={el => ctl.registerRow(props.id, el)}
         role="button"
+        {...{ [ROWHEAD_ATTR]: '' }}
         style={s.rowHead}
         tabIndex={0}
       >
@@ -115,6 +117,26 @@ export function Row(props: {
   )
 }
 
+/**
+ * The content of a dropdown item. On a phone the row is at least 44 px tall (the host item's own padding adds to
+ * that), so the whole row is a touch target; on desktop it renders as a plain span. The SDK item takes no style or
+ * class, so the height comes from this child filling the item.
+ */
+export function MenuRow(props: { children: ReactNode }) {
+  const ctl = usePage()
+  return (
+    <span
+      style={
+        ctl.narrow
+          ? { display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 auto', minHeight: 44, minWidth: 0 }
+          : { display: 'contents' }
+      }
+    >
+      {props.children}
+    </span>
+  )
+}
+
 /** Snooze ▾ with Later today / Tomorrow / Next week (times shown in the page format). */
 export function SnoozeMenu(props: { itemKey: string }) {
   const ctl = usePage()
@@ -136,10 +158,12 @@ export function SnoozeMenu(props: { itemKey: string }) {
       <DropdownMenuContent align="start">
         {SNOOZE_CHOICES.map(c => (
           <DropdownMenuItem key={c} onSelect={() => ctl.snooze(props.itemKey, c)}>
-            <span>{label(c)}</span>
-            <span style={{ marginLeft: 'auto', paddingLeft: 12, color: color.tertiary }}>
-              {formatClock(snoozeUntil(c, ctl.now), ctl.now)}
-            </span>
+            <MenuRow>
+              <span>{label(c)}</span>
+              <span style={{ marginLeft: 'auto', paddingLeft: 12, color: color.tertiary }}>
+                {formatClock(snoozeUntil(c, ctl.now), ctl.now)}
+              </span>
+            </MenuRow>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

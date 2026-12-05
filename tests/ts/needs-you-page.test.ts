@@ -385,9 +385,12 @@ test('phone: expanded, the id returns inline in the title and leaves the meta ro
     head.some(n => n.type === 'div' && p.text(n).startsWith('t_9f2c1a77')),
     false
   )
-  const meta = head.find(n => n.type === 'div' && p.text(n).startsWith('Rec:'))
-  assert.ok(meta, 'no meta row')
-  assert.equal(p.text(meta), 'Rec: Arm it.')
+  // The recommendation is not repeated on the meta line while expanded: the recommends panel shows it (N11).
+  assert.equal(
+    head.some(n => n.type === 'div' && p.text(n).startsWith('Rec:')),
+    false,
+    'Rec line repeats the recommends panel'
+  )
   // Collapsed again: the id moves back to the start of the meta row.
   p.expand('t_9f2c1a77')
   const again = p.within(p.head('t_9f2c1a77') as HostNode)
@@ -432,17 +435,17 @@ test('phone: each collapsed row puts its actions in a data-mc-phone-actions row;
     ['POST /cards/t_9f2c1a77/answer']
   )
   assert.equal((w[0]?.params as { decision?: string } | undefined)?.decision, 'arm')
-  // Expanded, the row keeps only ⋯, right-aligned after an empty first column.
+  // Expanded, the row has no action row (no empty band holding a lone ⋯); ⋯ sits with the panel's own actions.
   p.expand('t_9f2c1a77')
-  const open = p.within(p.row('t_9f2c1a77')).find(n => n.props['data-mc-phone-actions'] !== undefined)
-  assert.ok(open)
-  assert.deepEqual(
-    p
-      .within(open)
-      .filter(n => n.type === 'Button')
-      .map(b => b.props['aria-label']),
-    ['More actions']
+  assert.equal(
+    p.within(p.row('t_9f2c1a77')).some(n => n.props['data-mc-phone-actions'] !== undefined),
+    false,
+    'empty phone action row while expanded'
   )
+  const more = p
+    .within(p.row('t_9f2c1a77'))
+    .filter(n => n.type === 'Button' && n.props['aria-label'] === 'More actions')
+  assert.equal(more.length, 1)
 })
 
 test('phone: the scoped style gives phone action buttons a 44 x 44 px minimum; desktop has no phone action rows', async () => {

@@ -1,0 +1,251 @@
+{
+  "360": {
+    "list": {
+      "counts": {
+        "small": 5,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 325x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 325x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "hintFooter": true,
+    "expanded": {
+      "counts": {
+        "small": 5,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 15,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 325x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 325x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "expandedArmItCount": 3,
+    "expandedEmptyActionRow": 1,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 25
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 25
+      }
+    ],
+    "kebabRect": {
+      "top": 515,
+      "bottom": 551
+    },
+    "longRecCollapsed": [
+      "Keep follow-up logs for thirty days…",
+      "Merge it now and rely on the release…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "Keep follow-up logs for thirty days…",
+      "Keep every follow-up log for ninety…",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release…"
+    ],
+    "snoozedChipIsButton": false
+  },
+  "390": {
+    "list": {
+      "counts": {
+        "small": 5,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 355x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 355x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "hintFooter": true,
+    "expanded": {
+      "counts": {
+        "small": 5,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 15,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 355x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 355x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "expandedArmItCount": 3,
+    "expandedEmptyActionRow": 1,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 25
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 25
+      }
+    ],
+    "kebabRect": {
+      "top": 515,
+      "bottom": 551
+    },
+    "longRecCollapsed": [
+      "Keep follow-up logs for thirty days…",
+      "Merge it now and rely on the release…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "Keep follow-up logs for thirty days…",
+      "Keep every follow-up log for ninety…",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release…"
+    ],
+    "snoozedChipIsButton": false
+  },
+  "430": {
+    "list": {
+      "counts": {
+        "small": 7,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": [
+        "div \"default 3 scheduled cards · 1 waiting on\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"ops 2 scheduled cards · 1 waiting on you\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 395x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 395x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "hintFooter": true,
+    "expanded": {
+      "counts": {
+        "small": 7,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 15,
+        "overlaps": 0
+      },
+      "small": [
+        "div \"default 3 scheduled cards · 1 waiting on\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"ops 2 scheduled cards · 1 waiting on you\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 395x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 395x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "expandedArmItCount": 3,
+    "expandedEmptyActionRow": 1,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 25
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 25
+      }
+    ],
+    "kebabRect": {
+      "top": 497,
+      "bottom": 532
+    },
+    "longRecCollapsed": [
+      "Keep follow-up logs for thirty days…",
+      "Merge it now and rely on the release…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "Keep follow-up logs for thirty days…",
+      "Keep every follow-up log for ninety…",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release…"
+    ],
+    "snoozedChipIsButton": false
+  },
+  "landscape": {
+    "pane": 390,
+    "header": 111,
+    "body": 50,
+    "footer": 195,
+    "footerPinned": true,
+    "readable": 40,
+    "small": [
+      "div \"default 2 scheduled cards ›\" 809x39",
+      "div \"ops 1 running · Migrate Honcho DB backup\" 809x39",
+      "div \"dev 1 ready ›\" 809x39",
+      "div \"librarian Idle ›\" 809x39"
+    ]
+  }
+}

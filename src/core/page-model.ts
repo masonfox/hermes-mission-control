@@ -93,6 +93,8 @@ export interface ItemVM {
   line: string | null
   /** The recommended option or review action, shown as "Rec: …" on the collapsed row; null when none. */
   rec: string | null
+  /** The same recommendation unclamped (the phone shows it whole; desktop keeps the clamped `rec`). */
+  recFull: string | null
   search: (string | null)[]
 }
 
@@ -167,6 +169,13 @@ export interface ReportVM {
   archived: boolean
 }
 
+/** A Needs-you item hidden by an active snooze, for the Snoozed view. */
+export interface SnoozedVM extends ItemVM {
+  /** When the snooze ends (epoch seconds) and the same time in the page format. */
+  until: number
+  untilText: string
+}
+
 export interface PageModel {
   loading: boolean
   headline: string
@@ -175,6 +184,10 @@ export interface PageModel {
   /** True when Needs you has nothing at all (before search/filter) once the first load is complete, for the calm
    * empty state. */
   needsYouEmpty: boolean
+  /** Items hidden by an active snooze (after search and bot filter), soonest to resurface first. */
+  snoozed: SnoozedVM[]
+  /** All actively snoozed items before search/filter, for the toggle count. */
+  snoozedCount: number
   needsYouGaps: string[]
   totals: string | null
   /** The same figures as `totals`, one per phone chip (null exactly when `totals` is). */
@@ -212,6 +225,7 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
   const botName = item.bot === null ? t('needsYou.unassigned') : item.bot
   const base = {
     rec: recLabel(item, t),
+    recFull: recLabel(item, t, true),
     key: item.key,
     item,
     tag: t(`tags.${item.kind}`),
@@ -386,6 +400,13 @@ export function buildPage(input: PageInput): PageModel {
     .map(i => itemVM(i, now, tz, t))
     .filter(vm => botOk(vm.bot) && matchesQuery([...vm.search, vm.title.title, vm.title.id], query))
 
+  const untilByKey = new Map(state.snoozes.map(sn => [sn.key, sn.until]))
+  const snoozed: SnoozedVM[] = classified.snoozed
+    .map(i => ({ vm: itemVM(i, now, tz, t), until: untilByKey.get(i.key) ?? 0 }))
+    .filter(({ vm }) => botOk(vm.bot) && matchesQuery([...vm.search, vm.title.title, vm.title.id], query))
+    .sort((a, b) => a.until - b.until)
+    .map(({ vm, until }) => ({ ...vm, until, untilText: formatClock(until, now, tz) }))
+
   // Bot rows.
   const cronBy = new Map((summary?.cron ?? []).map(c => [c.profile, c]))
   const gatewayBy = new Map(profiles.map(p => [p.profile, p]))
@@ -485,6 +506,8 @@ export function buildPage(input: PageInput): PageModel {
     since: sinceLine(since, now, tz, t),
     needsYou,
     needsYouEmpty: !loading && classified.needsYou.length === 0,
+    snoozed,
+    snoozedCount: classified.snoozed.length,
     needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],
     // Board-scoped counts; when any other source (a profile's job state or gateway, the saved state) is missing
     // or the saved state is still pending they are labeled as not complete, never presented as the whole picture.
@@ -516,6 +539,7 @@ export function pageStrings(m: PageModel): string[] {
     const title = i.title.id === null ? i.title.title : cardNameText({ title: i.title.title, id: i.title.id })
     out.push(i.tag, i.wait, title, ...(i.line === null ? [] : [i.line]))
   }
+  for (const i of m.snoozed) out.push(i.tag, i.untilText, i.title.title)
   for (const b of m.bots) {
     out.push(b.cron, ...b.notes, ...b.jobs.map(j => j.line), ...b.parts.map(p => (p.kind === 'card' ? '' : p.text)))
     out.push(...b.phoneParts.map(p => (p.kind === 'card' ? '' : p.text)))

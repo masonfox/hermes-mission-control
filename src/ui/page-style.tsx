@@ -24,8 +24,24 @@ export const NARROW_ATTR = 'data-mc-narrow'
 export const XPANEL_ATTR = 'data-mc-xpanel'
 export const EYEBROW_ATTR = 'data-mc-eyebrow'
 export const TOOLBAR_ATTR = 'data-mc-toolbar'
+/** A row's clickable head; the In-flight "N waiting on you" link; the "Show archived / Show snoozed" toggle row. */
+export const ROWHEAD_ATTR = 'data-mc-rowhead'
+export const WAITLINK_ATTR = 'data-mc-waitlink'
+export const TOGGLE_ATTR = 'data-mc-toggle'
+export const KBDHINT_ATTR = 'data-mc-kbdhint'
 
-import { ICON_ATTR, RUN_ATTR, VBODY_ATTR, VIEWER_ATTR } from './viewer-style.ts'
+import {
+  ICON_ATTR,
+  RUN_ATTR,
+  VACTIONS_ATTR,
+  VBODY_ATTR,
+  VCLOSE_ATTR,
+  VHEAD_ATTR,
+  VHINT_ATTR,
+  VIEWER_ATTR,
+  VNARROW_ATTR,
+  VSTEP_ATTR
+} from './viewer-style.ts'
 
 const PA = `[${PHONE_ACTIONS_ATTR}][${PHONE_ACTIONS_ATTR}]`
 
@@ -84,7 +100,35 @@ export const PAGE_CSS = [
   `[${NARROW_ATTR}] [${EYEBROW_ATTR}] button{min-height:44px;display:inline-flex;align-items:center;padding:0 2px}`,
   `[${NARROW_ATTR}] [${TOOLBAR_ATTR}] button{min-height:44px;min-width:44px;justify-content:center}`,
   `[${NARROW_ATTR}] [${TOOLBAR_ATTR}] input{min-height:44px;box-sizing:border-box}`,
-  `[${NARROW_ATTR}] input,[${NARROW_ATTR}] textarea,[${VPHONE_ATTR}] textarea{font-size:16px}`
+  `[${NARROW_ATTR}] input,[${NARROW_ATTR}] textarea,[${VPHONE_ATTR}] textarea{font-size:16px}`,
+  // Phone only (mobile-polish). Row heads (In-flight bot rows) and the Show archived / Show snoozed toggles are 44 px
+  // targets; the In-flight "N waiting on you" link and the totals' "N snoozed" chip grow their tap area to 44 px
+  // without moving the text around them (padding out, the same amount of negative margin back); the Snoozed rows'
+  // Unsnooze button is 44 px. The long main-action label (a recommended option, shown whole) wraps instead of clipping.
+  `[${NARROW_ATTR}] [${ROWHEAD_ATTR}]{min-height:44px;box-sizing:border-box}`,
+  `[${NARROW_ATTR}] [${TOGGLE_ATTR}] button,[${NARROW_ATTR}] [data-mc-snoozed-row] button,[${NARROW_ATTR}] [data-mc-chip-action]{min-height:44px;justify-content:center}`,
+  `[${NARROW_ATTR}] [${WAITLINK_ATTR}]{display:inline-block;padding:13px 6px !important;margin:-13px -6px !important;vertical-align:baseline}`,
+  `${PA}>button{white-space:normal;height:auto;overflow-wrap:anywhere;line-height:1.3;padding-top:8px;padding-bottom:8px}`,
+  // Phone, short viewport (landscape, ~390 px tall). The report viewer's header collapses to one row (title | stepper |
+  // close) and its footer drops the keyboard hint and shows a 2-line reply box. While the reply box is open the footer
+  // is no longer pinned under the report: the dialog scrolls as one column (header stays on top), so the report text
+  // and the reply box share the screen instead of the box taking half of it (and the on-screen keyboard the rest).
+  `@media (max-height:500px){`,
+  `[${VNARROW_ATTR}] [${VHEAD_ATTR}]{grid-template-columns:minmax(0,1fr) auto auto !important}`,
+  `[${VNARROW_ATTR}] [${VSTEP_ATTR}]{grid-column:2 !important;grid-row:1 !important;margin:0 !important}`,
+  `[${VNARROW_ATTR}] [${VCLOSE_ATTR}]{grid-column:3 !important;grid-row:1 !important}`,
+  `[${VNARROW_ATTR}] footer{padding-top:6px !important;gap:6px !important}`,
+  `[${VNARROW_ATTR}] footer textarea[${FIELD_ATTR}][${FIELD_ATTR}]{height:52px;min-height:0;resize:none}`,
+  `[${VNARROW_ATTR}] [${VACTIONS_ATTR}]{display:grid !important;grid-template-columns:none !important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}`,
+  `[${VNARROW_ATTR}] [${VACTIONS_ATTR}]>button:first-child{grid-column:auto !important}`,
+  `[${VNARROW_ATTR}] [${VHINT_ATTR}]{display:none}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(footer textarea){display:block !important;overflow-y:auto !important;overscroll-behavior:contain}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(footer textarea) [${VHEAD_ATTR}]{position:sticky;top:0;z-index:2;background:var(--ui-bg-chrome)}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(footer textarea) [${VBODY_ATTR}]{overflow:visible !important;padding-bottom:14px !important}`,
+  `[${VNARROW_ATTR}] [role=dialog]:has(footer textarea) footer{position:static !important;box-shadow:none !important}`,
+  `}`,
+  // Touch devices have no j/k/Enter: the shortcut hint is not shown there.
+  `@media (hover:none) and (pointer:coarse){[${KBDHINT_ATTR}]{display:none}}`
 ].join('\n')
 
 /** Rendered once by the page. */

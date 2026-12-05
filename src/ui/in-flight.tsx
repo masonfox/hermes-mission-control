@@ -3,6 +3,7 @@
 import { Codicon, StatusDot } from '@hermes/plugin-sdk'
 import type { BotRowVM, JobVM } from '../core/page-model.ts'
 import { usePage } from './page-ctl.tsx'
+import { WAITLINK_ATTR } from './page-style.tsx'
 import { CardTitle, Row } from './parts.tsx'
 import { color, s } from './styles.ts'
 
@@ -51,6 +52,7 @@ function StatusLine(props: { row: BotRowVM }) {
                   e.stopPropagation()
                   ctl.filterToBot(row.bot)
                 }}
+                {...{ [WAITLINK_ATTR]: '' }}
                 style={s.link}
                 type="button"
               >

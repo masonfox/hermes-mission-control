@@ -1,0 +1,297 @@
+{
+  "360": {
+    "list": {
+      "counts": {
+        "small": 9,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"Board ↗\" 46x17",
+        "button \"Scheduled jobs ↗\" 100x17",
+        "input \"\" 224x19",
+        "button \"All bots ▾\" 80x25",
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 325x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 325x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "hintFooter": true,
+    "expanded": {
+      "counts": {
+        "small": 15,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 15,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"Board ↗\" 46x17",
+        "button \"Scheduled jobs ↗\" 100x17",
+        "input \"\" 224x19",
+        "button \"All bots ▾\" 80x25",
+        "button \"Arm it\" 277x24",
+        "button \"Wait a night\" 277x24",
+        "button \"Snooze ▾\" 79x25",
+        "button \"Send & resume\" 108x25",
+        "button \"Send note\" 79x25",
+        "button \"Open thread →\" 88x23",
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 325x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 325x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "expandedArmItCount": 3,
+    "expandedEmptyActionRow": 1,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 25
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 25
+      }
+    ],
+    "kebabRect": {
+      "top": 465,
+      "bottom": 501
+    },
+    "longRecCollapsed": [
+      "Keep follow-up logs for thirty days…",
+      "Merge it now and rely on the release…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "Keep follow-up logs for thirty days…",
+      "Keep every follow-up log for ninety…",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release…"
+    ],
+    "snoozedChipIsButton": false
+  },
+  "390": {
+    "list": {
+      "counts": {
+        "small": 9,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"Board ↗\" 46x17",
+        "button \"Scheduled jobs ↗\" 100x17",
+        "input \"\" 254x19",
+        "button \"All bots ▾\" 80x25",
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 355x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 355x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "hintFooter": true,
+    "expanded": {
+      "counts": {
+        "small": 15,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 15,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"Board ↗\" 46x17",
+        "button \"Scheduled jobs ↗\" 100x17",
+        "input \"\" 254x19",
+        "button \"All bots ▾\" 80x25",
+        "button \"Arm it\" 307x24",
+        "button \"Wait a night\" 307x24",
+        "button \"Snooze ▾\" 79x25",
+        "button \"Send & resume\" 108x25",
+        "button \"Send note\" 79x25",
+        "button \"Open thread →\" 88x23",
+        "button \"1 waiting on you\" 97x19",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 355x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 355x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "expandedArmItCount": 3,
+    "expandedEmptyActionRow": 1,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 25
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 25
+      }
+    ],
+    "kebabRect": {
+      "top": 465,
+      "bottom": 501
+    },
+    "longRecCollapsed": [
+      "Keep follow-up logs for thirty days…",
+      "Merge it now and rely on the release…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "Keep follow-up logs for thirty days…",
+      "Keep every follow-up log for ninety…",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release…"
+    ],
+    "snoozedChipIsButton": false
+  },
+  "430": {
+    "list": {
+      "counts": {
+        "small": 11,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 7,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"Board ↗\" 46x17",
+        "button \"Scheduled jobs ↗\" 100x17",
+        "input \"\" 294x19",
+        "button \"All bots ▾\" 80x25",
+        "div \"default 3 scheduled cards · 1 waiting on\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"ops 2 scheduled cards · 1 waiting on you\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 395x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 395x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "hintFooter": true,
+    "expanded": {
+      "counts": {
+        "small": 17,
+        "overflow": 0,
+        "clipped": 0,
+        "contrast": 15,
+        "overlaps": 0
+      },
+      "small": [
+        "button \"Board ↗\" 46x17",
+        "button \"Scheduled jobs ↗\" 100x17",
+        "input \"\" 294x19",
+        "button \"All bots ▾\" 80x25",
+        "button \"Arm it\" 347x24",
+        "button \"Wait a night\" 347x24",
+        "button \"Snooze ▾\" 79x25",
+        "button \"Send & resume\" 108x25",
+        "button \"Send note\" 79x25",
+        "button \"Open thread →\" 88x23",
+        "div \"default 3 scheduled cards · 1 waiting on\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"ops 2 scheduled cards · 1 waiting on you\" 395x39",
+        "button \"1 waiting on you\" 97x19",
+        "div \"dev Idle ›\" 395x39",
+        "div \"librarian Idle · 2 waiting on you ›\" 395x39",
+        "button \"2 waiting on you\" 99x19"
+      ]
+    },
+    "expandedArmItCount": 3,
+    "expandedEmptyActionRow": 1,
+    "snoozeMenu": [
+      {
+        "text": "Later today2:30 PM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "TomorrowSat 9:00 AM",
+        "w": 175,
+        "h": 25
+      },
+      {
+        "text": "Next weekMon 9:00 AM",
+        "w": 175,
+        "h": 25
+      }
+    ],
+    "kebabMenu": [
+      {
+        "text": "Resume without reply",
+        "w": 170,
+        "h": 25
+      }
+    ],
+    "kebabRect": {
+      "top": 446,
+      "bottom": 482
+    },
+    "longRecCollapsed": [
+      "Keep follow-up logs for thirty days…",
+      "Merge it now and rely on the release…"
+    ],
+    "longRecClipped": [],
+    "longRecExpanded": [
+      "Keep follow-up logs for thirty days…",
+      "Keep every follow-up log for ninety…",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "Merge it now and rely on the release…"
+    ],
+    "snoozedChipIsButton": false
+  },
+  "landscape": {
+    "pane": 390,
+    "header": 107,
+    "body": 92,
+    "footer": 191,
+    "footerPinned": true,
+    "readable": 92,
+    "small": [
+      "button \"Board ↗\" 46x17",
+      "button \"Scheduled jobs ↗\" 100x17",
+      "input \"\" 708x19",
+      "button \"All bots ▾\" 80x25",
+      "div \"default 2 scheduled cards ›\" 809x39",
+      "div \"ops 1 running · Migrate Honcho DB backup\" 809x39",
+      "div \"dev 1 ready ›\" 809x39",
+      "div \"librarian Idle ›\" 809x39"
+    ]
+  }
+}

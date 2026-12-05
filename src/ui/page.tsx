@@ -43,10 +43,11 @@ import { KEYS, POLL } from '../data/keys.ts'
 import { archiveReadFirst } from '../data/state-ops.ts'
 import { useMC } from './context.tsx'
 import { InFlightSection } from './in-flight.tsx'
-import { holdDecision, holdReview, NeedsYouSection } from './needs-you.tsx'
+import { holdDecision, holdReview, NeedsYouSection, SnoozedSection } from './needs-you.tsx'
 import type { HeldAction, PageCtl, ResumeFailure } from './page-ctl.tsx'
 import { PageCtx } from './page-ctl.tsx'
-import { EYEBROW_ATTR, NARROW_ATTR, PageStyle, TOOLBAR_ATTR } from './page-style.tsx'
+import { EYEBROW_ATTR, KBDHINT_ATTR, NARROW_ATTR, PageStyle, TOOLBAR_ATTR } from './page-style.tsx'
+import { MenuRow } from './parts.tsx'
 import { currentHash, historyBack, listenUrl, pushViewerUrl, replaceViewerUrl } from './report-nav.ts'
 import { ReportViewer } from './report-viewer.tsx'
 import { ReportsSection } from './reports.tsx'
@@ -100,15 +101,29 @@ function Section(props: {
 
 /** In-flight totals on phone (design D5): a two-column grid of chips, one figure per chip, so no figure is ever
  * split across lines; "waiting on you" keeps the accent color. A not-complete note follows the chips. */
-function TotalsChips(props: { parts: TotalsPart[]; note: string | null }) {
+function TotalsChips(props: { parts: TotalsPart[]; note: string | null; onSnoozed: () => void }) {
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       <div data-mc-chips="" style={s.chipGrid}>
-        {props.parts.map(p => (
-          <span key={p.key} style={p.accent ? { ...s.totalChip, color: color.accent } : s.totalChip} title={p.text}>
-            {p.text}
-          </span>
-        ))}
+        {props.parts.map(p =>
+          // The "N snoozed" chip opens the Snoozed view under Needs you (it used to be inert text).
+          p.key === 'snoozed' ? (
+            <button
+              data-mc-chip-action=""
+              key={p.key}
+              onClick={props.onSnoozed}
+              style={{ ...s.totalChip, background: 'transparent', cursor: 'pointer', font: 'inherit', fontSize: 12 }}
+              title={p.text}
+              type="button"
+            >
+              {p.text}
+            </button>
+          ) : (
+            <span key={p.key} style={p.accent ? { ...s.totalChip, color: color.accent } : s.totalChip} title={p.text}>
+              {p.text}
+            </span>
+          )
+        )}
       </div>
       {props.note === null ? null : <div>{props.note}</div>}
     </div>
@@ -147,6 +162,7 @@ export function MissionControlPage() {
   const [bot, setBot] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
+  const [showSnoozed, setShowSnoozed] = useState(false)
 
   const model = useMemo(
     () =>
@@ -331,6 +347,11 @@ export function MissionControlPage() {
   const rowEls = useRef(new Map<string, HTMLElement>())
   const rootRef = useRef<HTMLElement | null>(null)
   const needsYouRef = useRef<HTMLElement | null>(null)
+  // The totals' "N snoozed" chip: open the Snoozed view under Needs you and bring that section to the top.
+  const openSnoozed = () => {
+    setShowSnoozed(true)
+    needsYouRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
 
   // Single expanded item (needs-you-queue): expanding a Needs-you item collapses any other Needs-you item. In
   // flight and Reports rows keep expanding independently.
@@ -812,11 +833,13 @@ export function MissionControlPage() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setBot(null)}>{t('page.allBots')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setBot(null)}>
+                    <MenuRow>{t('page.allBots')}</MenuRow>
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {model.botOptions.map(b => (
                     <DropdownMenuItem key={b} onSelect={() => setBot(b)}>
-                      {b}
+                      <MenuRow>{b}</MenuRow>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -838,12 +861,18 @@ export function MissionControlPage() {
               gaps={model.needsYouGaps}
               items={model.needsYou}
             />
+            <SnoozedSection
+              count={model.snoozedCount}
+              items={model.snoozed}
+              onToggle={() => setShowSnoozed(v => !v)}
+              open={showSnoozed}
+            />
           </Section>
 
           <Section
             aside={
               narrow && model.totalsParts !== null ? (
-                <TotalsChips note={model.totalsNote} parts={model.totalsParts} />
+                <TotalsChips note={model.totalsNote} onSnoozed={openSnoozed} parts={model.totalsParts} />
               ) : (
                 model.totals
               )
@@ -871,23 +900,26 @@ export function MissionControlPage() {
             />
           </Section>
 
-          <footer style={s.footer}>
-            <span>
-              <Kbd>j</Kbd> <Kbd>k</Kbd> {t('keyboard.move')}
-            </span>
-            <span>
-              <Kbd>Enter</Kbd> {t('keyboard.open')}
-            </span>
-            <span>
-              <Kbd>a</Kbd> {t('keyboard.approve')}
-            </span>
-            <span>
-              <Kbd>e</Kbd> {t('keyboard.doneArchive')}
-            </span>
-            <span>
-              <Kbd>s</Kbd> {t('keyboard.snooze')}
-            </span>
-          </footer>
+          {/* The j/k/Enter hint is for a keyboard: not rendered on a phone (and hidden on any touch-only device). */}
+          {narrow ? null : (
+            <footer {...{ [KBDHINT_ATTR]: '' }} style={s.footer}>
+              <span>
+                <Kbd>j</Kbd> <Kbd>k</Kbd> {t('keyboard.move')}
+              </span>
+              <span>
+                <Kbd>Enter</Kbd> {t('keyboard.open')}
+              </span>
+              <span>
+                <Kbd>a</Kbd> {t('keyboard.approve')}
+              </span>
+              <span>
+                <Kbd>e</Kbd> {t('keyboard.doneArchive')}
+              </span>
+              <span>
+                <Kbd>s</Kbd> {t('keyboard.snooze')}
+              </span>
+            </footer>
+          )}
         </main>
         {target === null ? null : (
           <ReportViewer group={target.group} onClose={closeReport} onSelect={selectRun} run={target.run} />

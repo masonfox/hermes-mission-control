@@ -13,7 +13,7 @@ import {
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import type { ApprovalItem, ClarifyItem, DecisionItem, FailedItem, ReviewItem } from '../core/classify.ts'
-import type { ItemVM } from '../core/page-model.ts'
+import type { ItemVM, SnoozedVM } from '../core/page-model.ts'
 import type { DecisionButton, ResumeKind } from '../core/view-model.ts'
 import {
   answerNote,
@@ -36,7 +36,7 @@ import { useMC } from './context.tsx'
 import type { PageCtl } from './page-ctl.tsx'
 import { usePage } from './page-ctl.tsx'
 import { XPANEL_ATTR } from './page-style.tsx'
-import { CardTitle, ChipText, Clamp, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
+import { CardTitle, ChipText, Clamp, MenuRow, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
 import { color, s } from './styles.ts'
 
 export function NeedsYouSection(props: {
@@ -67,6 +67,44 @@ export function NeedsYouSection(props: {
         <ItemRow failedSession={props.failedSessions.get(vm.key) ?? null} key={vm.key} vm={vm} />
       ))}
     </>
+  )
+}
+
+/** Snoozed items behind a toggle under the active list: title, source and when each resurfaces, with Unsnooze. */
+export function SnoozedSection(props: { items: SnoozedVM[]; count: number; open: boolean; onToggle: () => void }) {
+  const ctl = usePage()
+  return (
+    <div data-mc-snoozed="">
+      <div data-mc-toggle="" style={{ padding: '6px 12px 8px' }}>
+        <Button onClick={props.onToggle} size="sm" variant="text">
+          {`${props.open ? ctl.t('actions.hideSnoozed') : ctl.t('actions.showSnoozed')} (${props.count})`}
+        </Button>
+      </div>
+      {props.open ? (
+        <>
+          {props.items.length === 0 ? <div style={s.empty}>{ctl.t('needsYou.snoozedEmpty')}</div> : null}
+          {props.items.map(vm => (
+            <div
+              data-mc-snoozed-row={vm.key}
+              key={vm.key}
+              style={{ ...s.row, display: 'flex', alignItems: 'center', gap: 8 }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={s.small}>
+                  {vm.title.id === null ? vm.title.title : `${vm.title.title} · ${vm.title.id}`}
+                </div>
+                <div style={{ ...s.small, ...s.dim }}>
+                  {`${vm.tag} · ${vm.botName} · ${ctl.t('needsYou.snoozedResurface', vm.untilText)}`}
+                </div>
+              </div>
+              <Button onClick={() => void ctl.stateOp({ op: 'unsnooze', key: vm.key })} size="sm" variant="ghost">
+                {ctl.t('actions.unsnooze')}
+              </Button>
+            </div>
+          ))}
+        </>
+      ) : null}
+    </div>
   )
 }
 
@@ -192,7 +230,7 @@ function MoreMenu(props: { vm: ItemVM; item: DecisionItem }) {
       <DropdownMenuContent align="end">
         {entries.map(e => (
           <DropdownMenuItem key={e.id} onSelect={() => holdResume(ctl, props.vm, props.item, 'resume-only')}>
-            {e.label}
+            <MenuRow>{e.label}</MenuRow>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -212,7 +250,9 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
   const main = rowMainAction(item, ctl.t)
   const menu = item.kind === 'decision' && isBlockedCard(item) ? <MoreMenu item={item} vm={vm} /> : null
   // Expanded, the panel holds the main action; the row keeps only ⋯.
-  if (props.expanded) return props.phone === true ? <PhoneActions count={0} menu={menu} /> : menu
+  // Phone, expanded: no action row at all. A row holding only ⋯ was an empty band; the ⋯ now sits with the panel's own
+  // actions (DecisionPanel).
+  if (props.expanded) return props.phone === true ? null : menu
   let control: ReactNode = null
   if (main.kind === 'decide' && item.kind === 'decision') {
     const b = main.button
@@ -223,7 +263,7 @@ function RowActions(props: { vm: ItemVM; failedSession: string | null; expanded:
         size="sm"
         variant={b.variant}
       >
-        {b.label}
+        {props.phone === true ? b.fullLabel : b.label}
       </Button>
     )
   } else if (main.kind === 'review' && item.kind === 'review') {
@@ -346,7 +386,9 @@ function FailureBar(props: { itemKey: string; eventId: number | null }) {
 function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: boolean }) {
   const ctl = usePage()
   const { vm } = props
-  const meta = rowMeta(vm, ctl.t)
+  // Phone: the whole recommendation (not the 40-character clamp), and none at all once expanded, because the
+  // recommends panel below then shows it (as the filled button) instead of a third copy.
+  const meta = rowMeta(ctl.narrow ? { ...vm, rec: props.expanded ? null : vm.recFull } : vm, ctl.t)
   const tag = <span style={s.tag}>{vm.tag}</span>
   const wait = <span style={vm.stale ? { color: color.stale } : undefined}>{meta.wait}</span>
   const notes = (
@@ -547,6 +589,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
               {send.note.label}
             </Button>
             {send.helper === null ? null : <span style={s.helper}>{send.helper}</span>}
+            {ctl.narrow ? <MoreMenu item={item} vm={vm} /> : null}
           </>
         ) : null}
         {buttons.length === 0 ? <SnoozeMenu itemKey={vm.key} /> : null}
@@ -574,7 +617,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
     <RecommendsPanel
       head={ask.recommendationUnclear ? ctl.t('needsYou.recommendationUnclear') : ctl.t('needsYou.recommends', bot)}
       rationale={ask.recommendationNote ?? null}
-      recommendation={recommended === null ? null : recommendationDisplay(recommended.fullLabel)}
+      recommendation={recommended === null || ctl.narrow ? null : recommendationDisplay(recommended.fullLabel)}
     >
       <div style={s.stack}>
         {buttons.map(b => (
@@ -587,7 +630,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
             title={b.fullLabel}
             variant={b.variant}
           >
-            {b.label}
+            {ctl.narrow ? b.fullLabel : b.label}
           </Button>
         ))}
         {hasApproveWithNote(ask) ? (
@@ -656,7 +699,7 @@ function ReviewPanel(props: { item: ReviewItem; vm: ItemVM }) {
     <RecommendsPanel
       head={ctl.t('needsYou.recommends', bot)}
       rationale={null}
-      recommendation={buttons.find(b => b.recommended)?.label ?? null}
+      recommendation={ctl.narrow ? null : (buttons.find(b => b.recommended)?.label ?? null)}
     >
       <div style={s.stack}>
         {buttons.map(b => (

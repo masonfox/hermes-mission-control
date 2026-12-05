@@ -98,9 +98,14 @@ export const en = {
     showArchived: 'Show archived',
     hideArchived: 'Hide archived',
     unarchive: 'Unarchive',
-    refresh: 'Refresh'
+    refresh: 'Refresh',
+    showSnoozed: 'Show snoozed',
+    hideSnoozed: 'Hide snoozed',
+    unsnooze: 'Unsnooze'
   },
   needsYou: {
+    snoozedEmpty: 'No snoozed items',
+    snoozedResurface: (time: string) => `Back in Needs you ${time}`,
     empty: 'Nothing needs you',
     emptyDetail: 'Every bot is working or waiting on something other than you.',
     replyHelper: 'Type a reply to enable',
