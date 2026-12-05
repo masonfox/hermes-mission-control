@@ -373,32 +373,21 @@ test('phone: the id moves from the title to the start of the meta row; hyphenate
   assert.equal(tagStyle?.color, 'var(--ui-text-tertiary)')
 })
 
-test('phone: expanded, the id returns inline in the title and leaves the meta row (no empty row, no stray middot)', async () => {
+test('phone: a tap opens the sheet (the row does not expand); the sheet title carries the id inline, the row keeps it in the meta row', async () => {
   const p = await mountPage({ narrow: true, summary: withDeadMansSwitch })
+  // Collapsed: the id leads the meta row, with the recommendation after it.
+  const before = p.within(p.head('t_9f2c1a77') as HostNode)
+  assert.ok(before.some(n => n.type === 'div' && p.text(n) === 't_9f2c1a77 · Rec: Arm it.'))
   p.expand('t_9f2c1a77')
-  const head = p.within(p.head('t_9f2c1a77') as HostNode)
+  assert.equal(expanded(p, 't_9f2c1a77'), false, 'the row must not expand in place')
+  assert.equal(p.head('t_9f2c1a77')?.props['aria-haspopup'], 'dialog')
+  const sheet = p.sheet()
+  assert.ok(sheet, 'no sheet')
+  const inSheet = p.within(sheet)
   assert.ok(
-    head.some(n => n.type === 'span' && p.text(n) === '(t_9f2c1a77)'),
-    'no inline id in the title'
+    inSheet.some(n => n.type === 'span' && p.text(n) === '(t_9f2c1a77)'),
+    'no inline id in the sheet title'
   )
-  assert.equal(
-    head.some(n => n.type === 'div' && p.text(n).startsWith('t_9f2c1a77')),
-    false
-  )
-  // The recommendation is not repeated on the meta line while expanded: the recommends panel shows it (N11).
-  assert.equal(
-    head.some(n => n.type === 'div' && p.text(n).startsWith('Rec:')),
-    false,
-    'Rec line repeats the recommends panel'
-  )
-  // Collapsed again: the id moves back to the start of the meta row.
-  p.expand('t_9f2c1a77')
-  const again = p.within(p.head('t_9f2c1a77') as HostNode)
-  assert.equal(
-    again.some(n => p.text(n) === '(t_9f2c1a77)'),
-    false
-  )
-  assert.ok(again.some(n => n.type === 'div' && p.text(n) === 't_9f2c1a77 · Rec: Arm it.'))
 })
 
 test('phone: each collapsed row puts its actions in a data-mc-phone-actions row; ⋯ is last on blocked cards', async () => {
@@ -435,16 +424,10 @@ test('phone: each collapsed row puts its actions in a data-mc-phone-actions row;
     ['POST /cards/t_9f2c1a77/answer']
   )
   assert.equal((w[0]?.params as { decision?: string } | undefined)?.decision, 'arm')
-  // Expanded, the row has no action row (no empty band holding a lone ⋯); ⋯ sits with the panel's own actions.
+  // Opening the row shows the sheet, whose panel keeps ⋯ with its own actions (the row never expands).
   p.expand('t_9f2c1a77')
-  assert.equal(
-    p.within(p.row('t_9f2c1a77')).some(n => n.props['data-mc-phone-actions'] !== undefined),
-    false,
-    'empty phone action row while expanded'
-  )
-  const more = p
-    .within(p.row('t_9f2c1a77'))
-    .filter(n => n.type === 'Button' && n.props['aria-label'] === 'More actions')
+  assert.equal(expanded(p, 't_9f2c1a77'), false)
+  const more = p.within(p.sheet()).filter(n => n.type === 'Button' && n.props['aria-label'] === 'More actions')
   assert.equal(more.length, 1)
 })
 

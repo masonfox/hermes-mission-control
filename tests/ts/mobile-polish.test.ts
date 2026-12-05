@@ -45,10 +45,10 @@ test('N8: on desktop the clamped labels are unchanged', async () => {
   assert.ok(row.some(n => n.type === 'Button' && p.text(n).endsWith('…')))
 })
 
-test('N8: expanded on a phone, every option button shows its whole label', async () => {
+test('N8: on a phone the sheet shows every option button shows its whole label', async () => {
   const p = await mountPage({ narrow: true, summary: withLongOption })
   p.expand('t_7f0a0001')
-  const buttons = p.within(p.row('t_7f0a0001')).filter(n => n.type === 'Button')
+  const buttons = p.within(p.sheet()).filter(n => n.type === 'Button')
   assert.ok(buttons.some(b => p.text(b) === LONG))
   assert.equal(
     buttons.some(b => p.text(b).endsWith('…')),
@@ -56,10 +56,10 @@ test('N8: expanded on a phone, every option button shows its whole label', async
   )
 })
 
-test('N11: expanded on a phone the recommendation is not repeated as a bold line above its own button', async () => {
+test('N11: in the phone sheet the recommendation is not repeated as a bold line above its own button', async () => {
   const p = await mountPage({ narrow: true, summary: withLongOption })
   p.expand('t_7f0a0001')
-  const rec = p.within(p.row('t_7f0a0001')).filter(n => n.type === 'div' && p.text(n) === LONG)
+  const rec = p.within(p.sheet()).filter(n => n.type === 'div' && p.text(n) === LONG)
   assert.equal(rec.length, 0)
 })
 

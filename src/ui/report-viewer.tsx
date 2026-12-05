@@ -19,6 +19,8 @@ import { usePage } from './page-ctl.tsx'
 import { RAIL_ATTR, VPHONE_ATTR } from './page-style.tsx'
 import { OpenThread, ReplyBox } from './parts.tsx'
 import { setUnreadLocally } from './reports.tsx'
+import type { IconName } from './sheet.tsx'
+import { PhoneIcon, trapTab, within } from './sheet.tsx'
 import { color, s } from './styles.ts'
 import {
   ICON_ATTR,
@@ -34,67 +36,12 @@ import {
   v
 } from './viewer-style.ts'
 
-const FOCUSABLE =
-  'button:not([disabled]),a[href],textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
 const TITLE_ID = 'mc-viewer-title'
 const META_ID = 'mc-viewer-meta'
 
 function isTyping(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
-}
-
-/** Every element inside `root`, in document order (the viewer only ever looks inside its own dialog). */
-function within(root: HTMLElement): HTMLElement[] {
-  return [...root.getElementsByTagName('*')].filter((el): el is HTMLElement => el instanceof HTMLElement)
-}
-
-/** Keeps Tab and Shift+Tab inside `root`. */
-function trapTab(e: KeyboardEvent, root: HTMLElement): void {
-  const items = within(root).filter(el => el.matches(FOCUSABLE) && el.getClientRects().length > 0)
-  const first = items[0]
-  const last = items[items.length - 1]
-  if (first === undefined || last === undefined) {
-    e.preventDefault()
-    root.focus()
-    return
-  }
-  const active = document.activeElement
-  if (active === null || !root.contains(active) || active === root) {
-    e.preventDefault()
-    ;(e.shiftKey ? last : first).focus()
-  } else if (e.shiftKey && active === first) {
-    e.preventDefault()
-    last.focus()
-  } else if (!e.shiftKey && active === last) {
-    e.preventDefault()
-    first.focus()
-  }
-}
-
-type IconName = 'prev' | 'next' | 'close' | 'caret'
-
-const ICON_PATHS: Record<IconName, string> = {
-  prev: 'M12.5 5.5 6 12l6.5 6.5',
-  next: 'M9.5 5.5 16 12l-6.5 6.5',
-  close: 'M6 6l12 12M18 6 6 18',
-  caret: 'M6.5 9.5 12 15l5.5-5.5'
-}
-
-/** A 24 px stroke icon for the phone viewer: the text glyphs (‹ › ✕ ▾) draw hairline strokes about 5 px wide there. */
-function PhoneIcon(props: { name: IconName; size?: number }) {
-  const size = props.size ?? 24
-  return (
-    <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}>
-      <path
-        d={ICON_PATHS[props.name]}
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2.25}
-      />
-    </svg>
-  )
 }
 
 export function ReportViewer(props: {

@@ -37,6 +37,7 @@ import type { PageCtl } from './page-ctl.tsx'
 import { usePage } from './page-ctl.tsx'
 import { XPANEL_ATTR } from './page-style.tsx'
 import { CardTitle, ChipText, Clamp, MenuRow, OpenThread, PendingBar, ReplyBox, Row, SnoozeMenu } from './parts.tsx'
+import { PhoneSheet } from './sheet.tsx'
 import { color, s } from './styles.ts'
 
 export function NeedsYouSection(props: {
@@ -390,7 +391,7 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
   // recommends panel below then shows it (as the filled button) instead of a third copy.
   const meta = rowMeta(ctl.narrow ? { ...vm, rec: props.expanded ? null : vm.recFull } : vm, ctl.t)
   const tag = <span style={s.tag}>{vm.tag}</span>
-  const wait = <span style={vm.stale ? { color: color.stale } : undefined}>{meta.wait}</span>
+  const wait = <span style={vm.aged ? { color: color.stale } : undefined}>{meta.wait}</span>
   const notes = (
     <>
       <PendingBar itemKey={vm.key} />
@@ -410,7 +411,7 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
             <span style={s.phoneTag}>{vm.tag}</span>
             <span style={s.phoneBot}>{meta.bot}</span>
           </span>
-          <span style={vm.stale ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
+          <span style={vm.aged ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{meta.wait}</span>
         </div>
         <div style={s.phoneTitle}>
           <CardTitle
@@ -458,21 +459,90 @@ function ItemHead(props: { vm: ItemVM; failedSession: string | null; expanded: b
 function ItemRow(props: { vm: ItemVM; failedSession: string | null }) {
   const ctl = usePage()
   const { vm } = props
-  const item = vm.item
   const expanded = ctl.isExpanded(vm.key)
+  // Phone: the row opens the item's sheet (popup) instead of expanding in place; desktop is unchanged.
+  if (ctl.narrow) {
+    return (
+      <Row
+        chevron="always"
+        head={<ItemHead expanded={false} failedSession={props.failedSession} vm={vm} />}
+        id={vm.key}
+        popup
+      />
+    )
+  }
   return (
     <Row
       chevron="expanded"
       head={<ItemHead expanded={expanded} failedSession={props.failedSession} vm={vm} />}
       id={vm.key}
-      {...(ctl.narrow ? {} : { trail: <RowActions expanded={expanded} failedSession={props.failedSession} vm={vm} /> })}
+      trail={<RowActions expanded={expanded} failedSession={props.failedSession} vm={vm} />}
     >
+      <ItemPanel failedSession={props.failedSession} vm={vm} />
+    </Row>
+  )
+}
+
+/** The per-type panel of an item: the one body shared by the desktop in-place expansion and the phone sheet. */
+function ItemPanel(props: { vm: ItemVM; failedSession: string | null }) {
+  const { vm } = props
+  const item = vm.item
+  return (
+    <>
       {item.kind === 'decision' ? <DecisionPanel item={item} vm={vm} /> : null}
       {item.kind === 'review' ? <ReviewPanel item={item} vm={vm} /> : null}
       {item.kind === 'approval' ? <ApprovalPanel item={item} vm={vm} /> : null}
       {item.kind === 'clarify' ? <ClarifyPanel item={item} vm={vm} /> : null}
       {item.kind === 'failed' ? <FailedPanel item={item} sessionId={props.failedSession} vm={vm} /> : null}
-    </Row>
+    </>
+  )
+}
+
+/**
+ * The phone sheet of a Needs-you item: header (tag, bot, wait, title) and the same panels the desktop expansion
+ * shows (question, context, recommends panel, reply box, actions with their gating and status messages, Snooze).
+ * Nothing is re-implemented: every action goes through the page's `send` like the in-place panel.
+ */
+export function NeedsYouSheet(props: {
+  items: ItemVM[]
+  shown: { key: string; index: number }
+  failedSessions: ReadonlyMap<string, string>
+  onStep: (delta: -1 | 1) => void
+  onClose: (viaKeyboard: boolean) => void
+}) {
+  const ctl = usePage()
+  const vm = props.items[props.shown.index]
+  if (vm === undefined) return null
+  const bot = vm.botName
+  return (
+    <PhoneSheet
+      contentKey={vm.key}
+      head={
+        <div style={s.phoneCard}>
+          <div style={s.phoneCardHead}>
+            <span style={s.phoneCardWho}>
+              <span style={s.phoneTag}>{vm.tag}</span>
+              <span style={s.phoneBot}>{bot}</span>
+            </span>
+            <span style={vm.aged ? { ...s.phoneWait, color: color.stale } : s.phoneWait}>{vm.wait}</span>
+          </div>
+          <div style={s.phoneTitle}>
+            <CardTitle id={vm.title.id} keepHyphens title={vm.title.title} weight={600} />
+          </div>
+          <PendingBar itemKey={vm.key} />
+          <FailureBar eventId={vm.item.kind === 'decision' ? vm.item.card.event_id : null} itemKey={vm.key} />
+        </div>
+      }
+      label={ctl.t('sheet.needsYouLabel', bot)}
+      onClose={props.onClose}
+      onStep={props.onStep}
+      position={{ index: props.shown.index, total: props.items.length }}
+    >
+      {/* The panel carries its own 12 px side padding (the in-place expansion); pull it out to the sheet's margin. */}
+      <div style={{ margin: '0 -12px' }}>
+        <ItemPanel failedSession={props.failedSessions.get(vm.key) ?? null} vm={vm} />
+      </div>
+    </PhoneSheet>
   )
 }
 
@@ -598,7 +668,7 @@ function DecisionPanel(props: { item: DecisionItem; vm: ItemVM }) {
 
   // Fallback item (no recommendation, no decision buttons): one column.
   if (buttons.length === 0) {
-    return <TwoColumn left={<>{left}</>} right={null} />
+    return <TwoColumn left={left} right={null} />
   }
 
   const right = (

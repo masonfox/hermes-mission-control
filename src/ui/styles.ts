@@ -431,6 +431,15 @@ export const s = {
   jobFields: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', columnGap: 8 } as CSSProperties,
   jobField: { display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 } as CSSProperties,
   jobValue: { fontSize: 13, color: color.secondary, whiteSpace: 'nowrap' } as CSSProperties,
+  /** A healthy idle bot collapsed to one quiet line (In flight). */
+  quietLine: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    padding: '9px 12px',
+    fontSize: 12,
+    color: color.tertiary
+  } as CSSProperties,
   /** The phone action row; gridTemplateColumns is set per row (main actions 1fr each, ⋯ 44px). */
   phoneActions: { display: 'grid', gap: 6, alignItems: 'stretch', marginTop: 6 } as CSSProperties
 }

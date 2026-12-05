@@ -65,5 +65,23 @@ export async function mountPage(opts: PageOptions = {}) {
   const cardWrites = () => run.calls.filter(c => c.kind === 'rest' && c.name.startsWith('POST /cards/'))
   const summaryReads = () => run.calls.filter(c => c.name === 'GET /summary').length
   const expand = (cardId: string) => click(head(cardId))
-  return { run, root, nodes, text, button, buttons, head, row, within, box, type, cardWrites, summaryReads, expand }
+  /** The open phone sheet (data-mc-sheet), or undefined. */
+  const sheet = () => nodes().find(n => n.props['data-mc-sheet'] !== undefined)
+  return {
+    sheet,
+    run,
+    root,
+    nodes,
+    text,
+    button,
+    buttons,
+    head,
+    row,
+    within,
+    box,
+    type,
+    cardWrites,
+    summaryReads,
+    expand
+  }
 }

@@ -12,7 +12,7 @@
 //   "no scheduled jobs".
 import type { NeedsYouItem, QuietNote } from './classify.ts'
 import { cardItemCount } from './classify.ts'
-import { formatClock } from './time.ts'
+import { formatClock, formatRelativeNext } from './time.ts'
 import type { Translate } from './translate.ts'
 import { enT } from './translate.ts'
 import type { BoardCounts, BotBoard, CronProfile } from './types.ts'
@@ -152,8 +152,23 @@ export function cronLine(profile: CronProfile | undefined, now: number, tz?: str
   const next = Math.min(
     ...profile.jobs.filter(j => j.enabled && !j.paused).map(j => j.next_run_at ?? Number.POSITIVE_INFINITY)
   )
-  if (Number.isFinite(next)) parts.push(t('inFlight.next', formatClock(next, now, tz)))
+  if (Number.isFinite(next))
+    parts.push(t('inFlight.next', formatRelativeNext(next, now, t) ?? formatClock(next, now, tz)))
   return parts.join(' · ')
+}
+
+/** The absolute clock of the cron line's next run (its tooltip: the line itself reads relative); null when none. */
+export function cronNextClock(
+  profile: CronProfile | undefined,
+  now: number,
+  tz?: string,
+  _t: Translate = enT
+): string | null {
+  if (profile === undefined || profile.state === 'unreadable' || profile.jobs.length === 0) return null
+  const next = Math.min(
+    ...profile.jobs.filter(j => j.enabled && !j.paused).map(j => j.next_run_at ?? Number.POSITIVE_INFINITY)
+  )
+  return Number.isFinite(next) ? formatClock(next, now, tz) : null
 }
 
 /** "infra scout failed 11:00 AM · next run 3:00 PM"; parts with no time are dropped. */

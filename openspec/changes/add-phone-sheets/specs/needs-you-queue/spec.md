@@ -1,0 +1,33 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Phone sheet
+At the narrow (phone) breakpoint only, activating a Needs-you row SHALL open a full-height sheet instead of expanding the row in place. The sheet SHALL show the item's tag, bot, wait and title, and the same per-type panel the desktop expansion shows (question, context, the "<bot> recommends" panel, reply box, actions with their gating and status messages, Snooze, Open thread), reused rather than re-implemented. The sheet SHALL start below the host titlebar band, make the page behind it inert with its scroll locked, trap Tab, close on Esc, on the 44 px close target, on a press outside, and on Back, and return focus to the row that opened it. Its footer SHALL show Previous, "n of N" and Next, stepping through the visible Needs-you list without closing and wrapping at the ends. After an action is sent from the sheet, it SHALL move to the next item that is not itself sending, or close when none is left. At desktop width rows SHALL expand in place exactly as before.
+
+#### Scenario: Tap on a phone
+- **WHEN** Mason taps a Needs-you row at 390 px width
+- **THEN** a sheet opens on that item with its panel, the row does not expand, and the page behind cannot be scrolled or tabbed to
+
+#### Scenario: Stepping
+- **WHEN** Mason taps Next on item 2 of 4
+- **THEN** the sheet shows item 3 of 4 with its own panel, and any text typed on item 2 is kept for it
+
+#### Scenario: Action advances
+- **WHEN** Mason sends a decision from the sheet
+- **THEN** exactly one write is sent and the sheet shows the next item still waiting; when it was the only item the sheet closes
+
+#### Scenario: Desktop unchanged
+- **WHEN** Mason clicks a Needs-you row at desktop width
+- **THEN** it expands in place in two columns and no sheet opens
+
+### Requirement: Needs-you age
+Each Needs-you row's wait SHALL turn amber (the stale color) once it exceeds 24 hours, and SHALL NOT be tinted red. The Needs-you section header SHALL show "oldest <age>" for the longest current wait among the visible items, amber when that wait exceeds 24 hours, and nothing when there are no items. The word "stale" and the list order keep the 48 hour rule.
+
+#### Scenario: Aged item
+- **WHEN** an item has waited 30 hours
+- **THEN** its wait is amber and the header reads "oldest 1d" in amber
+
+#### Scenario: Recent item
+- **WHEN** the oldest item has waited 4 hours
+- **THEN** the header reads "oldest 4h" in the normal color

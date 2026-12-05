@@ -797,6 +797,57 @@ function mobileScenario(now) {
   }
 }
 
+/** sheets: the phone-sheets and In-flight clarity checks (phone-sheets change). The mobile scenario with one more
+ * decision (an age under 24 h beside ages over it), a running ops card with a start time and a latest line, a bot with
+ * a single job whose next run is ahead (relative text), a failing librarian job, and one healthy idle bot with no
+ * jobs (the quiet line). The bot rows then differ in urgency, so the order shows. */
+function sheetsScenario(now) {
+  const data = mobileScenario(now)
+  const k = data.summary.kanban
+  // Nothing waits on ops or default, so the bot rows differ in urgency: dev and librarian (waiting on you), ops
+  // (running), default (scheduled), then the quiet idle line.
+  data.sessions.default = []
+  k.cards = [
+    ...k.cards.map(c => (c.assignee === 'ops' ? { ...c, assignee: 'dev' } : c)),
+    card({
+      id: 't_b2c3d4e5',
+      title: 'Which NAS volume for Honcho backups?',
+      assignee: 'dev',
+      event_id: 6130,
+      since: now - 9 * H,
+      session_id: '20261203_020000_ops9',
+      reason:
+        'ASK: Which volume should hold the Honcho backups?\nOPTIONS: v1=volume1 | v3=volume3\nRECOMMEND: v1\nWHY: volume3 already hosts the Honcho stack, so a volume3 failure would take the backups with it.'
+    })
+  ]
+  k.bots = {
+    default: bot({ scheduled: 1, done: 50 }),
+    ops: bot({ running: 1, scheduled: 2, done: 60, blocked_person: 2, waiting_cards_time: 2 }, [
+      {
+        id: 't_8e41c2a0',
+        title: 'Migrate Honcho DB backup to NAS snapshot',
+        status: 'running',
+        latest: 'Copied 3 of 5 snapshots',
+        since: now - 18 * 60
+      }
+    ]),
+    dev: bot({ done: 10, blocked_person: 2, waiting_cards_time: 2 }),
+    librarian: bot({ done: 20, review: 1 }),
+    'gruvbox-shots': bot({ done: 4 })
+  }
+  k.totals = { ...ZERO, running: 1, scheduled: 3, review: 1, blocked_person: 2, waiting_cards_time: 4, done: 144 }
+  data.summary.cron = [
+    ...data.summary.cron.map(c =>
+      c.profile === 'default' ? { ...c, jobs: c.jobs.map(j => ({ ...j, next_run_at: now + 66 * 60 })) } : c
+    ),
+    { profile: 'gruvbox-shots', state: 'no_jobs', error: null, jobs: [] }
+  ]
+  data.summary.profiles = [...data.summary.profiles, 'gruvbox-shots']
+  data.sessions['gruvbox-shots'] = []
+  data.inbox['gruvbox-shots'] = []
+  return data
+}
+
 /** long-rec: the overflow regression (t_fb7fb908). Two blocked decisions whose recommendation and option text are far
  * past the ask-block guidance (rec <= ~120 chars, labels <= ~40): a lettered ask (the PR #6 shape) and a key=label ask
  * with 60-char labels, an unbroken 90-character token and a 240-char rationale. Both start in the mobile layout. */
@@ -841,6 +892,7 @@ export function scenario(name, now, extras = {}) {
   }
   if (name === 'frame1' || name === 'frame3') return frameScenario(name, now)
   if (name === 'mobile') return mobileScenario(now)
+  if (name === 'sheets') return sheetsScenario(now)
   const lastVisit = todayAt(now, 7, 2) < now - 600 ? todayAt(now, 7, 2) : now - 3 * H
   const healthy = name === 'healthy'
   const degraded = name === 'degraded'

@@ -89,3 +89,25 @@ export function waitText(since: number, now: number, t: Translate = enT): string
   const base = t('wait.waiting', formatDuration(now - since, t))
   return isStale(since, now) ? `${base} · ${t('wait.stale')}` : base
 }
+
+/**
+ * A span in two units for relative text: "6m", "1h 6m", "3h", "2d 4h". Under 1 minute reads "1m" (like formatDuration);
+ * minutes drop out at 24 h and over, and a zero lower unit is omitted.
+ */
+export function formatSpan(seconds: number, t: Translate = enT): string {
+  const s = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+  if (s < HOUR) return t('duration.minutes', Math.max(1, Math.floor(s / MINUTE)))
+  if (s < DAY) {
+    const h = Math.floor(s / HOUR)
+    const m = Math.floor((s % HOUR) / MINUTE)
+    return m === 0 ? t('duration.hours', h) : `${t('duration.hours', h)} ${t('duration.minutes', m)}`
+  }
+  const d = Math.floor(s / DAY)
+  const h = Math.floor((s % DAY) / HOUR)
+  return h === 0 ? t('duration.days', d) : `${t('duration.days', d)} ${t('duration.hours', h)}`
+}
+
+/** A future time as relative text ("in 1h 6m"); null when the time is not ahead of `now` (callers show the clock). */
+export function formatRelativeNext(epochSec: number, now: number, t: Translate = enT): string | null {
+  return epochSec <= now ? null : t('inFlight.nextIn', formatSpan(epochSec - now, t))
+}

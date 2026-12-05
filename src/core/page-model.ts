@@ -1,21 +1,34 @@
 // The whole page as one pure value: every string the page shows (headline, since line, totals, item meta, bot rows,
 // cron lines, report rows, gap labels) is produced here from the loaded sources, so a test can render the page model
 // and check it (e.g. that every clock time uses the one 12-hour format). Components only lay it out.
+
+import type { BotUrgency } from './bot-order.ts'
+import { botUrgency, byUrgency, isQuietIdle } from './bot-order.ts'
 import type { Classified, NeedsYouItem } from './classify.ts'
 import { classify } from './classify.ts'
-import { failureStreak, isFailingStatus } from './failure.ts'
+import { failureStreak, isAged, isFailingStatus } from './failure.ts'
 import type { InboxItem, WaitingSession } from './gateway-types.ts'
 import type { SourceGap } from './headline.ts'
 import { headline, sinceLastVisit, sinceLine, sourceName } from './headline.ts'
 import type { ReportGroupVM } from './report-groups.ts'
 import { buildReportGroups } from './report-groups.ts'
-import { formatClock, formatDayClock, formatDuration, formatLongDate, formatRunDate, waitText } from './time.ts'
+import {
+  formatClock,
+  formatDayClock,
+  formatDuration,
+  formatLongDate,
+  formatRelativeNext,
+  formatRunDate,
+  formatSpan,
+  waitText
+} from './time.ts'
 import type { CardName, LinePart, TotalsPart } from './totals.ts'
 import {
   botStatusParts,
   cardName,
   cardNameText,
   cronLine,
+  cronNextClock,
   orderBots,
   quietNoteLine,
   totalsParts,
@@ -88,6 +101,10 @@ export interface ItemVM {
   title: { title: string; id: string | null }
   wait: string
   stale: boolean
+  /** Epoch seconds the item has waited since. */
+  since: number
+  /** Waiting more than 24 h: the wait is drawn amber (the age tint). Never red. */
+  aged: boolean
   /** One-line status shown collapsed: only the failed kind has one; descriptions live in the expansion. */
   line: string | null
   /** The recommended option or review action, shown as "Rec: …" on the collapsed row; null when none. */
@@ -101,6 +118,10 @@ export interface ActiveVM {
   card: CardName
   status: 'running' | 'ready'
   latest: string | null
+  /** Running cards only: how long the card has run, from the board's `since` (started_at; the latest event or the
+   * creation time when the board has no start time). Null for ready cards. No separate last-activity time exists in
+   * the board payload, so the card's `latest` text is the only last-activity figure. */
+  elapsed: string | null
 }
 
 /** A job's state for the phone pill: its text, and the tone that tints the pill and colors its leading dot
@@ -113,15 +134,17 @@ export interface JobStatusVM {
 export interface JobVM {
   key: string
   name: string
-  /** Desktop: "infra scout · ok · last checked 7:01 AM · next 11:01 AM". */
+  /** Desktop: "infra scout · ok · last checked 7:01 AM · next in 1h 6m". */
   line: string
   failing: boolean
   /** Phone job card: the status pill, and the LAST / NEXT fields in the day-prefixed clock. */
   status: JobStatusVM
   /** "Today 7:01 AM", or "Never" when the job has never run. */
   last: string
-  /** "Fri 7:00 AM"; "Paused" when paused or disabled; "—" when there is no next run. */
+  /** Relative: "in 1h 6m" ("due now" when overdue); "Paused" when paused or disabled; "—" when there is no next run. */
   next: string
+  /** The absolute next time ("Fri 7:00 AM"), shown as the tooltip of the relative text; null when `next` is not a time. */
+  nextAbs: string | null
 }
 
 export interface BotRowVM {
@@ -131,8 +154,14 @@ export interface BotRowVM {
   parts: LinePart[]
   /** The phone status line: `parts` with the scheduled figure labeled "<n> scheduled cards". */
   phoneParts: LinePart[]
-  /** "3 jobs · last checked 11:55 AM · next 3:55 PM". */
+  /** "3 jobs · last checked 11:55 AM · next in 3h 8m". */
   cron: string
+  /** The absolute next-run clock for the cron line's tooltip; null when the line carries no next time. */
+  cronTitle: string | null
+  /** 0 waiting on you, 1 running, 2 ready / scheduled / quiet failure, 3 idle: the row order. */
+  urgency: BotUrgency
+  /** Healthy idle with no jobs: shown as one quiet line, not a full row. */
+  quietIdle: boolean
   /** The phone jobs gap text ("job state unavailable" / "no scheduled jobs") when the profile's job state is missing,
    * unreadable or has no jobs, else null. Chosen from the cron profile state, so an unreadable profile that still
    * carries a jobs array shows the gap on phone, never job cards. Desktop rendering and search do not use it. */
@@ -183,6 +212,10 @@ export interface PageModel {
   /** True when Needs you has nothing at all (before search/filter) once the first load is complete, for the calm
    * empty state. */
   needsYouEmpty: boolean
+  /** The longest current wait among the visible Needs-you items ("2d"), for the section header; null when none. */
+  oldestWait: string | null
+  /** The oldest wait is past the 24 h age tint. */
+  oldestAged: boolean
   /** Items hidden by an active snooze (after search and bot filter), soonest to resurface first. */
   snoozed: SnoozedVM[]
   /** All actively snoozed items before search/filter, for the toggle count. */
@@ -231,7 +264,9 @@ function itemVM(item: NeedsYouItem, now: number, tz: string | undefined, t: Tran
     bot: item.bot,
     botName,
     wait: waitText(item.since, now, t),
-    stale: item.stale
+    stale: item.stale,
+    since: item.since,
+    aged: isAged(item.since, now)
   }
   switch (item.kind) {
     case 'decision':
@@ -299,7 +334,7 @@ function jobVM(profile: string, job: CronJob, now: number, tz: string | undefine
   const parts = [job.name, status.text]
   if (job.last_run_at !== null) parts.push(t('inFlight.lastChecked', formatClock(job.last_run_at, now, tz)))
   if (job.enabled && !job.paused && job.next_run_at !== null)
-    parts.push(t('inFlight.next', formatClock(job.next_run_at, now, tz)))
+    parts.push(t('inFlight.next', formatRelativeNext(job.next_run_at, now, t) ?? formatClock(job.next_run_at, now, tz)))
   return {
     key: `${profile}:${job.id}`,
     name: job.name,
@@ -311,7 +346,8 @@ function jobVM(profile: string, job: CronJob, now: number, tz: string | undefine
       ? t('inFlight.pausedNext')
       : job.next_run_at === null
         ? t('inFlight.noNext')
-        : formatDayClock(job.next_run_at, now, tz, t)
+        : (formatRelativeNext(job.next_run_at, now, t) ?? formatDayClock(job.next_run_at, now, tz, t)),
+    nextAbs: paused || job.next_run_at === null ? null : formatDayClock(job.next_run_at, now, tz, t)
   }
 }
 
@@ -424,65 +460,77 @@ export function buildPage(input: PageInput): PageModel {
       i.kind === 'decision' || i.kind === 'review' ? [i.card.id] : []
     )
   )
-  const bots: BotRowVM[] = allBots
-    .filter(b => botOk(b))
-    .map(b => {
-      const board = kanbanOk ? summary.kanban.bots[b] : undefined
-      const n = waiting.get(b) ?? 0
-      const parts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds }, t)
-      const phoneParts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds, labeled: true }, t)
-      const notes = classified.inFlightNotes.filter(q => q.profile === b).map(q => quietNoteLine(q, now, tz, t))
-      const gw = gatewayBy.get(b)
-      const unavailable = gw !== undefined && !gw.ok ? unavailableLine(gw.lastGoodAt, now, tz, t) : null
-      const active = (board?.active ?? [])
-        .filter(c => !cardIds.has(c.id))
-        .slice(0, 3)
-        .map(c => ({ card: cardName(c.title, c.id), status: c.status, latest: c.latest }))
-      const cronProfile = cronBy.get(b)
-      const cron = summary === null ? t('gaps.jobStateUnavailable') : cronLine(cronProfile, now, tz, t)
-      const jobsGap =
-        summary === null || cronProfile === undefined || cronProfile.state !== 'ok' || cronProfile.jobs.length === 0
-          ? cron
-          : null
-      const jobs = (cronProfile?.jobs ?? []).map(j => jobVM(b, j, now, tz, t))
-      const tone: BotRowVM['tone'] =
-        unavailable !== null
-          ? 'muted'
-          : (board?.running ?? 0) > 0 || (board?.ready ?? 0) > 0
-            ? 'good'
-            : notes.length > 0
-              ? 'bad'
-              : 'muted'
-      return {
-        bot: b,
-        name: b,
-        tone,
-        parts,
-        phoneParts,
-        cron,
-        jobsGap,
-        notes,
-        unavailable,
-        active,
-        jobs,
-        waitingOnYou: n
-      }
-    })
-    .filter(row =>
-      matchesQuery(
-        [
-          row.name,
-          ...(input.narrow === true ? row.phoneParts : row.parts).map(p =>
-            p.kind === 'card' ? cardNameText(p.card) : p.text
-          ),
-          ...row.active.map(a => cardNameText(a.card)),
-          // The phone shows only the gap in place of job cards when job state is missing, so its names are hidden;
-          // the quiet-failure notes it still shows are searched instead.
-          ...(input.narrow === true && row.jobsGap !== null ? row.notes : row.jobs.map(j => j.name))
-        ],
-        query
+  const bots: BotRowVM[] = byUrgency(
+    allBots
+      .filter(b => botOk(b))
+      .map(b => {
+        const board = kanbanOk ? summary.kanban.bots[b] : undefined
+        const n = waiting.get(b) ?? 0
+        const parts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds }, t)
+        const phoneParts = botStatusParts({ board, waitingOnYou: n, needsYouCardIds: cardIds, labeled: true }, t)
+        const notes = classified.inFlightNotes.filter(q => q.profile === b).map(q => quietNoteLine(q, now, tz, t))
+        const gw = gatewayBy.get(b)
+        const unavailable = gw !== undefined && !gw.ok ? unavailableLine(gw.lastGoodAt, now, tz, t) : null
+        const active = (board?.active ?? [])
+          .filter(c => !cardIds.has(c.id))
+          .slice(0, 3)
+          .map(c => ({
+            card: cardName(c.title, c.id),
+            status: c.status,
+            latest: c.latest,
+            elapsed: c.status === 'running' && c.since > 0 ? formatSpan(now - c.since, t) : null
+          }))
+        const cronProfile = cronBy.get(b)
+        const cron = summary === null ? t('gaps.jobStateUnavailable') : cronLine(cronProfile, now, tz, t)
+        const cronTitle = summary === null ? null : cronNextClock(cronProfile, now, tz, t)
+        const jobsGap =
+          summary === null || cronProfile === undefined || cronProfile.state !== 'ok' || cronProfile.jobs.length === 0
+            ? cron
+            : null
+        const jobs = (cronProfile?.jobs ?? []).map(j => jobVM(b, j, now, tz, t))
+        const tone: BotRowVM['tone'] =
+          unavailable !== null
+            ? 'muted'
+            : (board?.running ?? 0) > 0 || (board?.ready ?? 0) > 0
+              ? 'good'
+              : notes.length > 0
+                ? 'bad'
+                : 'muted'
+        const facts = { board, waitingOnYou: n, notes: notes.length, unavailable: unavailable !== null }
+        return {
+          bot: b,
+          name: b,
+          urgency: botUrgency(facts),
+          quietIdle: isQuietIdle({ ...facts, jobs: jobs.length }),
+          cronTitle,
+          tone,
+          parts,
+          phoneParts,
+          cron,
+          jobsGap,
+          notes,
+          unavailable,
+          active,
+          jobs,
+          waitingOnYou: n
+        }
+      })
+      .filter(row =>
+        matchesQuery(
+          [
+            row.name,
+            ...(input.narrow === true ? row.phoneParts : row.parts).map(p =>
+              p.kind === 'card' ? cardNameText(p.card) : p.text
+            ),
+            ...row.active.map(a => cardNameText(a.card)),
+            // The phone shows only the gap in place of job cards when job state is missing, so its names are hidden;
+            // the quiet-failure notes it still shows are searched instead.
+            ...(input.narrow === true && row.jobsGap !== null ? row.notes : row.jobs.map(j => j.name))
+          ],
+          query
+        )
       )
-    )
+  )
 
   const figures = kanbanOk
     ? totalsParts({ totals: summary.kanban.totals, needsYou: classified.needsYou, snoozed: classified.snoozed }, t)
@@ -505,6 +553,8 @@ export function buildPage(input: PageInput): PageModel {
     since: sinceLine(since, now, tz, t),
     needsYou,
     needsYouEmpty: !loading && classified.needsYou.length === 0,
+    oldestWait: needsYou.length === 0 ? null : formatDuration(now - Math.min(...needsYou.map(i => i.since)), t),
+    oldestAged: needsYou.some(i => i.aged),
     snoozed,
     snoozedCount: classified.snoozed.length,
     needsYouGaps: [...(boardGap === null ? [] : [boardGap]), ...gatewayGaps],

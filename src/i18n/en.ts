@@ -106,6 +106,7 @@ export const en = {
     snoozedEmpty: 'No snoozed items',
     snoozedResurface: (time: string) => `Back in Needs you ${time}`,
     empty: 'Nothing needs you',
+    oldest: (age: string) => `oldest ${age}`,
     emptyDetail: 'Every bot is working or waiting on something other than you.',
     replyHelper: 'Type a reply to enable',
     statusSentReady: (bot: string) => `Sent · ${bot} will resume`,
@@ -162,6 +163,15 @@ export const en = {
   time: {
     today: 'Today'
   },
+  sheet: {
+    close: 'Close',
+    previous: 'Previous',
+    next: 'Next',
+    position: (i: number, n: number) => `${i} of ${n}`,
+    activeCards: (n: number) => `Active cards · ${n}`,
+    needsYouLabel: (bot: string) => `Needs you · ${bot}`,
+    botLabel: (bot: string) => `In flight · ${bot}`
+  },
   wait: {
     waiting: (duration: string) => `waiting ${duration}`,
     stale: 'stale'
@@ -181,6 +191,10 @@ export const en = {
     jobs: (n: number) => plural(n, 'job', 'jobs'),
     lastChecked: (time: string) => `last checked ${time}`,
     next: (time: string) => `next ${time}`,
+    nextIn: (span: string) => `in ${span}`,
+    runningFor: (span: string) => `running ${span}`,
+    lastActivity: (text: string) => `last activity: ${text}`,
+    idleQuiet: 'idle, nothing scheduled',
     failedAt: (job: string, time: string) => `${job} failed ${time}`,
     nextRun: (time: string) => `next run ${time}`,
     noActiveCards: 'No cards running or ready',
