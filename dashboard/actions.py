@@ -11,7 +11,10 @@ Verified against the real CLI (Hermes v0.23.6) on a temporary board: see ``docs/
 
 from __future__ import annotations
 
+import argparse
+import contextlib
 import importlib.util
+import io
 import logging
 import os
 import re
@@ -72,10 +75,62 @@ def _cli_prefix() -> list[str]:
     return [sys.executable, "-m", "hermes_cli.main"]
 
 
+# The Hermes CLI takes ~2 s to start (interpreter + imports), and an answer runs it twice (comment, unblock): that
+# was the whole 5-10 s wait on a Needs-you action. When this backend runs inside Hermes (the normal case), the same
+# verbs run in-process through the CLI's own entry point (identical parsing, gates and output, ~5 ms). The
+# subprocess stays for tests / ``MC_HERMES_CLI`` overrides, a missing ``hermes_cli``, and a stray worker pin.
+_INPROC_LOCK = threading.Lock()  # redirect_stdout/stderr are process-wide: one in-process run at a time
+_inproc_state: dict = {"tried": False, "mod": None, "parser": None}
+
+
+def _inproc_module():
+    """``hermes_cli.kanban`` with a reusable parser for it, or ``None`` when it cannot be imported here."""
+    with _INPROC_LOCK:
+        if not _inproc_state["tried"]:
+            _inproc_state["tried"] = True
+            try:
+                # A guarded, dynamic import (never a static one: the backend stays stdlib-only and works without
+                # Hermes importable). Any failure falls back to the public CLI subprocess.
+                mod = importlib.import_module("hermes_cli.kanban")
+                wrap = argparse.ArgumentParser(prog="mc-kanban", add_help=False)
+                wrap.exit_on_error = False  # type: ignore[attr-defined]
+                _inproc_state["parser"] = mod.build_parser(wrap.add_subparsers(dest="_top"))
+                _inproc_state["mod"] = mod
+            except Exception as exc:  # noqa: BLE001 - any failure means: use the subprocess
+                logger.info("in-process kanban unavailable, using the CLI subprocess: %s: %s",
+                            type(exc).__name__, exc)
+        return _inproc_state["mod"]
+
+
+def _use_inprocess() -> bool:
+    if CLI_PREFIX or os.environ.get("MC_HERMES_CLI", "").strip():
+        return False
+    if os.environ.get("HERMES_KANBAN_TASK"):
+        return False  # the CLI refuses unblock inside a worker; the subprocess path strips the pin
+    return _inproc_module() is not None
+
+
+def _kanban_inprocess(argv: list[str]) -> subprocess.CompletedProcess:
+    out, err = io.StringIO(), io.StringIO()
+    code = 1
+    with _INPROC_LOCK, contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            args = _inproc_state["parser"].parse_args(argv)
+            code = int(_inproc_state["mod"].kanban_command(args) or 0)
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else 1
+        except Exception as exc:  # noqa: BLE001 - reported like a failed CLI run
+            print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            code = 1
+    return subprocess.CompletedProcess(argv, code, out.getvalue(), err.getvalue())
+
+
 def _kanban(verb: str, *args: str) -> subprocess.CompletedProcess:
-    """Run one allow-listed ``hermes kanban`` verb. The only place a subprocess is started."""
+    """Run one allow-listed ``hermes kanban`` verb. The only place a kanban write is started."""
     if verb not in ALLOWED_VERBS:
         raise ValueError(f"kanban verb {verb!r} is not allow-listed")
+    if _use_inprocess():
+        return _kanban_inprocess(["--board", BOARD, verb, *args])
     env = dict(os.environ)
     env.pop("HERMES_KANBAN_TASK", None)  # the CLI refuses unblock inside a worker
     argv = [*_cli_prefix(), "kanban", "--board", BOARD, verb, *args]

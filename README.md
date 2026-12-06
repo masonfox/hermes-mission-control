@@ -180,9 +180,13 @@ The design and specs live in `openspec/changes/add-mission-control-page/` and
 
 ## Changelog
 
-### 0.4.2
+### 0.4.3
 
 - **Acted-on items leave Needs you at once.** A decision, review action, Send & resume, Resume without reply, Retry resume or approval Allow / Deny removes the item (and its count) the moment it is sent, on desktop and in the phone sheet; acting on the only item shows "Nothing needs you" straight away. It stays out until a read that started after the write is in, so a refresh that was already under way cannot bring it back. A failed write puts it back with the usual message and your text. The resulting status ("Sent · librarian will resume") is now a toast. Send note is unchanged: the card stays blocked, so it stays listed.
+
+### 0.4.2
+
+- **Needs-you actions no longer wait 5-10 s.** Answer, reply, resume and review each started the `hermes` CLI as a subprocess (~2 s per start; an answer starts it twice). The verbs now run in-process through `hermes_cli.kanban` (same parser and gates), about 10 ms in total, and fall back to the subprocess when that module cannot be imported.
 
 ### 0.4.1
 
