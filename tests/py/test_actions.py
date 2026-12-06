@@ -513,3 +513,89 @@ def test_resume_without_text_recheck_errors_stay_plain(hermes_root, fake_cli, mo
     status, body = _error(lambda: actions.resume("t_7a9e0b11", {"event_id": event_id}))
     assert status == 503 and "step" not in body and "comment_saved" not in body
     assert fake_cli.argvs() == []
+
+
+# --- in-process path (the 5-10 s Needs-you wait was two ~2 s CLI process starts per answer) ---------------------
+
+def _fake_hermes_cli(monkeypatch, handler):
+    """Install a fake ``hermes_cli.kanban`` (parser + command) and reset the in-process state."""
+    import argparse
+    import sys
+    import types
+
+    def build_parser(subparsers):
+        p = subparsers.add_parser("kanban")
+        p.add_argument("--board")
+        p.add_argument("verb")
+        p.add_argument("rest", nargs=argparse.REMAINDER)
+        return p
+
+    mod = types.SimpleNamespace(build_parser=build_parser, kanban_command=handler)
+    pkg = types.ModuleType("hermes_cli")
+    pkg.kanban = mod
+    monkeypatch.setitem(sys.modules, "hermes_cli", pkg)
+    monkeypatch.setitem(sys.modules, "hermes_cli.kanban", mod)
+    monkeypatch.setattr(actions, "_inproc_state", {"tried": False, "mod": None, "parser": None})
+    monkeypatch.setattr(actions, "CLI_PREFIX", None)
+    monkeypatch.delenv("MC_HERMES_CLI", raising=False)
+    monkeypatch.delenv("HERMES_KANBAN_TASK", raising=False)
+
+
+def test_verbs_run_in_process_without_a_subprocess(monkeypatch):
+    seen = []
+
+    def handler(args):
+        seen.append((args.board, args.verb, args.rest))
+        print("done")
+        return 0
+
+    _fake_hermes_cli(monkeypatch, handler)
+
+    def boom(*a, **k):
+        raise AssertionError("a subprocess was started")
+
+    monkeypatch.setattr(actions.subprocess, "run", boom)
+    proc = actions._kanban("comment", "t_1", "--author", "mason", "--", "hi")
+    assert proc.returncode == 0 and proc.stdout == "done\n"
+    assert seen == [("default", "comment", ["t_1", "--author", "mason", "--", "hi"])]
+
+
+def test_in_process_failure_carries_the_cli_message(monkeypatch):
+    def handler(args):
+        print("kanban: cannot unblock t_1", file=__import__("sys").stderr)
+        return 1
+
+    _fake_hermes_cli(monkeypatch, handler)
+    with pytest.raises(actions.ActionError) as info:
+        actions._step("unblock", "unblock", "t_1")
+    assert info.value.status == 502 and "cannot unblock" in info.value.body["detail"]
+
+
+def test_in_process_exception_is_a_failed_run_not_a_crash(monkeypatch):
+    def handler(args):
+        raise RuntimeError("db locked")
+
+    _fake_hermes_cli(monkeypatch, handler)
+    proc = actions._kanban("comment", "t_1", "--", "x")
+    assert proc.returncode == 1 and "db locked" in proc.stderr
+
+
+def test_worker_pin_or_missing_hermes_cli_falls_back_to_the_subprocess(monkeypatch):
+    _fake_hermes_cli(monkeypatch, lambda args: 0)
+    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_worker")
+    assert actions._use_inprocess() is False
+    monkeypatch.delenv("HERMES_KANBAN_TASK")
+    assert actions._use_inprocess() is True
+    import sys
+    monkeypatch.setitem(sys.modules, "hermes_cli.kanban", None)  # import now fails
+    monkeypatch.setattr(actions, "_inproc_state", {"tried": False, "mod": None, "parser": None})
+    assert actions._use_inprocess() is False
+
+
+def test_in_process_answer_is_fast(hermes_root, monkeypatch):
+    import time as _t
+    _fake_hermes_cli(monkeypatch, lambda args: 0)
+    event_id = _event(hermes_root, "t_3b3fb006", "blocked")[0]
+    start = _t.perf_counter()
+    actions.answer("t_3b3fb006", {"event_id": event_id, "decision": "keep-both", "label": "Keep both"})
+    assert _t.perf_counter() - start < 0.5
