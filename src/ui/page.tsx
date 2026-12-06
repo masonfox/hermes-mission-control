@@ -19,6 +19,7 @@ import {
 } from '@hermes/plugin-sdk'
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ApprovalItem } from '../core/classify.ts'
 import { PLUGIN_ID } from '../core/ids.ts'
 import type { GatewaySnapshot, StateSource, SummarySource } from '../core/page-model.ts'
 import { buildPage } from '../core/page-model.ts'
@@ -165,6 +166,19 @@ export function MissionControlPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [showSnoozed, setShowSnoozed] = useState(false)
 
+  // Optimistic removal: items whose resolving write is out are left out of Needs you until a read that started
+  // after the write settled is published (the in-flight entry lives exactly that long), or the write fails.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => mc.inflight.hidden())
+  useEffect(() => {
+    const sync = () =>
+      setHidden(prev => {
+        const next = mc.inflight.hidden()
+        return next.size === prev.size && [...next].every(k => prev.has(k)) ? prev : next
+      })
+    sync()
+    return mc.inflight.subscribe(sync)
+  }, [mc])
+
   const model = useMemo(
     () =>
       buildPage({
@@ -175,9 +189,10 @@ export function MissionControlPage() {
         lastVisitAt: baseline?.at ?? null,
         filter: { bot, query },
         t,
-        narrow
+        narrow,
+        hidden
       }),
-    [now, summaryQ.data, stateQ.data, gatewayQ.data, baseline, bot, query, t, narrow]
+    [now, summaryQ.data, stateQ.data, gatewayQ.data, baseline, bot, query, t, narrow, hidden]
   )
 
   // Each card item's current event from the last successful board read, before search, bot filter and snoozes.
@@ -291,19 +306,28 @@ export function MissionControlPage() {
     () => undefined
   )
   const sendCardWrite = useCallback(
-    (action: CardAction, id: string) => {
+    (action: CardAction, id: string, message: string) => {
       const t = tRef.current
       // In flight until the write settles and a summary read that started after it has been published:
       // controls stay disabled meanwhile, also across an unmount/remount (a remount never shows controls from
       // the cached pre-write summary), and a cancelled or replaced refetch never opens the gate early. A
       // failed re-read settles as a board gap, which shows no controls.
-      mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '' })
+      // A write that resolves the item (all but Send note, which leaves the card blocked on the same event) also
+      // removes it from Needs you at once (optimistic removal); a failure puts it back.
+      const resolves = action.kind !== 'note'
+      mc.inflight.add(id, { eventId: action.body.event_id, label: labels.current.get(id) ?? '', hidden: resolves })
+      // The row that carried the resulting-status message is gone: say it once the write has succeeded.
+      const confirm = (fix: string | null = null) => {
+        if (fix !== null) host.notify({ kind: 'info', message: fix })
+        else if (resolves && message !== '') host.notify({ kind: 'success', message })
+      }
       const settle = () =>
         void mc.reconcileSummary().finally(() => {
           mc.inflight.remove(id)
           setStatusFor(id, null)
         })
       const failed = (e: unknown) => {
+        mc.inflight.reveal(id)
         const step = errorStep(e)
         if (wroteComment(action) && stepAfterComment(step)) {
           // The comment is on the card (a step after it failed, or the pre-unblock re-check said so with
@@ -340,10 +364,16 @@ export function MissionControlPage() {
       }
       switch (action.kind) {
         case 'answer':
-          actions.answerCard(action.cardId, action.body).then(settle, failed)
+          actions.answerCard(action.cardId, action.body).then(() => {
+            confirm()
+            settle()
+          }, failed)
           return
         case 'review':
-          actions.reviewCard(action.cardId, action.body).then(settle, failed)
+          actions.reviewCard(action.cardId, action.body).then(() => {
+            confirm()
+            settle()
+          }, failed)
           return
         case 'note':
           actions.replyCard(action.cardId, action.body).then(settle, failed)
@@ -351,8 +381,7 @@ export function MissionControlPage() {
         case 'resume':
           setFailure(id, null)
           actions.resumeCard(action.cardId, action.body).then(r => {
-            const fix = resumeCorrectionText(action.openParents, r?.card?.status, action.bot, t)
-            if (fix !== null) host.notify({ kind: 'info', message: fix })
+            confirm(resumeCorrectionText(action.openParents, r?.card?.status, action.bot, t))
             settle()
           }, failed)
           return
@@ -499,23 +528,55 @@ export function MissionControlPage() {
     })
   }, [boardEvents])
 
+  // From a Needs-you sheet, an action moves the sheet on: the next item still waiting, or closed when none is left.
+  // `sheetShows` is read before the action's in-flight entry is added (a hidden entry drops the row from the list);
+  // `advanceSheet` is called once it is added.
+  const sheetShows = useCallback((itemKey: string) => {
+    const at = sheetRef.current
+    // The row the sheet shows, which is a neighbour once the row it opened on has left the list.
+    return at !== null && at.kind === 'needs-you' && resolveSheet(sheetKeys.current['needs-you'], at)?.key === itemKey
+  }, [])
+  const advanceSheet = useCallback(
+    (itemKey: string, shown: boolean) => {
+      if (!shown) return
+      const next = advanceAfterSend(sheetKeys.current['needs-you'], itemKey, k => mc.inflight.has(k))
+      if (next === null) closeSheet(false)
+      else moveSheet('needs-you', next)
+    },
+    [mc, closeSheet, moveSheet]
+  )
+
   const send = useCallback(
     (itemKey: string, action: CardAction, label: string, message?: string) => {
       // A card write for this item and event that is still being written is never sent again (double-click).
       if (mc.inflight.has(itemKey, action.body.event_id)) return
+      const shown = sheetShows(itemKey)
       labels.current.set(itemKey, label)
       setStatusFor(itemKey, message ?? '')
-      sendCardWrite(action, itemKey)
-      // From a Needs-you sheet, an action moves the sheet on: the next item still waiting, or closed when none is left.
-      const at = sheetRef.current
-      if (at !== null && at.kind === 'needs-you' && at.key === itemKey) {
-        const keys = sheetKeys.current['needs-you']
-        const next = advanceAfterSend(keys, itemKey, k => mc.inflight.has(k))
-        if (next === null) closeSheet(false)
-        else moveSheet('needs-you', next)
-      }
+      sendCardWrite(action, itemKey, message ?? '')
+      advanceSheet(itemKey, shown)
     },
-    [mc, sendCardWrite, setStatusFor, closeSheet, moveSheet]
+    [mc, sendCardWrite, setStatusFor, sheetShows, advanceSheet]
+  )
+
+  const respondApproval = useCallback(
+    async (item: ApprovalItem, choice: 'once' | 'deny') => {
+      const itemKey = item.key
+      if (mc.inflight.has(itemKey)) return
+      // Optimistic removal, as for card writes: hidden from the click until a post-answer gateway read is published.
+      const label = tRef.current(choice === 'once' ? 'actions.allow' : 'actions.deny')
+      const shown = sheetShows(itemKey)
+      mc.inflight.add(itemKey, { eventId: null, label, hidden: true })
+      advanceSheet(itemKey, shown)
+      try {
+        await actions.respondApproval(item.route ?? item.profile, item.sessionId, item.approval.request_id, choice)
+      } catch {
+        mc.inflight.reveal(itemKey)
+        host.notify({ kind: 'error', message: tRef.current('needsYou.respondFailed') })
+      }
+      void mc.reconcileGateway().finally(() => mc.inflight.remove(itemKey))
+    },
+    [actions, mc, sheetShows, advanceSheet]
   )
 
   // Retry sends at once, like the first send. It carries no draft: the text is already on the card, so a 409
@@ -769,6 +830,7 @@ export function MissionControlPage() {
     draft: key => drafts.get(key) ?? replyBoxInitialState().value,
     setDraft,
     send,
+    respondApproval,
     snooze,
     stateOp,
     archiveReport,

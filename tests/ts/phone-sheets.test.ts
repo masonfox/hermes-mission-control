@@ -10,6 +10,7 @@ import { buildPage } from '../../src/core/page-model.ts'
 import { advanceAfterSend, resolveSheet, stepSheet } from '../../src/core/sheet.ts'
 import { formatRelativeNext, formatSpan } from '../../src/core/time.ts'
 import type { Summary } from '../../src/core/types.ts'
+import { KEYS } from '../../src/data/keys.ts'
 import type { HostNode } from './fakes/react.ts'
 import { readJson } from './helpers.ts'
 import { click, mountPage } from './page-harness.ts'
@@ -146,7 +147,7 @@ test('phone: Esc and the close button close the sheet', async () => {
 
 test('phone: an action sent from the sheet is written once, then the sheet advances to the next item', async () => {
   const p = await tapped('t_3b3fb006')
-  const before = position(p)?.[0]
+  const before = position(p)
   const titleBefore = sheetText(p)
   // An option button of the open item sends through the shared panel logic (the one the desktop panel uses).
   const send = p.within(p.sheet()).find(n => n.type === 'Button' && p.text(n) === 'Merge editions')
@@ -155,7 +156,8 @@ test('phone: an action sent from the sheet is written once, then the sheet advan
   assert.equal(p.cardWrites().length, 1, 'one write')
   assert.ok(p.sheet(), 'the sheet stays open on the next item')
   assert.notEqual(sheetText(p), titleBefore, 'advanced')
-  assert.notEqual(position(p)?.[0], before)
+  // The acted-on item left the list at once (optimistic removal): one fewer, and its neighbour took its place.
+  assert.deepEqual(position(p), [before?.[0], (before?.[1] ?? 0) - 1])
   await p.run.flush()
 })
 
@@ -174,6 +176,33 @@ test('phone: acting on the only item closes the sheet', async () => {
   assert.ok(send)
   click(send)
   assert.equal(p.sheet(), undefined, 'closed: nothing else is waiting')
+})
+
+test('phone: once a refresh drops the row the sheet opened on, acting on the row it shows still advances (wraps)', async () => {
+  let gone = false
+  const p = await mountPage({
+    narrow: true,
+    summary: s => {
+      const k = s.kanban as unknown as { cards: { id: string }[] }
+      const keep = ['t_3b3fb006', 't_7a9e0b11', 't_5c1d2e30'].filter(id => !(gone && id === 't_5c1d2e30'))
+      k.cards = k.cards.filter(c => keep.includes(c.id))
+      ;(s as unknown as { cron: unknown[] }).cron = []
+    }
+  })
+  p.expand('t_5c1d2e30')
+  assert.deepEqual(position(p), [3, 3])
+  // The last row is resolved elsewhere: the sheet hands over to the new last row, t_7a9e0b11.
+  gone = true
+  void p.run.queryClient.invalidateQueries({ queryKey: KEYS.summary })
+  await p.run.flush()
+  assert.ok(sheetText(p).includes('t_7a9e0b11'), sheetText(p))
+  assert.deepEqual(position(p), [2, 2])
+  // A note leaves it listed (sending): the sheet wraps to the first row rather than staying on it.
+  p.type('just a note')
+  click(p.within(p.sheet()).find(n => n.type === 'Button' && p.text(n) === 'Send note'))
+  assert.ok(p.sheet(), 'the sheet closed with another item waiting')
+  assert.ok(sheetText(p).includes('t_3b3fb006'), sheetText(p))
+  await p.run.flush()
 })
 
 // ── Age tint ──

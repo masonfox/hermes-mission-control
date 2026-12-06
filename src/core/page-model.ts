@@ -87,6 +87,9 @@ export interface PageInput {
   /** The host's narrow (phone) viewport: bot-row search then matches the phone status line (`phoneParts`), the text
    * shown on screen. Absent or false: desktop search over `parts`. */
   narrow?: boolean
+  /** Item keys removed optimistically (a resolving write is out): left out of Needs you and everything counted from
+   * it (badge, headline, empty state, totals). */
+  hidden?: ReadonlySet<string>
 }
 
 // ── View models ──
@@ -241,6 +244,7 @@ export interface PageModel {
   botOptions: string[]
   /** Visible (non-snoozed) Needs-you count, before search/filter: the nav badge. */
   badgeCount: number
+  /** The board as read: Needs-you items removed optimistically (`hidden`) are still in it. */
   classified: Classified
 }
 
@@ -378,7 +382,7 @@ export function buildPage(input: PageInput): PageModel {
   const state = input.state?.response.state ?? EMPTY_STATE
   const profiles = input.gateway?.profiles ?? []
 
-  const classified = classify({
+  const board = classify({
     now,
     cards: kanbanOk ? summary.kanban.cards : [],
     cron: summary?.cron ?? [],
@@ -386,6 +390,11 @@ export function buildPage(input: PageInput): PageModel {
     reports: profiles.flatMap(p => p.reports),
     state: { snoozes: state.snoozes, archived: state.archived }
   })
+  const hidden = input.hidden
+  const classified =
+    hidden === undefined || hidden.size === 0
+      ? board
+      : { ...board, needsYou: board.needsYou.filter(i => !hidden.has(i.key)) }
 
   // Gaps: the board, each profile's job state, each profile's gateway, and an unreadable saved state (classified
   // with no snoozes, so a snoozed item counts as waiting).
@@ -574,7 +583,7 @@ export function buildPage(input: PageInput): PageModel {
     savedStateLabel: stateOk ? null : (input.state?.response.label ?? t('gaps.savedStateUnreadable')),
     botOptions: allBots,
     badgeCount: classified.needsYou.length,
-    classified
+    classified: board
   }
 }
 

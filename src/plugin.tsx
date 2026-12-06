@@ -7,7 +7,7 @@ import { host, queryClient, ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin
 import { guardStateResponse } from './core/guards.ts'
 import { PAGE_PATH, PLUGIN_ID } from './core/ids.ts'
 import { createInflight } from './core/inflight.ts'
-import type { StateSource } from './core/page-model.ts'
+import type { PageInput, StateSource } from './core/page-model.ts'
 import { buildPage } from './core/page-model.ts'
 import { navLabel } from './core/view-model.ts'
 import { createActions } from './data/actions.ts'
@@ -69,6 +69,11 @@ function setup(ctx: PluginContext): void {
       load: ds.loadSummary,
       publish: value => queryClient.setQueryData(KEYS.summary, value)
     }),
+    reconcileGateway: createReconciler({
+      cancel: () => queryClient.cancelQueries({ queryKey: KEYS.gateway }, { revert: false }),
+      load: ds.loadGateway,
+      publish: value => queryClient.setQueryData(KEYS.gateway, value)
+    }),
     writeState: createStateWriter({
       get: () => queryClient.getQueryData<StateSource>(KEYS.state),
       set: value => queryClient.setQueryData<StateSource>(KEYS.state, value),
@@ -91,6 +96,33 @@ function setup(ctx: PluginContext): void {
     )
   })
   setBadge(0)
+
+  // Badge while the page is closed, from the shared cache as it is now (null while a source was never read; a source
+  // missing from the cache falls back to `read`). An item whose resolving write is still out is not counted
+  // (optimistic removal, as on the page).
+  type Sources = { summary: PageInput['summary']; state: PageInput['state']; gateway: PageInput['gateway'] }
+  const closedBadge = (read?: Sources): number | null => {
+    const m = buildPage({
+      now: Math.floor(Date.now() / 1000),
+      summary: queryClient.getQueryData<Sources['summary']>(KEYS.summary) ?? read?.summary ?? null,
+      state: queryClient.getQueryData<Sources['state']>(KEYS.state) ?? read?.state ?? null,
+      gateway: queryClient.getQueryData<Sources['gateway']>(KEYS.gateway) ?? read?.gateway ?? null,
+      lastVisitAt: null,
+      filter: { bot: null, query: '' },
+      t: ctx.i18n.t,
+      hidden: mc.inflight.hidden()
+    })
+    return m.loading ? null : m.badgeCount
+  }
+  // A write that fails or is reconciled after the page closed changes what is hidden: recount at once rather than at
+  // the next background refresh.
+  ctx.onDispose(
+    mc.inflight.subscribe(() => {
+      if (pageOpen) return
+      const count = closedBadge()
+      if (count !== null) setBadge(count)
+    })
+  )
 
   // Badge while the page is closed: a slow background refresh that fills the same query cache the page reads.
   let busy = false
@@ -115,18 +147,9 @@ function setup(ctx: PluginContext): void {
       ])
       // The badge comes from the shared cache as it is now: a write that settled after the page closed may have
       // replaced a source this batch read (its value was then not published), and that newer value wins.
-      const now = Math.floor(Date.now() / 1000)
-      const m = buildPage({
-        now,
-        summary: queryClient.getQueryData<typeof summary>(KEYS.summary) ?? summary,
-        state: queryClient.getQueryData<typeof state>(KEYS.state) ?? state,
-        gateway: queryClient.getQueryData<typeof gateway>(KEYS.gateway) ?? gateway,
-        lastVisitAt: null,
-        filter: { bot: null, query: '' },
-        t: ctx.i18n.t
-      })
+      const count = closedBadge({ summary, state, gateway })
       // A visit during this batch left a badge from newer data; the next closed-page refresh recomputes it.
-      if (!pageOpen && visits === visit) setBadge(m.badgeCount)
+      if (!pageOpen && visits === visit && count !== null) setBadge(count)
     } catch {
       // Loaders never throw; anything else leaves the last badge in place until the next tick.
     } finally {

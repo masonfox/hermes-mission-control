@@ -37,16 +37,16 @@ async function pageWithSlowCardWrites() {
 
 test('a sent decision cannot be queued again while its write is in flight', async () => {
   const { run, write, button, cardWrites } = await pageWithSlowCardWrites()
-  click(button('Merge editions'))
+  const merge = button('Merge editions')
+  click(merge)
   await run.flush() // the write is sent and still out
   assert.equal(cardWrites().length, 1)
-  assert.equal(button('Merge editions').props.disabled, true, 'controls re-enabled while the write is in flight')
-  assert.equal(button('Keep both, link as related').props.disabled, true)
-  // Even a stray activation does not queue the same item and event again.
-  click(button('Merge editions'))
+  assert.equal(button('Merge editions'), undefined, 'the item is still listed while its write is out')
+  // Even a stray activation (the control as it was rendered) does not queue the same item and event again.
+  click(merge)
   await run.flush()
   assert.equal(cardWrites().length, 1)
-  // Settled and reconciled: the controls come back.
+  // Settled and reconciled: the fixture backend still lists the card, so it comes back with its controls.
   write.resolve()
   await run.flush()
   assert.equal(button('Merge editions').props.disabled, false)
@@ -61,13 +61,15 @@ test('the in-flight guard survives the page being closed and reopened during the
   await run.flush()
   const nodes = () => run.R.allNodes(again.tree())
   click(nodes().find(n => n.props.role === 'button'))
-  const merge = nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions') as HostNode
-  assert.equal(merge.props.disabled, true)
-  click(merge)
-  await run.flush()
-  assert.equal(cardWrites().length, 1)
+  // Still removed on the remount (the cached pre-write summary does not bring it back).
+  assert.equal(
+    nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions'),
+    undefined,
+    'the remount listed the item whose write is out'
+  )
   write.resolve()
   await run.flush()
+  assert.equal(cardWrites().length, 1)
 })
 
 test('the a shortcut sends the typed decision note with the recommended option', async () => {
@@ -122,11 +124,12 @@ test('a write that settles while the page is closed is reconciled before a remou
   const again = run.mountPage()
   await run.flush()
   const nodes = () => run.R.allNodes(again.tree())
-  click(nodes().find(n => n.props.role === 'button'))
-  const merge = () => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions') as HostNode
-  assert.equal(merge().props.disabled, true, 'stale controls exposed before reconciliation')
+  const head = () => nodes().find(n => n.props.role === 'button' && run.R.textOf(n).includes('t_3b3fb006'))
+  assert.equal(head(), undefined, 'stale item exposed before reconciliation')
   summaryRead.resolve()
   await run.flush()
+  click(head())
+  const merge = () => nodes().find(n => n.type === 'Button' && run.R.textOf(n) === 'Merge editions') as HostNode
   assert.equal(merge().props.disabled, false)
 })
 
@@ -186,7 +189,8 @@ test('Send & resume sends at once with the resulting status and no Undo, and pos
   const p = await mountPage()
   p.expand(FALLBACK)
   p.type('  Go with A, but keep the mobi until the EPUB is verified ')
-  clickNode(p.button('Send & resume'))
+  const send = p.button('Send & resume')
+  clickNode(send)
   // Sent on the click itself: no timer has to run.
   assert.deepEqual(
     p.cardWrites().map(c => [c.name, c.params]),
@@ -198,8 +202,9 @@ test('Send & resume sends at once with the resulting status and no Undo, and pos
     ]
   )
   assert.equal(p.buttons('Undo').length, 0)
-  // A second click while the write is out sends nothing more.
-  clickNode(p.button('Send & resume'))
+  assert.equal(p.row(FALLBACK), undefined, 'the resumed card left Needs you at once')
+  // A second click while the write is out (on the control as it was rendered) sends nothing more.
+  clickNode(send)
   await p.run.flush()
   assert.equal(p.cardWrites().length, 1)
 })
@@ -224,8 +229,9 @@ test('Resume without reply from ⋯ is sent at once and unblocks with no text', 
     .find(n => n.type === 'DropdownMenuItem' && p.text(n) === 'Resume without reply')
   assert.ok(menu !== undefined)
   ;(menu.props.onSelect as () => void)()
-  assert.ok(p.nodes().some(n => p.text(n) === 'Resumed · librarian will pick it up'))
+  assert.equal(p.row(FALLBACK), undefined)
   await p.run.flush()
+  assert.ok(p.run.toasts.includes('Resumed · librarian will pick it up'), p.run.toasts.join(' | '))
   assert.deepEqual(
     p.cardWrites().map(c => [c.name, c.params]),
     [[`POST /cards/${FALLBACK}/resume`, { event_id: 20 }]]
@@ -328,12 +334,15 @@ test('an open parent predicts "back to todo" in the status message', async () =>
     summary: s => {
       const c = s.kanban.cards.find(x => x.id === FALLBACK)
       if (c !== undefined) c.open_parents = 1
-    }
+    },
+    // The backend agrees with the prediction (a contradicting status is replaced by the correction).
+    write: async path => ({ ok: true, card: { id: path.split('/')[2], status: 'todo' } })
   })
   p.expand(FALLBACK)
   p.type('go')
   clickNode(p.button('Send & resume'))
-  assert.ok(p.nodes().some(n => p.text(n) === 'Sent · back to todo, waits on 1 card'))
+  await p.run.flush()
+  assert.ok(p.run.toasts.includes('Sent · back to todo, waits on 1 card'), p.run.toasts.join(' | '))
 })
 
 test('send buttons are always shown on a blocked card, disabled with the helper until text is typed', async () => {

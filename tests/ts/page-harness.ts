@@ -16,6 +16,9 @@ export interface PageOptions {
   write?: CardWrite
   /** Render at phone width (the host viewport reports narrow). */
   narrow?: boolean
+  /** Called when a summary read starts, after `summary` built its board (the board as of the read's start); the
+   * read answers once the returned promise settles (undefined: at once). */
+  summaryGate?: () => Promise<void> | undefined
 }
 
 export function click(n: HostNode | undefined): void {
@@ -34,8 +37,10 @@ export async function mountPage(opts: PageOptions = {}) {
         return { ok: true, card: { id: path.split('/')[2], status: 'ready' } }
       }
       if (path === '/summary') {
+        // The board as of the read's start (a slow read carries what the backend had when it began).
         const s = readJson('tests/fixtures/summary.sample.json') as { kanban: { cards: Record<string, unknown>[] } }
         opts.summary?.(s)
+        await opts.summaryGate?.()
         return s
       }
       const st = readJson('tests/fixtures/state.sample.json') as { state: { snoozes: unknown[] } }
